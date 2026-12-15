@@ -1,44 +1,61 @@
-# mac-mcp
+# Mac MCP
 
-Lokaler MCP-Server für macOS. Gibt Claude (oder anderen MCP-Clients) Zugriff auf
-Apple Mail, Erinnerungen, Notizen, Kalender, Kontakte, Dateien, Kurzbefehle und Musik.
+Lokaler MCP-Server für macOS als Menüleisten-App. Gibt Claude (Claude Code, Claude Desktop oder andere MCP-Clients)
+Zugriff auf Apple Mail, Erinnerungen, Notizen, Kalender, Kontakte, Dateien, Kurzbefehle und Musik.
 Alles läuft lokal, ohne Cloud-Dienst dazwischen.
+
+## Installation
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/EnnoZudemEis/mac-mcp/main/scripts/install.sh | bash
+```
+
+Alternativ: [DMG aus den Releases](https://github.com/EnnoZudemEis/mac-mcp/releases/latest) laden und nach Programme ziehen.
+Beim ersten Start öffnet sich die Einrichtung: Freigaben erteilen, dann „In Claude eintragen“. Fertig.
+
+- **Updates:** automatisch über die App (Menüleiste › „Nach Updates suchen …“)
+- **Voraussetzung:** macOS 14 oder neuer, Apple Silicon oder Intel
+- Ausführlich: [docs/installation.md](docs/installation.md)
+
+## Was die App macht
+
+- **Menüleisten-Symbol** mit Status, Einrichtung, Updates, Protokoll, Nur-Lese-Modus und Deinstallation
+- **Hält alle macOS-Freigaben selbst**, damit sie für jeden Claude-Client gleichermaßen gelten
+- **Trägt sich in Claude Code und Claude Desktop ein** (mit Sicherung der bestehenden Konfiguration)
+- **Startet bei der Anmeldung** und aktualisiert sich über GitHub-Releases (Sparkle, signiert)
 
 ## Aufbau
 
-| Bereich | Technik | Warum |
-|---|---|---|
-| Erinnerungen, Kalender | Swift-Helfer mit EventKit (`native/helper.swift`) | AppleScript braucht hier bis zu 50 s, EventKit unter 0,5 s; Serientermine werden korrekt aufgelöst |
-| PDF-Text | Swift-Helfer mit PDFKit | |
-| Mail, Notizen, Kontakte, Musik | JXA-Skripte (`src/jxa/*.js`) über `osascript` | einzige offizielle Schnittstelle zu diesen Apps |
-| Dateien | Node `fs`, Spotlight (`mdfind`), `textutil` | |
-| Kurzbefehle | `shortcuts`-CLI | |
+| Bereich | Technik |
+|---|---|
+| Menüleisten-App, Bridge | Swift/SwiftUI (`app/`), Sparkle für Updates |
+| Erinnerungen, Kalender, PDF | Swift-Helfer mit EventKit/PDFKit (`app/Helper`), 100-mal schneller als AppleScript, Serientermine korrekt |
+| Mail, Notizen, Kontakte, Musik | JXA-Skripte (`src/jxa/*.js`) über `osascript` |
+| Dateien, Kurzbefehle | Node (`fs`, Spotlight, `textutil`, `shortcuts`) |
+| MCP-Server | TypeScript (`src/`), gebündelt mit esbuild, eingebettete Node-Laufzeit |
 
-Argumente gehen immer als JSON über argv an Skripte/Helfer, nie per String-Verkettung in den Code.
+Details: [docs/architecture.md](docs/architecture.md).
 
-## Einrichten
+## Entwickeln
 
 ```bash
-npm install
-npm run build          # TypeScript + JXA kopieren + Swift-Helfer kompilieren
-npm test               # Unit-Tests
-npm run smoke          # lesende Tools gegen die echten Apps
-claude mcp add -s user mac-mcp -- node "$PWD/dist/index.js"
+npm install && npm run build && npm test
+npm run smoke                 # lesende Tools gegen die echten Apps
+scripts/package-app.sh        # App bauen → build/MacMCP.app
+scripts/release.sh 0.3.0      # Release veröffentlichen (GitHub Actions baut)
 ```
 
-Details, Claude Desktop und Aktualisieren: [docs/installation.md](docs/installation.md).
-Freigaben (Kalender, Automation …): [docs/permissions.md](docs/permissions.md).
+## Konfiguration (Umgebungsvariablen, Entwicklungsmodus)
 
-## Konfiguration (Umgebungsvariablen)
+In der App: „Nur lesen“ im Menü. Im Entwicklungsmodus per Umgebungsvariable:
 
 | Variable | Wirkung |
 |---|---|
 | `MAC_MCP_READONLY=1` | Nur lesende Tools registrieren |
 | `MAC_MCP_MODULES=mail,notes` | Nur diese Module laden (`mail, reminders, notes, calendar, contacts, files, system`) |
 | `MAC_MCP_ROOTS=~/Documents:~/Desktop` | Erlaubte Verzeichnisse für Datei-Tools (Standard: Home). `.ssh`, `.gnupg`, `.aws`, Schlüsselbund und Cookies sind immer gesperrt |
-| `MAC_MCP_HELPER` | Pfad zu einem anderen Helfer-Binary |
+| `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR` | Pfade zu Helfer und JXA-Skripten (setzt die App) |
 
-Beispiel: `claude mcp add -s user -e MAC_MCP_READONLY=1 mac-mcp -- node "$PWD/dist/index.js"`
 
 ## Tools (44)
 
@@ -66,4 +83,9 @@ Mails werden über eine Referenz `Konto/Ordner/ID` angesprochen, die list_emails
 - [docs/security.md](docs/security.md): Sicherheitsmodell und Regeln
 - [docs/adding-a-tool.md](docs/adding-a-tool.md): neues Tool hinzufügen
 - [docs/roadmap.md](docs/roadmap.md): Lücken und geplante Erweiterungen
+- [docs/release.md](docs/release.md): Releases, Signatur, Schlüssel
 - [AGENTS.md](AGENTS.md): Hinweise für KI-Agenten
+
+## Lizenz
+
+MIT. Unabhängiges Projekt, nicht verbunden mit Apple, Anthropic oder anderen MCP-Anbietern.

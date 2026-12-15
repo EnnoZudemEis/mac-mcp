@@ -1,10 +1,16 @@
 import { execFile } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-/** Directory holding the JXA scripts (dist/jxa after build, src/jxa when run via tsx/vitest). */
-export const JXA_DIR = path.resolve(here, "..", "jxa");
+/**
+ * Directory holding the JXA scripts: MAC_MCP_JXA_DIR (set by the app), else jxa/ next to the bundle (server.mjs),
+ * else ../jxa (dist/lib → dist/jxa, src/lib → src/jxa).
+ */
+export const JXA_DIR =
+  process.env.MAC_MCP_JXA_DIR ??
+  (fs.existsSync(path.join(here, "jxa")) ? path.join(here, "jxa") : path.resolve(here, "..", "jxa"));
 
 export class JxaError extends Error {
   constructor(message: string, public readonly code?: number) {

@@ -1,31 +1,44 @@
 # macOS-Berechtigungen (TCC)
 
-macOS ordnet Freigaben dem **verantwortlichen Programm** zu, also der App, die den Server startet.
-Wird mac-mcp aus Claude Code im Terminal gestartet, braucht Terminal (bzw. iTerm, VS Code, Ghostty …) die Freigaben.
-Bei Claude Desktop braucht Claude.app die Freigaben. Jede Host-App muss also einmal freigegeben werden.
+Mit der App hält **Mac MCP** alle Freigaben selbst. Sie gelten für jeden verbundenen Client
+(Claude Code, Claude Desktop …), weil der Server als Kindprozess der App läuft (siehe architecture.md).
+
+Das Einrichtungsfenster (Menüleiste › „Einrichtung & Freigaben …“) zeigt den Status jeder Freigabe.
+Ein Klick auf „Erlauben“ löst den macOS-Dialog aus. Bei bereits abgelehnten Freigaben öffnet sich der passende Bereich der Systemeinstellungen.
 
 | Bereich | Weg | Einstellung |
 |---|---|---|
-| Erinnerungen | EventKit | Datenschutz & Sicherheit › Erinnerungen › Voller Zugriff |
-| Kalender | EventKit | Datenschutz & Sicherheit › Kalender › Voller Zugriff |
-| Mail, Notizen, Musik | Apple Events | Datenschutz & Sicherheit › Automation › *Host-App* › Mail / Notizen / Musik |
-| Kontakte | Apple Events + Kontakte | Automation › Kontakte **und** Datenschutz › Kontakte |
-| Dateien | Dateisystem | Für Schreibtisch, Dokumente, Downloads fragt macOS beim ersten Zugriff. Für andere geschützte Orte: Festplattenvollzugriff |
-| Kurzbefehle | `shortcuts`-CLI | keine; einzelne Kurzbefehle können eigene Freigaben anfordern |
+| Erinnerungen | EventKit | Datenschutz & Sicherheit › Erinnerungen › Mac MCP: Voller Zugriff |
+| Kalender | EventKit | Datenschutz & Sicherheit › Kalender › Mac MCP: Voller Zugriff |
+| Kontakte | Contacts + Apple Events | Datenschutz › Kontakte **und** Automation › Mac MCP › Kontakte |
+| Mail, Notizen, Musik | Apple Events | Datenschutz & Sicherheit › Automation › Mac MCP › Mail / Notizen / Musik |
+| Dateien | Dateisystem | macOS fragt beim ersten Zugriff auf Schreibtisch, Dokumente, Downloads |
+| Festplattenvollzugriff | | nur für künftige iMessage-Tools |
+
+Für die Automation-Abfrage muss die Ziel-App laufen. Der Assistent startet sie dafür unsichtbar.
+
+## Freigaben bleiben über Updates erhalten
+
+macOS merkt sich Freigaben anhand der Signatur (Bundle-ID + Zertifikat-Fingerabdruck). Weil jede Version mit
+demselben Zertifikat signiert wird, entfallen neue Dialoge nach einem Update. Ausnahme: Lokale Builds mit
+`--unsigned` sind ad hoc signiert und verlieren die Freigaben bei jedem Neubau.
 
 ## Wenn kein Dialog erscheint
 
-Wurde eine Anfrage früher abgelehnt, fragt macOS nicht erneut, sondern verweigert sofort.
-Dann gibt es zwei Wege:
+Wurde eine Anfrage früher abgelehnt, fragt macOS nicht erneut. Dann den Schalter in den Systemeinstellungen setzen
+oder die Entscheidung zurücksetzen:
 
-1. Den Schalter in den Systemeinstellungen von Hand setzen (siehe Tabelle).
-2. Die Entscheidung zurücksetzen, damit der Dialog wieder kommt:
-   ```bash
-   tccutil reset Calendar com.apple.Terminal      # Bundle-ID der Host-App
-   tccutil reset Reminders com.apple.Terminal
-   tccutil reset AppleEvents com.apple.Terminal
-   ```
-   Die Bundle-ID einer App liefert `osascript -e 'id of app "iTerm"'`.
+```bash
+tccutil reset Calendar io.github.ennozudemeis.macmcp
+tccutil reset Reminders io.github.ennozudemeis.macmcp
+tccutil reset AddressBook io.github.ennozudemeis.macmcp
+tccutil reset AppleEvents io.github.ennozudemeis.macmcp
+```
+
+## Entwicklungsmodus
+
+Läuft der Server direkt (`node dist/index.js`, ohne App), gelten die Freigaben der startenden App (Terminal, iTerm,
+VS Code, Claude). Dann dort dieselben Schalter setzen bzw. `tccutil reset … com.apple.Terminal`.
 
 ## Fehlermeldungen
 
@@ -33,9 +46,5 @@ Dann gibt es zwei Wege:
 |---|---|
 | „Automation-Berechtigung fehlt …“ (Code -1743) | Apple-Events-Freigabe für die App fehlt |
 | „Kein Zugriff auf Kalender/Erinnerungen …“ | EventKit-Freigabe fehlt oder wurde abgelehnt |
+| „Keine Verbindung zur Mac MCP App …“ (Bridge) | App nicht installiert oder startet nicht, siehe `~/Library/Logs/MacMCP/server.log` |
 | „Zugriff verweigert: … außerhalb der erlaubten Verzeichnisse“ | Pfad liegt außerhalb von `MAC_MCP_ROOTS`, keine macOS-Sperre |
-
-## Hinweis zum Swift-Helfer
-
-`dist/bin/mac-mcp-helper` ist lokal gebaut und nur ad hoc signiert (Standard von `swiftc` auf Apple Silicon).
-Für EventKit genügt das, weil die Freigabe an der Host-App hängt.

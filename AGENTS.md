@@ -2,7 +2,7 @@
 
 ## Projekt
 
-**mac-mcp** ist ein lokaler MCP-Server (stdio) für macOS. Er gibt MCP-Clients wie Claude Code oder Claude Desktop
+**Mac MCP** ist ein lokaler MCP-Server für macOS, ausgeliefert als Menüleisten-App (MacMCP.app). Er gibt MCP-Clients wie Claude Code oder Claude Desktop
 Zugriff auf Apple Mail, Erinnerungen, Notizen, Kalender, Kontakte, Dateien, Kurzbefehle und Musik.
 Der Funktionsumfang orientiert sich an bestehenden lokalen MCP-Servern wie „Local MCP“ (LMCP). mac-mcp ist ein unabhängiges
 Projekt ohne Verbindung zu diesen Produkten, baut ausschließlich auf öffentlichen macOS-Schnittstellen auf und übernimmt keinen fremden Code.
@@ -11,15 +11,24 @@ Projekt ohne Verbindung zu diesen Produkten, baut ausschließlich auf öffentlic
 
 ```bash
 npm install
-npm run build      # tsc → dist/, kopiert src/jxa → dist/jxa, kompiliert native/helper.swift → dist/bin/mac-mcp-helper
+npm run build      # tsc → dist/, kopiert src/jxa → dist/jxa, kompiliert app/Helper/main.swift → dist/bin/mac-mcp-helper
 npm test           # vitest (Unit- und In-Memory-Servertests, keine echten Apple-Apps)
 npm run smoke      # startet dist/index.js und ruft lesende Tools gegen die echten Apps auf
 npm run inspect    # MCP Inspector
+npm run bundle     # Server für die App → build/server/server.mjs (+ jxa/)
+swift build -c release --package-path app   # App, Helfer, Bridge (nur kompilieren)
+scripts/package-app.sh             # komplette App bauen, signieren, zip + dmg → build/
+node scripts/smoke.mjs --bridge    # Test über die installierte /Applications/MacMCP.app
+scripts/release.sh X.Y.Z           # Release: Version setzen, taggen, pushen → GitHub Actions
 ```
 
-Nach Änderungen an `src/jxa/*.js` oder `native/helper.swift` immer `npm run build` ausführen. Der Server lädt die Dateien aus `dist/`.
+Nach Änderungen an `src/jxa/*.js` oder `app/Helper/main.swift` immer `npm run build` ausführen. Der Entwicklungsserver lädt die Dateien aus `dist/`.
+Die Version steht nur in `package.json`; `src/version.ts` wird daraus erzeugt.
 
 ## Aufbau (Details: docs/architecture.md)
+
+- `app/`: Swift-Paket (SwiftPM, kein Xcode-Projekt). `MacMCP/` = Menüleisten-App (Socket-Server, Freigaben, Client-Setup, Sparkle),
+  `Bridge/` = stdio↔Socket für Clients, `Helper/` = EventKit/PDFKit.
 
 - `src/index.ts`: Einstieg (stdio). `src/server.ts`: `createServer(env)` registriert die Module.
 - `src/lib/tool.ts`: `defineTool()`, einheitliche Registrierung mit `kind: read | write | destructive`.
@@ -27,7 +36,7 @@ Nach Änderungen an `src/jxa/*.js` oder `native/helper.swift` immer `npm run bui
 - `src/lib/helper.ts`: `runHelper("bereich.aktion", args)` → Swift-Binary (EventKit, PDFKit).
 - `src/lib/paths.ts`: `resolveAllowed()`, Pfad-Sandbox für Datei-Tools.
 - `src/tools/*.ts`: ein Modul pro Bereich. `src/jxa/*.js`: ein JXA-Skript pro App mit Dispatcher `H[action]`.
-- `native/helper.swift`: Erinnerungen, Kalender, PDF-Text.
+- `scripts/`: Paketierung, Signatur, Release, Installer. `.github/workflows/`: CI und Release.
 
 ## Konventionen
 
@@ -47,6 +56,11 @@ Nach Änderungen an `src/jxa/*.js` oder `native/helper.swift` immer `npm run bui
 - Reine Logik (Argumentübergabe, Fehler-Mapping, Pfad-Sandbox, Registrierung) → `test/*.test.ts`, läuft ohne Apple-Apps.
 - Alles, was echte Apps anspricht → `npm run smoke`. Schreibende Tests nur mit eindeutig benannten Test-Einträgen,
   die anschließend wieder gelöscht werden. Niemals echte Mails senden.
+
+## Signatur und Geheimnisse
+
+- Signaturzertifikat: `~/.config/mac-mcp-signing/`, Sparkle-Schlüssel: Schlüsselbund (Konto `mac-mcp`). Beides nie ins Repo.
+- Zertifikat oder Bundle-ID nie ändern, ohne docs/release.md zu lesen: Sonst verlieren alle Nutzer ihre Freigaben.
 
 ## Git und Commits
 

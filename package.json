@@ -1,7 +1,7 @@
 {
   "name": "mac-mcp",
   "version": "0.1.0",
-  "description": "Lokaler MCP-Server für macOS: Mail, Erinnerungen, Notizen, Kalender, Kontakte, Dateien, System",
+  "description": "Mac MCP: lokaler MCP-Server für macOS als Menüleisten-App (Mail, Erinnerungen, Notizen, Kalender, Kontakte, Dateien)",
   "type": "module",
   "private": true,
   "bin": {
@@ -12,8 +12,12 @@
     "start": "node dist/index.js",
     "test": "vitest run",
     "inspect": "npx @modelcontextprotocol/inspector node dist/index.js",
-    "build:helper": "mkdir -p dist/bin && swiftc -O native/helper.swift -o dist/bin/mac-mcp-helper",
-    "smoke": "node scripts/smoke.mjs"
+    "build:helper": "mkdir -p dist/bin && swiftc -O app/Helper/main.swift -o dist/bin/mac-mcp-helper",
+    "smoke": "node scripts/smoke.mjs",
+    "prebuild": "node scripts/write-version.mjs",
+    "bundle": "node scripts/write-version.mjs && rm -rf build/server && esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=build/server/server.mjs --banner:js=\"import{createRequire}from'node:module';const require=createRequire(import.meta.url);\" --log-level=warning && cp -R src/jxa build/server/jxa",
+    "pretest": "node scripts/write-version.mjs",
+    "package": "scripts/package-app.sh"
   },
   "engines": {
     "node": ">=20"
@@ -24,6 +28,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },

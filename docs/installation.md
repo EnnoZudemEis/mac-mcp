@@ -1,70 +1,83 @@
 # Installation
 
-## Voraussetzungen
+## Für Anwender: die App
 
-- macOS 14 oder neuer (EventKit-Vollzugriff: `requestFullAccessTo…`)
-- Node.js ≥ 20 (`node -v`)
-- Xcode Command Line Tools für `swiftc` (`xcode-select --install`)
+**Voraussetzung:** macOS 14 (Sonoma) oder neuer, Apple Silicon oder Intel. Node.js oder Xcode werden nicht gebraucht.
 
-## Bauen
+### Variante A: Einzeiler im Terminal (empfohlen)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/EnnoZudemEis/mac-mcp/main/scripts/install.sh | bash
+```
+
+Das Skript lädt das neueste Release und prüft, ob es mit dem Projekt-Zertifikat signiert ist.
+Es installiert nach `/Programme` (ohne Schreibrecht dort nach `~/Programme`) und startet die App.
+Weil der Download über `curl` läuft, zeigt macOS keine Gatekeeper-Warnung.
+
+### Variante B: DMG herunterladen
+
+1. Unter [Releases](https://github.com/EnnoZudemEis/mac-mcp/releases/latest) `MacMCP-<version>.dmg` laden.
+2. DMG öffnen und **MacMCP** auf **Programme** ziehen.
+3. Beim ersten Öffnen meldet macOS, dass die App nicht überprüft werden kann (es gibt noch keine Apple-Notarisierung).
+   Dann: Systemeinstellungen › Datenschutz & Sicherheit › ganz unten **„Trotzdem öffnen“**. Das ist nur einmal nötig.
+
+### Einrichten (beim ersten Start)
+
+Das Fenster „Mac MCP einrichten“ öffnet sich von selbst und hat zwei Teile:
+
+1. **Freigaben:** „Alle fehlenden erlauben“ klicken und die macOS-Dialoge bestätigen
+   (Erinnerungen, Kalender, Kontakte, Mail, Notizen). Details in [permissions.md](permissions.md).
+2. **In Claude eintragen:** bei Claude Code und/oder Claude Desktop auf „Eintragen“ klicken.
+   Claude Desktop danach mit ⌘Q beenden und neu öffnen. Claude Code neu starten.
+
+Das Fenster lässt sich jederzeit über das Symbol in der Menüleiste › „Einrichtung & Freigaben …“ wieder öffnen.
+
+### Updates
+
+Die App prüft einmal täglich auf neue Versionen (Sparkle) und fragt vor der Installation.
+Manuell: Menüleiste › „Nach Updates suchen …“. Freigaben und Einstellungen bleiben dabei erhalten.
+
+### Deinstallieren
+
+Menüleiste › „Deinstallieren …“. Das entfernt die Einträge in Claude, den Start bei Anmeldung, die Protokolle und die App.
+Alternativ im Terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/EnnoZudemEis/mac-mcp/main/scripts/install.sh | bash -s -- --uninstall
+```
+
+## Für Entwickler: aus dem Quellcode
+
+Voraussetzungen: Node.js ≥ 20, Swift-Toolchain (Xcode oder Command Line Tools).
 
 ```bash
 git clone https://github.com/EnnoZudemEis/mac-mcp.git
 cd mac-mcp
 npm install
-npm run build
+npm run build          # Server nach dist/, Helfer nach dist/bin/
 npm test
-npm run smoke      # optional: prüft die echten Apps
+npm run smoke          # lesende Tools gegen die echten Apps
 ```
 
-## In Claude Code eintragen (für alle Projekte)
+### Entwicklungsmodus ohne App
+
+Den Server direkt per stdio eintragen. Die Freigaben gelten dann für die startende App (Terminal, Claude …), nicht für Mac MCP:
 
 ```bash
-claude mcp add -s user mac-mcp -- node "$PWD/dist/index.js"
-claude mcp get mac-mcp        # sollte „Connected“ zeigen
+claude mcp add -s user mac-mcp-dev -- node "$PWD/dist/index.js"
 ```
 
-Danach Claude Code neu starten. Entfernen: `claude mcp remove mac-mcp -s user`.
-
-Mit Optionen, z. B. nur lesend:
+### App lokal bauen
 
 ```bash
-claude mcp add -s user -e MAC_MCP_READONLY=1 mac-mcp -- node "$PWD/dist/index.js"
+scripts/create-signing-cert.sh                       # einmalig: eigenes Signaturzertifikat
+scripts/signing-keychain.sh ~/.config/mac-mcp-signing/cert.p12 "$(cat ~/.config/mac-mcp-signing/p12-password)"
+scripts/package-app.sh                               # → build/MacMCP.app, build/dist/*.zip, *.dmg
+ditto build/MacMCP.app /Applications/MacMCP.app
+node scripts/smoke.mjs --bridge                      # Test über die installierte App
 ```
 
-## In Claude Desktop eintragen
+Ohne Zertifikat: `scripts/package-app.sh --unsigned`. Dann ist die App nur ad hoc signiert,
+und macOS fragt nach jedem Neubau erneut nach den Freigaben.
 
-`~/Library/Application Support/Claude/claude_desktop_config.json` öffnen und unter `mcpServers` ergänzen.
-Den **absoluten Pfad zu node** verwenden: Apps aus dem Dock kennen den PATH des Terminals nicht.
-Den Pfad liefert `which node`.
-
-```json
-{
-  "mcpServers": {
-    "mac-mcp": {
-      "command": "/usr/local/bin/node",
-      "args": ["/PFAD/ZU/mac-mcp/dist/index.js"]
-    }
-  }
-}
-```
-
-Claude Desktop danach komplett beenden (⌘Q) und neu starten.
-
-## Freigaben erteilen
-
-Siehe [permissions.md](permissions.md). Beim ersten Aufruf jeder App fragt macOS nach. Für den Kalender
-muss die Freigabe ggf. von Hand gesetzt werden.
-
-## Aktualisieren
-
-```bash
-git pull && npm install && npm run build
-```
-
-Der Client startet den Server bei jeder Sitzung neu, ein erneutes Eintragen ist nicht nötig.
-
-## Parallel zu anderen lokalen MCP-Servern (z. B. LMCP)
-
-mac-mcp heißt bewusst anders als z. B. `local-mcp` und kann daneben laufen. Viele Tool-Namen gibt es dann doppelt.
-Wenn mac-mcp alles abdeckt, was du brauchst, den anderen Server in Claude Code entfernen oder deaktivieren (`/mcp`).
+Releases veröffentlichen: [release.md](release.md).

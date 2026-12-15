@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { ToolContext } from "./lib/tool.js";
+import { VERSION } from "./version.js";
 import { registerCalendar } from "./tools/calendar.js";
 import { registerContacts } from "./tools/contacts.js";
 import { registerFiles } from "./tools/files.js";
@@ -20,7 +21,7 @@ const MODULES = {
 
 export function createServer(env: NodeJS.ProcessEnv = process.env): McpServer {
   const server = new McpServer(
-    { name: "mac-mcp", version: "0.1.0" },
+    { name: "mac-mcp", version: VERSION },
     {
       instructions:
         "Zugriff auf Apple Mail, Erinnerungen, Notizen, Kalender, Kontakte, Dateien, Kurzbefehle und Musik dieses Macs. " +

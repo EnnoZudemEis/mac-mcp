@@ -1,0 +1,70 @@
+name: Release
+# Wird durch einen Tag v<version> ausgelöst (scripts/release.sh <version>).
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # Build-Nummer = Anzahl Commits
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+      - name: Version prüfen
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          test "$(node -p "require('./package.json').version")" = "$VERSION" || { echo "Tag passt nicht zu package.json"; exit 1; }
+
+      - name: Signatur-Schlüsselbund einrichten
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          echo "MACMCP_KEYCHAIN_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+          source "$GITHUB_ENV"
+          echo "$MACOS_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          MACMCP_KEYCHAIN_PASSWORD="$MACMCP_KEYCHAIN_PASSWORD" scripts/signing-keychain.sh "$RUNNER_TEMP/cert.p12" "$MACOS_CERT_PASSWORD"
+          rm -f "$RUNNER_TEMP/cert.p12"
+
+      - name: Bauen, signieren, paketieren
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: scripts/package-app.sh
+
+      - name: Appcast für Sparkle erzeugen
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: |
+          printf '%s' "$SPARKLE_ED_PRIVATE_KEY" > "$RUNNER_TEMP/ed.key"
+          mkdir -p build/appcast
+          cp "build/dist/MacMCP-$VERSION.zip" build/appcast/
+          app/.build/artifacts/sparkle/Sparkle/bin/generate_appcast \
+            --ed-key-file "$RUNNER_TEMP/ed.key" \
+            --download-url-prefix "https://github.com/${{ github.repository }}/releases/download/$GITHUB_REF_NAME/" \
+            --link "https://github.com/${{ github.repository }}" \
+            build/appcast
+          rm -f "$RUNNER_TEMP/ed.key"
+          cp build/appcast/appcast.xml build/dist/
+
+      - name: GitHub-Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" build/dist/MacMCP-$VERSION.zip build/dist/MacMCP-$VERSION.dmg build/dist/appcast.xml \
+            --title "Mac MCP $VERSION" --generate-notes --latest
+
+      - name: Schlüsselbund entfernen
+        if: always()
+        run: security delete-keychain "$HOME/Library/Keychains/macmcp-signing.keychain-db" || true

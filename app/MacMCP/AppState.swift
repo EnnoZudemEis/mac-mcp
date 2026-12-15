@@ -1,0 +1,113 @@
+import AppKit
+import ServiceManagement
+import Sparkle
+import SwiftUI
+
+@MainActor
+final class AppState: ObservableObject {
+  static let shared = AppState()
+
+  @Published var serverRunning = false
+  @Published var serverError: String?
+  @Published var sessions = 0
+  @Published var clients: [MCPClient] = []
+  @Published var launchAtLogin = SMAppService.mainApp.status == .enabled
+  @Published var readOnly = Settings.readOnly
+  @Published var clientMessage: String?
+
+  let permissions = Permissions()
+  let server = ServerHost()
+  let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+
+  var needsSetup: Bool {
+    !Settings.onboardingDone || !permissions.allRequiredGranted || !clients.contains { $0.installed && $0.configured }
+  }
+
+  func startup() {
+    server.onSessionsChanged = { [weak self] n in self?.sessions = n }
+    do {
+      try server.start()
+      serverRunning = true
+    } catch {
+      serverError = error.localizedDescription
+    }
+    permissions.refresh()
+    refreshClients()
+    if !Settings.onboardingDone {
+      // Beim ersten Start automatisch bei Anmeldung starten.
+      setLaunchAtLogin(true)
+    }
+  }
+
+  func shutdown() { server.stop() }
+
+  func refreshClients() { clients = ClientSetup.detect() }
+
+  func configure(_ client: MCPClient) {
+    do {
+      try ClientSetup.install(client.kind)
+      clientMessage = "\(client.name): eingetragen. \(client.note)"
+    } catch {
+      clientMessage = "\(client.name): \(error.localizedDescription)"
+    }
+    refreshClients()
+  }
+
+  func remove(_ client: MCPClient) {
+    ClientSetup.uninstall(client.kind)
+    clientMessage = "\(client.name): ausgetragen."
+    refreshClients()
+  }
+
+  func setLaunchAtLogin(_ on: Bool) {
+    do {
+      if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+    } catch {
+      NSLog("Login-Item: \(error.localizedDescription)")
+    }
+    launchAtLogin = SMAppService.mainApp.status == .enabled
+  }
+
+  func setReadOnly(_ on: Bool) {
+    Settings.readOnly = on
+    readOnly = on
+  }
+
+  func openLog() {
+    if !FileManager.default.fileExists(atPath: Paths.serverLog.path) { server.log("Protokoll angelegt") }
+    NSWorkspace.shared.open(Paths.serverLog)
+  }
+
+  /// Entfernt Client-Einträge, Login-Item, Daten und die App selbst.
+  func uninstall() {
+    NSApp.activate(ignoringOtherApps: true)
+    let alert = NSAlert()
+    alert.messageText = "Mac MCP deinstallieren?"
+    alert.informativeText = "Die Einträge in Claude Code und Claude Desktop, der Start bei Anmeldung, die Protokolle und die App selbst werden entfernt. Die macOS-Freigaben lassen sich danach in den Systemeinstellungen löschen."
+    alert.addButton(withTitle: "Deinstallieren")
+    alert.addButton(withTitle: "Abbrechen")
+    alert.alertStyle = .warning
+    guard alert.runModal() == .alertFirstButtonReturn else { return }
+
+    ClientSetup.uninstall(.claudeCode)
+    ClientSetup.uninstall(.claudeDesktop)
+    try? SMAppService.mainApp.unregister()
+    server.stop()
+    try? FileManager.default.removeItem(at: Paths.supportDir)
+    try? FileManager.default.removeItem(at: Paths.logDir)
+    if let domain = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: domain) }
+    NSWorkspace.shared.recycle([Paths.bundle]) { _, _ in
+      DispatchQueue.main.async { NSApp.terminate(nil) }
+    }
+  }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    Task { @MainActor in AppState.shared.startup() }
+  }
+
+  func applicationWillTerminate(_ notification: Notification) {
+    MainActor.assumeIsolated { AppState.shared.shutdown() }
+  }
+}

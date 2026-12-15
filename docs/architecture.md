@@ -1,64 +1,90 @@
 # Architektur
 
 ```
-MCP-Client (Claude Code / Claude Desktop)
-        │ stdio (JSON-RPC)
-        ▼
-dist/index.js ── server.ts ── tools/*.ts ──┬── runJxa()   → osascript → jxa/<app>.js → Mail, Notizen, Kontakte, Musik
-                                            ├── runHelper() → bin/mac-mcp-helper     → EventKit (Erinnerungen, Kalender), PDFKit
-                                            └── Node direkt → fs, mdfind, textutil, shortcuts
+Claude Code / Claude Desktop
+   │ stdio (JSON-RPC)
+   ▼
+MacMCP.app/Contents/MacOS/mac-mcp-bridge        startet die App bei Bedarf, greift selbst auf nichts zu
+   │ Unix-Socket ~/Library/Application Support/MacMCP/mcp.sock   (Ordner 0700, Socket 0600)
+   ▼
+MacMCP.app (Menüleiste, Start bei Anmeldung)    ServerHost.swift
+   └─ pro Verbindung ein Kindprozess:
+      Contents/Resources/runtime/node Contents/Resources/server/server.mjs
+        ├── runJxa()    → osascript → server/jxa/<app>.js   → Mail, Notizen, Kontakte, Musik
+        ├── runHelper() → Contents/MacOS/mac-mcp-helper     → EventKit (Erinnerungen, Kalender), PDFKit
+        └── Node direkt → fs, mdfind, textutil, shortcuts
 ```
 
-## Drei Wege zu den Daten
+## Warum App + Bridge?
 
-| Weg | Wofür | Warum |
+macOS ordnet Freigaben dem **verantwortlichen Prozess** zu. Startet Claude den Server direkt, braucht Claude die
+Freigaben, im Terminal das Terminal, in VS Code VS Code. Hier ist der Server ein Kindprozess von MacMCP.app.
+Damit gelten die Freigaben einmal für „Mac MCP“, egal welcher Client fragt. Getestet: Ein von der App gestarteter
+Node-Prozess erhält über den EventKit-Helfer Kalenderzugriff, obwohl das Terminal keinen hat.
+
+## Bestandteile
+
+| Teil | Ort | Aufgabe |
 |---|---|---|
-| **JXA** (JavaScript for Automation über `osascript`) | Mail, Notizen, Kontakte, Musik | Für Mail und Notizen gibt es keine andere offizielle Schnittstelle |
-| **Swift-Helfer** (`native/helper.swift`) | Erinnerungen, Kalender, PDF | Gemessen: offene Erinnerungen über AppleScript 47 s, über EventKit 0,1 s. EventKit löst Serientermine auf, AppleScript nicht |
-| **Node** | Dateien, Spotlight, Kurzbefehle, Uhrzeit | Kein App-Umweg nötig |
+| Menüleisten-App | `app/MacMCP/` (SwiftUI, Sparkle) | Socket-Server, Freigaben-Assistent, Clients eintragen, Updates, Login-Item, Deinstallation |
+| Bridge | `app/Bridge/main.swift` | stdio ↔ Socket; startet die App mit `open -g`, wenn der Socket fehlt (wartet bis zu 15 s) |
+| Helfer | `app/Helper/main.swift` | EventKit und PDFKit, Aufruf `mac-mcp-helper <bereich.aktion> '<json>'` |
+| MCP-Server | `src/` (TypeScript) → `build/server/server.mjs` (esbuild) | Tool-Definitionen und -Logik |
+| JXA-Skripte | `src/jxa/*.js` | Mail, Notizen, Kontakte, Musik |
+| Node-Laufzeit | `build/runtime/node` (Universal, aus `scripts/fetch-node.sh`) | eingebettet, Nutzer brauchen kein Node |
 
-Direktes Lesen der App-Datenbanken (SQLite) ist bewusst ausgeschlossen. Es ist fragil zwischen macOS-Versionen
-und braucht Festplattenvollzugriff. Ausnahme in Zukunft: iMessage (`chat.db`), siehe roadmap.md.
+### App-Dateien
 
-## Aufrufprotokoll
+| Datei | Inhalt |
+|---|---|
+| `MacMCPApp.swift` | `MenuBarExtra` (Menü), Einrichtungsfenster, automatisches Öffnen beim ersten Start |
+| `AppState.swift` | zentraler Zustand, Start/Stopp, Login-Item (`SMAppService`), Deinstallation, Sparkle-Controller |
+| `ServerHost.swift` | Socket annehmen, Node-Prozess pro Verbindung, Bytes durchreichen, Protokoll `~/Library/Logs/MacMCP/server.log` (Rotation bei 5 MB) |
+| `Permissions.swift` | Status und Abfrage: EventKit, `CNContactStore`, Automation über `AEDeterminePermissionToAutomateTarget` |
+| `ClientSetup.swift` | Eintrag in `~/.claude.json` (über das `claude`-CLI, sonst direkt) und `claude_desktop_config.json`, mit Tagessicherung |
+| `Settings.swift` | Nur-Lese-Modus → `MAC_MCP_READONLY=1` für neue Sitzungen |
+| `SetupView.swift` | Einrichtungsfenster |
 
-**JXA:** `osascript -l JavaScript dist/jxa/<modul>.js '{"action":"…","args":{…}}'`
-Jedes Skript hat `function run(argv)` mit einem Handler-Objekt `H`. Es gibt `JSON.stringify(result)` auf stdout aus.
-Fehler werden als `throw new Error("…")` geworfen. osascript schreibt sie nach stderr, `mapOsascriptError()` macht daraus
-eine lesbare Meldung und übersetzt bekannte Codes (z. B. -1743 = Automation-Freigabe fehlt).
+## Server-Aufrufprotokolle
 
-**Helfer:** `mac-mcp-helper <bereich.aktion> '<json>'` → JSON auf stdout, bei Fehlern `{"error":"…"}` auf stderr und Exit-Code 1.
+**JXA:** `osascript -l JavaScript <jxa-dir>/<modul>.js '{"action":"…","args":{…}}'`
+Jedes Skript hat `function run(argv)` mit einem Handler-Objekt `H`. Ergebnis als JSON auf stdout, Fehler per `throw`.
+`mapOsascriptError()` übersetzt bekannte Codes (z. B. -1743 = Automation-Freigabe fehlt).
+
+**Helfer:** `mac-mcp-helper <bereich.aktion> '<json>'` → JSON auf stdout. Bei Fehlern `{"error":"…"}` auf stderr und Exit-Code 1.
 Bereiche: `reminders.*`, `calendar.*`, `files.pdf_text`.
+
+**Umgebungsvariablen, die die App setzt:** `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR`, `PATH`, ggf. `MAC_MCP_READONLY`.
+
+Direktes Lesen von App-Datenbanken (SQLite) ist bewusst ausgeschlossen, außer künftig iMessage (siehe roadmap.md).
 
 ## Kennungen
 
 | Objekt | Kennung | Quelle |
 |---|---|---|
-| Mail | `ref` = `Konto/Ordner/ID` (Teile URI-kodiert) | `list_emails`, `search_emails`. Nach dem Verschieben ändert sich die ref |
+| Mail | `ref` = `Konto/Ordner/ID` (Teile URI-kodiert) | `list_emails`, `search_emails`. Ändert sich nach dem Verschieben |
 | Erinnerung | `calendarItemIdentifier` (UUID) | EventKit |
 | Termin | `eventIdentifier`, bei Serien zusätzlich `occurrence_start` | EventKit |
 | Notiz | `x-coredata://…/ICNote/pNNN` | Notes |
 | Kontakt | `UUID:ABPerson` | Contacts |
 
-## Registrierung und Filter
+## Signatur und Updates
 
-`createServer(env)` liest:
-- `MAC_MCP_READONLY=1`: nur Tools mit `kind: "read"`
-- `MAC_MCP_MODULES=mail,notes,…`: nur diese Module
-- `MAC_MCP_ROOTS`: erlaubte Verzeichnisse für Datei-Tools (wird in `paths.ts` gelesen)
-
-`defineTool()` setzt die MCP-Annotationen (`readOnlyHint`, `destructiveHint`) und fängt alle Fehler ab.
-Fehler kommen als `isError: true` zurück, der Server stürzt nicht ab.
+- Alle Teile werden mit demselben Zertifikat signiert (Hardened Runtime). Die Designated Requirement lautet
+  `identifier "io.github.ennozudemeis.macmcp" and certificate leaf = H"cf58be…"`. Sie bleibt über Updates gleich, deshalb bleiben die Freigaben erhalten.
+- Ohne Apple-Team-ID braucht die App `disable-library-validation`, sonst lädt sie Sparkle.framework nicht.
+  Node braucht zusätzlich `allow-jit`.
+- Sparkle prüft Updates mit EdDSA (`SUPublicEDKey` in `Info.plist`). Feed: `releases/latest/download/appcast.xml`.
 
 ## Dateistruktur
 
 ```
-native/helper.swift     Swift-Helfer (EventKit, PDFKit)
-src/index.ts            stdio-Einstieg
-src/server.ts           createServer()
-src/lib/                jxa.ts, helper.ts, paths.ts, tool.ts
-src/tools/              mail, reminders, notes, calendar, contacts, files, system
-src/jxa/                mail.js, notes.js, contacts.js, music.js
-scripts/smoke.mjs       End-to-End-Test gegen echte Apps
-test/                   vitest
+app/Package.swift          SwiftPM: MacMCP, mac-mcp-helper, mac-mcp-bridge (+ Sparkle)
+app/MacMCP/                App-Quellen, Info.plist (Vorlage), Entitlements, AppIcon.icns
+app/Helper/ app/Bridge/    Kommandozeilen-Werkzeuge
+app/*.entitlements         Entitlements für node und Helfer
+src/                       MCP-Server (TypeScript)
+scripts/                   package-app, fetch-node, release, install, Zertifikat, smoke
+.github/workflows/         ci.yml, release.yml
+test/                      vitest
 ```

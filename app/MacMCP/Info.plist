@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Vorlage: scripts/package-app.sh ersetzt __VERSION__ und __BUILD__. -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.ennozudemeis.macmcp</string>
+	<key>CFBundleName</key>
+	<string>MacMCP</string>
+	<key>CFBundleDisplayName</key>
+	<string>Mac MCP</string>
+	<key>CFBundleExecutable</key>
+	<string>MacMCP</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>__VERSION__</string>
+	<key>CFBundleVersion</key>
+	<string>__BUILD__</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>de</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 EnnoZudemEis · MIT-Lizenz</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Mac MCP steuert Mail, Notizen, Kontakte und Musik, damit Claude in deinem Auftrag lesen und schreiben kann.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Mac MCP liest und erstellt Erinnerungen, wenn Claude dich darum bittet.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Mac MCP liest und erstellt Termine, wenn Claude dich darum bittet.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Mac MCP sucht und erstellt Kontakte, wenn Claude dich darum bittet.</string>
+	<key>SUFeedURL</key>
+	<string>https://github.com/EnnoZudemEis/mac-mcp/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>2oas25wyhUtWg2w1cmo+VY7bw5dWdZrDATynhtM+qQ4=</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
+</dict>
+</plist>

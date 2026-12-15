@@ -26,7 +26,7 @@ Fehler mit verständlicher deutscher Meldung werfen. Ein neues Skript `src/jxa/<
 
 ## 2b. Helfer-Aktion
 
-In `native/helper.swift` im passenden `…Action`-Switch einen `case` ergänzen. Neuer Bereich: Funktion anlegen und im
+In `app/Helper/main.swift` im passenden `…Action`-Switch einen `case` ergänzen. Neuer Bereich: Funktion anlegen und im
 Haupt-Switch unten eintragen. Rückgabe: `[String: Any]` oder Array davon, nur JSON-taugliche Werte, Datumswerte über `out(date)`.
 
 ## 3. Tool registrieren
