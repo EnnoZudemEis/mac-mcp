@@ -9,6 +9,12 @@ enum Settings {
     set { d.set(newValue, forKey: "readOnly") }
   }
 
+  /// Darf der Server Mail, Notizen und Kontakte für lesende Anfragen selbst starten? Standard: ja.
+  static var autoLaunch: Bool {
+    get { d.object(forKey: "autoLaunch") as? Bool ?? true }
+    set { d.set(newValue, forKey: "autoLaunch") }
+  }
+
   static var onboardingDone: Bool {
     get { d.bool(forKey: "onboardingDone") }
     set { d.set(newValue, forKey: "onboardingDone") }
@@ -18,6 +24,7 @@ enum Settings {
   static func serverEnvironment() -> [String: String] {
     var env: [String: String] = [:]
     if readOnly { env["MAC_MCP_READONLY"] = "1" }
+    if !autoLaunch { env["MAC_MCP_AUTOLAUNCH"] = "0" }
     return env
   }
 }

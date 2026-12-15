@@ -83,5 +83,9 @@ function run(argv) {
   };
 
   if (!H[action]) throw new Error("Unbekannte Aktion: " + action);
+  const READ = { search: 1, get: 1 };
+  if (READ[action] && args && args._launch === false && !app.running()) {
+    throw new Error("Kontakte ist nicht geöffnet. Bitte Kontakte starten (oder in Mac MCP „Apps bei Bedarf starten“ einschalten).");
+  }
   return JSON.stringify(H[action](args || {}));
 }

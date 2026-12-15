@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { z } from "zod";
+import { auditPath, readAudit } from "../lib/audit.js";
 import { runJxa } from "../lib/jxa.js";
 import { defineTool, type ToolContext } from "../lib/tool.js";
 
@@ -32,6 +33,18 @@ export function registerSystem(ctx: ToolContext): void {
         readable: now.toLocaleString("de-DE", { dateStyle: "full", timeStyle: "short" }),
       };
     },
+  });
+
+  defineTool(ctx, {
+    name: "get_audit_log",
+    description:
+      "Zeigt das Protokoll der Änderungen, die über Mac MCP gemacht wurden (gesendete Mails, angelegte/gelöschte Einträge …), neueste zuerst. Inhalte wie Mail-Texte werden nicht protokolliert.",
+    kind: "read",
+    input: {
+      limit: z.number().int().min(1).max(500).optional().describe("Standard 50"),
+      tool: z.string().optional().describe("Nur Einträge dieses Tools, z. B. send_email"),
+    },
+    handler: async (a) => ({ file: auditPath(), entries: readAudit(a.limit ?? 50, a.tool) }),
   });
 
   defineTool(ctx, {

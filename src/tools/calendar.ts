@@ -26,6 +26,7 @@ export function registerCalendar(ctx: ToolContext): void {
       details: z.boolean().optional().describe("Notizen, Teilnehmer, URL mitliefern"),
       limit: z.number().int().min(1).max(1000).optional().describe("Standard 100"),
     },
+    untrusted: true,
     handler: (a) => runHelper("calendar.events", a),
   });
 
@@ -34,6 +35,7 @@ export function registerCalendar(ctx: ToolContext): void {
     description: "Zeigt einen Termin mit allen Details (Notizen, Teilnehmer, URL).",
     kind: "read",
     input: { id: z.string(), occurrence_start: z.string().optional().describe(OCC) },
+    untrusted: true,
     handler: (a) => runHelper("calendar.get", a),
   });
 

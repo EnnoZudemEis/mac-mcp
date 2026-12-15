@@ -54,7 +54,10 @@ Jedes Skript hat `function run(argv)` mit einem Handler-Objekt `H`. Ergebnis als
 **Helfer:** `mac-mcp-helper <bereich.aktion> '<json>'` → JSON auf stdout. Bei Fehlern `{"error":"…"}` auf stderr und Exit-Code 1.
 Bereiche: `reminders.*`, `calendar.*`, `files.pdf_text`.
 
-**Umgebungsvariablen, die die App setzt:** `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR`, `PATH`, ggf. `MAC_MCP_READONLY`.
+**Umgebungsvariablen, die die App setzt:** `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR`, `PATH`, ggf. `MAC_MCP_READONLY` und `MAC_MCP_AUTOLAUNCH=0`.
+
+**Querschnitt in `defineTool`:** Nur-Lese-Filter, Fehler → `isError`, Änderungsprotokoll für `write`/`destructive`,
+Rahmung `<untrusted_content>` für Tools mit `untrusted: true`. `runJxa` ergänzt `_launch` und rechnet Zeitstempel in lokale Zeit um.
 
 Direktes Lesen von App-Datenbanken (SQLite) ist bewusst ausgeschlossen, außer künftig iMessage (siehe roadmap.md).
 

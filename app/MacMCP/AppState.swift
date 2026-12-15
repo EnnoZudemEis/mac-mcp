@@ -13,6 +13,7 @@ final class AppState: ObservableObject {
   @Published var clients: [MCPClient] = []
   @Published var launchAtLogin = SMAppService.mainApp.status == .enabled
   @Published var readOnly = Settings.readOnly
+  @Published var autoLaunch = Settings.autoLaunch
   @Published var clientMessage: String?
 
   let permissions = Permissions()
@@ -71,6 +72,18 @@ final class AppState: ObservableObject {
   func setReadOnly(_ on: Bool) {
     Settings.readOnly = on
     readOnly = on
+  }
+
+  func setAutoLaunch(_ on: Bool) {
+    Settings.autoLaunch = on
+    autoLaunch = on
+  }
+
+  func openAuditLog() {
+    if !FileManager.default.fileExists(atPath: Paths.auditLog.path) {
+      FileManager.default.createFile(atPath: Paths.auditLog.path, contents: nil, attributes: [.posixPermissions: 0o600])
+    }
+    NSWorkspace.shared.open(Paths.auditLog)
   }
 
   func openLog() {

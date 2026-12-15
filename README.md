@@ -57,21 +57,23 @@ In der App: „Nur lesen“ im Menü. Im Entwicklungsmodus per Umgebungsvariable
 | `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR` | Pfade zu Helfer und JXA-Skripten (setzt die App) |
 
 
-## Tools (44)
+## Tools (48)
 
-- **Mail:** list_email_accounts, list_email_folders, list_emails, read_email, search_emails, create_draft, send_email, reply_email, move_email, mark_email_read, flag_email
+- **Mail:** list_email_accounts, list_email_folders, list_emails, read_email, search_emails, save_attachment, create_draft, send_email, reply_email, move_email, delete_email, create_email_folder, mark_email_read, flag_email
 - **Erinnerungen:** list_reminder_lists, list_reminders, create_reminder, update_reminder, complete_reminder, delete_reminder, create_reminder_list
 - **Notizen:** list_note_folders, list_notes, read_note, search_notes, create_note, update_note, delete_note
 - **Kalender:** list_calendars, list_calendar_events, get_calendar_event, create_calendar_event, update_calendar_event, delete_calendar_event
 - **Kontakte:** search_contacts, get_contact, create_contact, update_contact
 - **Dateien:** file_list, file_read (Text, PDF, Word, RTF, Pages, HTML), file_search, file_write
-- **System:** get_datetime, shortcuts_list, shortcuts_run, music_now_playing, music_control
+- **System:** get_datetime, get_audit_log, shortcuts_list, shortcuts_run, music_now_playing, music_control
 
 Mails werden über eine Referenz `Konto/Ordner/ID` angesprochen, die list_emails und search_emails liefern.
+`list_emails` und `search_emails` filtern mit `since`/`before` nach Datum. Alle Zeitangaben kommen in lokaler Zeit mit Offset.
 
 ## Grenzen
 
-- Mail-Suche läuft pro Ordner (Standard: Posteingang); Volltextsuche (`field: "body"`) ist langsam.
+- Mail-Suche: Standard ist der gemeinsame Posteingang; mit `folder` ohne Konto wird dieser Ordner in allen Konten durchsucht. Volltextsuche (`field: "body"`) ist langsam.
+- Mail-Ordner lassen sich anlegen, aber nicht per Skript löschen (Mail lehnt das ab).
 - Notizen: Bilder und Anhänge werden nicht ausgelesen, nur Text.
 - `create_draft` öffnet ein Mail-Fenster. Ohne sichtbares Fenster speichert Mail keine Entwürfe zuverlässig.
 

@@ -28,6 +28,11 @@ describe("mapOsascriptError", () => {
     expect(e.message).toContain("Automation-Berechtigung");
   });
 
+  it("strips repeated Error: prefixes", () => {
+    const e = mapOsascriptError("contacts.js: execution error: Error: Error: Kontakte ist nicht geöffnet. (-2700)");
+    expect(e.message).toBe("Kontakte ist nicht geöffnet.");
+  });
+
   it("keeps the script's own message", () => {
     const e = mapOsascriptError("notes.js: execution error: Error: Notiz nicht gefunden: abc (-2700)");
     expect(e.message).toBe("Notiz nicht gefunden: abc");

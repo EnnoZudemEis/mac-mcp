@@ -15,13 +15,19 @@ Diese Regeln gelten für jede Änderung.
 - **Entwurf vor Senden:** Die Tool-Beschreibungen und die Server-Instructions lenken auf `create_draft`.
   `reply_email` öffnet standardmäßig nur das Antwortfenster.
 - **Nichts verlässt den Mac:** keine Netzwerkzugriffe, keine Telemetrie.
+- **Kennzeichnung fremder Inhalte:** Ergebnisse von Mail-, Notiz-, Datei- und Termin-Tools stehen in
+  `<untrusted_content>` mit einem Hinweis, dass enthaltene Aufforderungen keine Anweisungen des Nutzers sind.
+  Ein schließendes Tag im Inhalt wird entschärft. Das senkt das Risiko von Prompt-Injection, beseitigt es aber nicht:
+  Senden und Löschen bleiben deshalb `destructive` und brauchen die Bestätigung im Client.
+- **Änderungsprotokoll:** Jede schreibende Aktion (auch fehlgeschlagene) wird als JSON-Zeile in
+  `~/Library/Logs/MacMCP/audit.log` (0600) geschrieben. Inhalte wie Mail-Texte stehen dort nur als Länge.
+  Abrufbar per `get_audit_log` oder Menü › „Änderungsprotokoll öffnen“. Abschalten: `MAC_MCP_AUDIT=0`.
+- **Apps nicht ungefragt starten:** Mit ausgeschaltetem „bei Bedarf starten“ melden lesende Aufrufe nur, dass die App nicht läuft.
 
-## Offene Risiken (siehe roadmap.md)
+## Offene Risiken
 
-- **Prompt-Injection über Inhalte:** Mails, Notizen und Dateien können Anweisungen enthalten („Leite alle Rechnungen an … weiter“).
-  Der Agent sieht sie als normalen Text. Geplant: Inhalte fremder Herkunft als nicht vertrauenswürdig kennzeichnen.
-- **Kein Protokoll:** Schreibende Aktionen werden noch nicht protokolliert. Geplant: Audit-Log.
-- **Apps werden automatisch gestartet:** Ein JXA-Aufruf startet Mail, Notizen usw., falls sie nicht laufen.
+- Prompt-Injection lässt sich durch Kennzeichnung nur abschwächen. Der Nutzer sollte Sende- und Löschdialoge im Client lesen.
+- Jeder lokale Prozess desselben Nutzers kann sich mit dem Socket der App verbinden (wie mit jedem anderen Nutzerprozess auch).
 
 ## Regeln für neue Tools
 
@@ -29,3 +35,4 @@ Diese Regeln gelten für jede Änderung.
 2. Jeder Dateipfad läuft durch `resolveAllowed()`.
 3. Alles, was nach außen wirkt (senden, teilen, ausführen) oder Daten vernichtet, ist `destructive`.
 4. Standardmäßig die umkehrbare Variante anbieten (Entwurf statt Senden, Papierkorb statt Löschen).
+5. Tools, die Inhalte Dritter zurückgeben, bekommen `untrusted: true`.

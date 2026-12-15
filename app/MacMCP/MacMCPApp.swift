@@ -67,10 +67,13 @@ struct MenuContent: View {
       openWindow(id: "setup")
     }
     Button("Nach Updates suchen …") { state.updater.checkForUpdates(nil) }
-    Button("Protokoll öffnen") { state.openLog() }
+    Button("Änderungsprotokoll öffnen") { state.openAuditLog() }
+    Button("Server-Protokoll öffnen") { state.openLog() }
     Divider()
     Toggle("Nur lesen (keine Änderungen, kein Senden)", isOn: Binding(
       get: { state.readOnly }, set: { state.setReadOnly($0) }))
+    Toggle("Mail, Notizen, Kontakte bei Bedarf starten", isOn: Binding(
+      get: { state.autoLaunch }, set: { state.setAutoLaunch($0) }))
     Toggle("Bei Anmeldung starten", isOn: Binding(
       get: { state.launchAtLogin }, set: { state.setLaunchAtLogin($0) }))
     Divider()

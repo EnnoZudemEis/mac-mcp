@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { localizeDates } from "./dates.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /**
@@ -35,7 +36,7 @@ export function mapOsascriptError(stderr: string): JxaError {
   // "execution error: Error: <message> (-2700)" → "<message>"
   let msg = text
     .replace(/^.*?execution error:\s*/s, "")
-    .replace(/^Error:\s*/, "")
+    .replace(/^(Error:\s*)+/, "")
     .replace(/\s*\(-?\d+\)\s*$/, "")
     .trim();
   if (code !== undefined && KNOWN_CODES[code]) {
@@ -50,13 +51,22 @@ export function buildOsascriptArgs(module: string, action: string, args: unknown
   return ["-l", "JavaScript", path.join(JXA_DIR, `${module}.js`), JSON.stringify({ action, args: args ?? {} })];
 }
 
+/**
+ * Ergänzt Steuerfelder für die Skripte: `_launch` = App darf für lesende Aktionen gestartet werden
+ * (MAC_MCP_AUTOLAUNCH=0 schaltet das ab). Exportiert für Tests.
+ */
+export function withControlArgs(args: unknown, env: NodeJS.ProcessEnv = process.env): Record<string, unknown> {
+  const base = args && typeof args === "object" ? (args as Record<string, unknown>) : {};
+  return { ...base, _launch: env.MAC_MCP_AUTOLAUNCH !== "0" };
+}
+
 export function runJxa<T = unknown>(
   module: string,
   action: string,
   args: unknown = {},
   timeoutMs = 90_000,
 ): Promise<T> {
-  const argv = buildOsascriptArgs(module, action, args);
+  const argv = buildOsascriptArgs(module, action, withControlArgs(args));
   return new Promise((resolve, reject) => {
     execFile(
       "osascript",
@@ -72,7 +82,7 @@ export function runJxa<T = unknown>(
         const out = stdout.trim();
         if (!out) return resolve(null as T);
         try {
-          resolve(JSON.parse(out) as T);
+          resolve(localizeDates(JSON.parse(out)) as T);
         } catch {
           resolve(out as T);
         }

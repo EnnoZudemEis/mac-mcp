@@ -46,6 +46,8 @@ Die Version steht nur in `package.json`; `src/version.ts` wird daraus erzeugt.
 - Tool-Namen auf Englisch in snake_case (an verbreitete Namen angelehnt, damit Agenten sie wiedererkennen).
   Beschreibungen und Fehlermeldungen auf Deutsch, mit korrekten Umlauten.
 - Fehlermeldungen sagen, was der Nutzer tun kann (z. B. welche Freigabe fehlt).
+- Tools, die Inhalte Dritter liefern (Mails, Notizen, Dateien, Termine), bekommen `untrusted: true`. Schreibende Tools landen automatisch im Änderungsprotokoll (`src/lib/audit.ts`).
+- Datumswerte aus JXA werden in `runJxa` automatisch in lokale Zeit umgerechnet. Neue Skripte geben einfach `Date`-Objekte zurück.
 - Langsame Apple-Events vermeiden: Eigenschaften gesammelt lesen (`coll.name()` statt Schleife), Listen begrenzen (`limit`).
 - Daten mit Datum: Ausgaben als ISO 8601. Eingaben akzeptieren `YYYY-MM-DD` und `YYYY-MM-DDTHH:mm` in lokaler Zeit.
 - Neues Tool → Anleitung in docs/adding-a-tool.md, Tool-Liste in README.md ergänzen.

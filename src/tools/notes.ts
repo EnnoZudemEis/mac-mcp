@@ -26,6 +26,7 @@ export function registerNotes(ctx: ToolContext): void {
     description: "Liest eine Notiz als Text.",
     kind: "read",
     input: { id: z.string(), max_chars: z.number().int().min(100).optional().describe("Standard 50000") },
+    untrusted: true,
     handler: (a) => runJxa("notes", "read", a),
   });
 

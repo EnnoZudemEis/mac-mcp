@@ -107,5 +107,9 @@ function run(argv) {
   };
 
   if (!H[action]) throw new Error("Unbekannte Aktion: " + action);
+  const READ = { folders: 1, list: 1, read: 1, search: 1 };
+  if (READ[action] && args && args._launch === false && !app.running()) {
+    throw new Error("Notizen ist nicht geöffnet. Bitte Notizen starten (oder in Mac MCP „Apps bei Bedarf starten“ einschalten).");
+  }
   return JSON.stringify(H[action](args || {}));
 }

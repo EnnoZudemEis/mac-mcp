@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { z } from "zod";
 import { runJxa } from "../lib/jxa.js";
 import { resolveAllowed } from "../lib/paths.js";
@@ -30,8 +32,11 @@ export function registerMail(ctx: ToolContext): void {
       account: z.string().optional().describe("Kontoname oder E-Mail-Adresse"),
       folder: z.string().optional().describe("Ordner, Standard INBOX"),
       unread_only: z.boolean().optional(),
+      since: z.string().optional().describe("Nur Mails ab diesem Zeitpunkt, z. B. 2026-12-14 oder 2026-12-14T08:00"),
+      before: z.string().optional().describe("Nur Mails vor diesem Zeitpunkt"),
       limit: z.number().int().min(1).max(200).optional().describe("Standard 25"),
     },
+    untrusted: true,
     handler: (a) => runJxa("mail", "list", a),
   });
 
@@ -44,21 +49,25 @@ export function registerMail(ctx: ToolContext): void {
       max_chars: z.number().int().min(200).optional().describe("Standard 20000"),
       mark_read: z.boolean().optional().describe("Danach als gelesen markieren"),
     },
+    untrusted: true,
     handler: (a) => runJxa("mail", "read", a),
   });
 
   defineTool(ctx, {
     name: "search_emails",
     description:
-      "Sucht Mails in einem Ordner nach Betreff/Absender (field=any), nur Betreff, nur Absender oder Text (body, langsam). Ohne Konto: gemeinsamer Posteingang.",
+      "Sucht Mails nach Betreff/Absender (field=any), nur Betreff, nur Absender oder Text (body, langsam). Ohne Konto: gemeinsamer Posteingang aller Konten; mit folder ohne Konto: dieser Ordner in allen Konten.",
     kind: "read",
     input: {
       query: z.string().min(1),
       field: z.enum(["any", "subject", "from", "body"]).optional(),
       account: z.string().optional(),
-      folder: z.string().optional().describe("Standard INBOX; nur zusammen mit account"),
+      folder: z.string().optional().describe("Standard INBOX"),
+      since: z.string().optional().describe("Nur Mails ab diesem Zeitpunkt, z. B. 2026-12-14 oder 2026-12-14T08:00"),
+      before: z.string().optional().describe("Nur Mails vor diesem Zeitpunkt"),
       limit: z.number().int().min(1).max(200).optional(),
     },
+    untrusted: true,
     handler: (a) => runJxa("mail", "search", a, 180_000),
   });
 
@@ -106,8 +115,50 @@ export function registerMail(ctx: ToolContext): void {
   });
 
   defineTool(ctx, {
+    name: "save_attachment",
+    description:
+      "Speichert Anhänge einer Mail in einen Ordner (Standard: ~/Downloads). Ohne name werden alle Anhänge gespeichert. Vorhandene Dateien werden nicht überschrieben.",
+    kind: "write",
+    input: {
+      ref: z.string().describe(REF),
+      name: z.string().optional().describe("Dateiname des Anhangs (aus read_email)"),
+      folder: z.string().optional().describe("Zielordner, Standard ~/Downloads"),
+    },
+    handler: async (a) => {
+      const dir = resolveAllowed(a.folder ?? "~/Downloads");
+      if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new Error(`Zielordner existiert nicht: ${dir}`);
+      const list = await runJxa<{ name: string }[]>("mail", "attachments", { ref: a.ref });
+      const wanted = a.name ? list.filter((x) => x.name === a.name) : list;
+      if (!wanted.length) throw new Error(a.name ? `Anhang nicht gefunden: ${a.name}` : "Die Mail hat keine Anhänge.");
+      const saved: string[] = [];
+      for (const att of wanted) {
+        const target = uniquePath(dir, att.name);
+        await runJxa("mail", "save_attachment", { ref: a.ref, name: att.name, path: target });
+        saved.push(target);
+      }
+      return { saved };
+    },
+  });
+
+  defineTool(ctx, {
+    name: "delete_email",
+    description: "Löscht eine Mail (verschiebt sie in den Papierkorb des Kontos). Nur nach Bestätigung des Nutzers.",
+    kind: "destructive",
+    input: { ref: z.string().describe(REF) },
+    handler: (a) => runJxa("mail", "delete", a),
+  });
+
+  defineTool(ctx, {
+    name: "create_email_folder",
+    description: "Legt in einem Mail-Konto einen neuen Ordner an.",
+    kind: "write",
+    input: { account: z.string(), name: z.string().min(1) },
+    handler: (a) => runJxa("mail", "create_folder", a),
+  });
+
+  defineTool(ctx, {
     name: "move_email",
-    description: "Verschiebt eine Mail in einen anderen Ordner (auch in ein anderes Konto).",
+    description: "Verschiebt eine Mail in einen anderen Ordner (auch in ein anderes Konto). Gibt die neue ref zurück.",
     kind: "write",
     input: {
       ref: z.string().describe(REF),
@@ -132,4 +183,14 @@ export function registerMail(ctx: ToolContext): void {
     input: { ref: z.string().describe(REF), flagged: z.boolean().optional() },
     handler: (a) => runJxa("mail", "flag", a),
   });
+}
+
+/** Dateiname ohne Pfadanteile; bei Kollision „name (2).ext“ usw. */
+export function uniquePath(dir: string, name: string): string {
+  const base = path.basename(name).replace(/[\u0000-\u001f]/g, "_") || "Anhang";
+  const ext = path.extname(base);
+  const stem = base.slice(0, base.length - ext.length);
+  let candidate = path.join(dir, base);
+  for (let i = 2; fs.existsSync(candidate); i++) candidate = path.join(dir, `${stem} (${i})${ext}`);
+  return resolveAllowed(candidate);
 }

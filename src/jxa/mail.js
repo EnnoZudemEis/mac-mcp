@@ -56,6 +56,19 @@ function run(argv) {
     };
   }
 
+  /** whose-Bedingungen für ungelesen/seit/bis. */
+  function filters(a) {
+    const c = [];
+    if (a.unread_only) c.push({ readStatus: false });
+    if (a.since) c.push({ dateReceived: { _greaterThan: new Date(a.since) } });
+    if (a.before) c.push({ dateReceived: { _lessThan: new Date(a.before) } });
+    return c;
+  }
+  function applyFilters(coll, conds) {
+    if (!conds.length) return coll;
+    return coll.whose(conds.length === 1 ? conds[0] : { _and: conds });
+  }
+
   function firstN(coll, limit) {
     const n = Math.min(limit, coll.length);
     const out = [];
@@ -105,8 +118,7 @@ function run(argv) {
 
     list(a) {
       const mb = findMailbox(a.account, a.folder);
-      const coll = a.unread_only ? mb.messages.whose({ readStatus: false }) : mb.messages;
-      return firstN(coll, a.limit || 25);
+      return firstN(applyFilters(mb.messages, filters(a)), a.limit || 25);
     },
 
     read(a) {
@@ -136,10 +148,25 @@ function run(argv) {
       if (field === "any" || field === "from") conds.push({ sender: { _contains: q } });
       if (field === "body") conds.push({ content: { _contains: q } });
       const limit = a.limit || 25;
-      const boxes = a.account ? [findMailbox(a.account, a.folder)] : [app.inbox];
+      let boxes;
+      if (a.account) {
+        boxes = [findMailbox(a.account, a.folder)];
+      } else if (!a.folder || /^inbox$/i.test(a.folder)) {
+        boxes = [app.inbox];  // gemeinsamer Posteingang aller Konten
+      } else {
+        // Ordner gleichen Namens in allen Konten
+        boxes = [];
+        app.accounts().forEach(function (acc) {
+          try { boxes.push(findMailbox(acc.name(), a.folder)); } catch (e) {}
+        });
+        if (!boxes.length) throw new Error("Ordner in keinem Konto gefunden: " + a.folder);
+      }
+      const text = conds.length === 1 ? conds[0] : { _or: conds };
+      const all = [text].concat(filters(a));
       let out = [];
       boxes.forEach(function (mb) {
-        const coll = mb.messages.whose(conds.length === 1 ? conds[0] : { _or: conds });
+        if (out.length >= limit) return;
+        const coll = mb.messages.whose(all.length === 1 ? all[0] : { _and: all });
         out = out.concat(firstN(coll, limit - out.length));
       });
       return out;
@@ -173,8 +200,48 @@ function run(argv) {
       const m = byRef(a.ref);
       const source = m.mailbox().account().name();
       const target = findMailbox(a.target_account || source, a.target_folder);
+      const mid = m.messageId();
       app.move(m, { to: target });
-      return { moved: true, to: (a.target_account || source) + "/" + target.name() };
+      let ref = null;
+      for (let i = 0; i < 10 && !ref; i++) {
+        const hits = target.messages.whose({ messageId: mid })();
+        if (hits.length) ref = refOf(hits[0]); else delay(0.3);
+      }
+      return { moved: true, to: (a.target_account || source) + "/" + target.name(), ref: ref };
+    },
+
+    attachments(a) {
+      const m = byRef(a.ref);
+      return m.mailAttachments().map(function (att) {
+        let size = null;
+        try { size = att.fileSize(); } catch (e) {}
+        return { name: att.name(), size: size, mime: (function () { try { return att.mimeType(); } catch (e) { return ""; } })() };
+      });
+    },
+
+    save_attachment(a) {
+      const m = byRef(a.ref);
+      const hits = m.mailAttachments().filter(function (att) { return att.name() === a.name; });
+      if (!hits.length) throw new Error("Anhang nicht gefunden: " + a.name);
+      app.save(hits[0], { in: Path(a.path) });
+      return { saved: true, path: a.path };
+    },
+
+    delete(a) {
+      const m = byRef(a.ref);
+      const info = header(m);
+      app.delete(m);
+      return { deleted: true, note: "In den Papierkorb des Kontos verschoben.", mail: info };
+    },
+
+    create_folder(a) {
+      const acc = findAccount(a.account);
+      if (acc.mailboxes().some(function (b) { return b.name() === a.name; })) {
+        throw new Error("Ordner existiert bereits: " + a.name);
+      }
+      const mb = app.Mailbox({ name: a.name });
+      acc.mailboxes.push(mb);
+      return { created: true, account: acc.name(), name: a.name };
     },
 
     mark_read(a) {
@@ -191,5 +258,9 @@ function run(argv) {
   };
 
   if (!H[action]) throw new Error("Unbekannte Aktion: " + action);
+  const READ = { accounts: 1, folders: 1, list: 1, read: 1, search: 1, attachments: 1 };
+  if (READ[action] && args && args._launch === false && !app.running()) {
+    throw new Error("Mail ist nicht geöffnet. Bitte Mail starten (oder in Mac MCP „Apps bei Bedarf starten“ einschalten).");
+  }
   return JSON.stringify(H[action](args || {}));
 }

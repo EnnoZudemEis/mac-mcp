@@ -58,6 +58,7 @@ export function registerFiles(ctx: ToolContext): void {
       offset: z.number().int().min(0).optional().describe("Startzeichen, Standard 0"),
       max_chars: z.number().int().min(100).max(1_000_000).optional().describe("Standard 100000"),
     },
+    untrusted: true,
     handler: async (a) => {
       const file = resolveAllowed(a.path);
       const ext = path.extname(file).toLowerCase();
