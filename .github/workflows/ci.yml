@@ -1,11 +1,12 @@
 name: CI
+# Tests laufen auf Linux (schnell verfügbar). Die macOS-spezifischen Teile prüft der Release-Workflow.
 on:
   push:
     branches: [main]
   pull_request:
 jobs:
   test:
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,5 +16,3 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run bundle
-      - name: Swift-Targets bauen
-        run: swift build -c release --package-path app
