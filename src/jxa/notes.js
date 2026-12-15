@@ -1,0 +1,96 @@
+// JXA: Notes. Called as: osascript -l JavaScript notes.js '{"action":..., "args":{...}}'
+function run(argv) {
+  const { action, args } = JSON.parse(argv[0]);
+  const app = Application("Notes");
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function toHtml(text) {
+    return String(text || "").split("\n").map(function (line) {
+      return "<div>" + (line ? esc(line) : "<br>") + "</div>";
+    }).join("");
+  }
+  function findFolder(name) {
+    const hits = app.folders.whose({ name: name })();
+    if (!hits.length) throw new Error("Ordner nicht gefunden: " + name);
+    return hits[0];
+  }
+  function findNote(id) {
+    const n = app.notes.byId(id);
+    try { n.name(); } catch (e) { throw new Error("Notiz nicht gefunden: " + id); }
+    return n;
+  }
+  function summary(coll, limit) {
+    const ids = coll.id();
+    if (!ids.length) return [];
+    const names = coll.name(), mods = coll.modificationDate();
+    const rows = ids.map(function (id, i) { return { id: id, name: names[i], modified: mods[i] }; });
+    rows.sort(function (a, b) { return b.modified - a.modified; });
+    return rows.slice(0, limit);
+  }
+
+  const H = {
+    folders() {
+      const out = [];
+      app.accounts().forEach(function (acc) {
+        acc.folders().forEach(function (f) {
+          out.push({ account: acc.name(), name: f.name(), id: f.id(), notes: f.notes.length });
+        });
+      });
+      return out;
+    },
+
+    list(a) {
+      const coll = a.folder ? findFolder(a.folder).notes : app.notes;
+      return summary(coll, a.limit || 25);
+    },
+
+    read(a) {
+      const n = findNote(a.id);
+      let text = n.plaintext() || "";
+      const max = a.max_chars || 50000;
+      const truncated = text.length > max;
+      if (truncated) text = text.slice(0, max);
+      return {
+        id: n.id(), name: n.name(), folder: n.container().name(),
+        created: n.creationDate(), modified: n.modificationDate(),
+        text: text, truncated: truncated,
+      };
+    },
+
+    search(a) {
+      const q = a.query;
+      const coll = app.notes.whose({ _or: [{ name: { _contains: q } }, { plaintext: { _contains: q } }] });
+      return summary(coll, a.limit || 25);
+    },
+
+    create(a) {
+      const folder = a.folder ? findFolder(a.folder) : app.defaultAccount().defaultFolder();
+      const html = "<div><h1>" + esc(a.title) + "</h1></div>" + toHtml(a.body);
+      const n = app.Note({ body: html });
+      folder.notes.push(n);
+      return { id: n.id(), name: n.name(), folder: folder.name() };
+    },
+
+    update(a) {
+      const n = findNote(a.id);
+      if (a.mode === "replace") {
+        n.body = "<div><h1>" + esc(a.title || n.name()) + "</h1></div>" + toHtml(a.body);
+      } else {
+        n.body = n.body() + toHtml(a.body);
+      }
+      return { id: n.id(), name: n.name(), modified: n.modificationDate() };
+    },
+
+    delete(a) {
+      const n = findNote(a.id);
+      const name = n.name();
+      app.delete(n);
+      return { deleted: true, id: a.id, name: name };
+    },
+  };
+
+  if (!H[action]) throw new Error("Unbekannte Aktion: " + action);
+  return JSON.stringify(H[action](args || {}));
+}
