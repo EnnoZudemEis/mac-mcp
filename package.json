@@ -1,6 +1,6 @@
 {
   "name": "mac-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Mac MCP: lokaler MCP-Server für macOS als Menüleisten-App (Mail, Erinnerungen, Notizen, Kalender, Kontakte, Dateien)",
   "type": "module",
   "private": true,
