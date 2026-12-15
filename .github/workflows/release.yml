@@ -1,16 +1,25 @@
 name: Release
 # Wird durch einen Tag v<version> ausgelöst (scripts/release.sh <version>).
+# Manuell für einen vorhandenen Tag: gh workflow run Release -f tag=v0.2.0
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Vorhandener Tag, z. B. v0.2.0"
+        required: true
 permissions:
   contents: write
 jobs:
   release:
-    runs-on: macos-15
+    runs-on: macos-15-intel   # arm64-Runner sind häufig ausgelastet; gebaut wird trotzdem Universal
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ env.TAG }}
           fetch-depth: 0   # Build-Nummer = Anzahl Commits
       - uses: actions/setup-node@v4
         with:
@@ -21,7 +30,7 @@ jobs:
 
       - name: Version prüfen
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${TAG#v}"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           test "$(node -p "require('./package.json').version")" = "$VERSION" || { echo "Tag passt nicht zu package.json"; exit 1; }
 
@@ -52,7 +61,7 @@ jobs:
           cp "build/dist/MacMCP-$VERSION.zip" build/appcast/
           app/.build/artifacts/sparkle/Sparkle/bin/generate_appcast \
             --ed-key-file "$RUNNER_TEMP/ed.key" \
-            --download-url-prefix "https://github.com/${{ github.repository }}/releases/download/$GITHUB_REF_NAME/" \
+            --download-url-prefix "https://github.com/${{ github.repository }}/releases/download/$TAG/" \
             --link "https://github.com/${{ github.repository }}" \
             build/appcast
           rm -f "$RUNNER_TEMP/ed.key"
@@ -62,7 +71,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" build/dist/MacMCP-$VERSION.zip build/dist/MacMCP-$VERSION.dmg build/dist/appcast.xml \
+          gh release create "$TAG" build/dist/MacMCP-$VERSION.zip build/dist/MacMCP-$VERSION.dmg build/dist/appcast.xml \
             --title "Mac MCP $VERSION" --generate-notes --latest
 
       - name: Schlüsselbund entfernen
