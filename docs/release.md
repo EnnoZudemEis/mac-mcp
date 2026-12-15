@@ -23,17 +23,6 @@ Installierte Apps finden das Update über `https://github.com/EnnoZudemEis/mac-m
 **Keine Vorabversionen:** GitHubs „latest“ übergeht Pre-Releases. Updater und Installer würden sie nie sehen.
 Testversionen deshalb als normale Patch-Version veröffentlichen.
 
-## Notfallweg: Release vom eigenen Mac
-
-GitHub teilt macOS-Runner manchmal stundenlang nicht zu („job was not acquired by Runner“). Dann:
-
-```bash
-gh run cancel <run-id>              # wartenden Release-Lauf abbrechen
-scripts/release-local.sh 0.3.0      # baut auf dem Tag-Stand, signiert, erzeugt appcast.xml, veröffentlicht
-```
-
-Das Skript nutzt dasselbe Zertifikat und denselben Sparkle-Schlüssel aus `~/.config/mac-mcp-signing/`. Das Ergebnis ist gleichwertig.
-
 ## Versionen
 
 - `CFBundleShortVersionString` = Version aus `package.json` (einzige Quelle)
