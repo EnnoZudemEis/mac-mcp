@@ -9,6 +9,10 @@ die Erfahrungen aus den ersten Tests. Reihenfolge = Priorität.
 - ~~1.2 Diagnose-Tool~~ → Freigaben-Assistent in der App (Status je Bereich, Erlauben-Knöpfe)
 - Freigaben gelten einmal für die App statt pro Host-App
 
+## Erledigt in 0.2.1
+
+- ~~1.8~~ Notizen aus „Zuletzt gelöscht“ erscheinen nicht mehr in `list_notes`/`search_notes`
+
 ## Stufe 1: Fundament (vor dem Alltagseinsatz)
 
 | # | Thema | Problem heute | Geplante Lösung | Dateien |
@@ -18,7 +22,6 @@ die Erfahrungen aus den ersten Tests. Reihenfolge = Priorität.
 | 1.5 | **Audit-Log** | Unklar, was der Agent geändert oder gesendet hat | Jede `write`/`destructive`-Aktion als JSON-Zeile nach `~/Library/Logs/mac-mcp/audit.log` (Zeit, Tool, gekürzte Argumente ohne Mail-Text). Tool `get_audit_log` | `src/lib/tool.ts`, `src/lib/audit.ts` |
 | 1.6 | **Mail vervollständigen** | Es fehlen Anhang speichern, Löschen, Datumsfilter und die Suche über alle Konten; zeitkritische Fragen wie „Mails seit gestern“ gehen nicht | `save_attachment` (Ziel über `resolveAllowed`), `delete_email` (in den Papierkorb, `destructive`), `since`/`before` bei `list_emails`/`search_emails`, `search_emails` ohne Konto durchsucht die Posteingänge aller Konten, `create_email_folder`. Nach `move_email` die neue ref zurückgeben | `src/jxa/mail.js`, `src/tools/mail.ts` |
 | 1.7 | **Apps nicht ungefragt starten** | Lesende Aufrufe starten Mail, Notizen und Musik | Lesende Aktionen prüfen `app.running()`; wenn die App nicht läuft, Hinweis zurückgeben oder per Option `launch: true` starten. Standard per `MAC_MCP_AUTOLAUNCH` (Standard: an, wegen Nutzbarkeit) | `src/jxa/*.js` |
-| 1.8 | **Notizen: „Zuletzt gelöscht“ ausblenden** | `list_notes` und `search_notes` ohne Ordner zeigen gelöschte Notizen | Ordner „Recently Deleted“/„Zuletzt gelöscht“ herausfiltern | `src/jxa/notes.js` |
 
 ## Stufe 2: Funktionsumfang (häufig genutzte Bereiche vergleichbarer Server)
 

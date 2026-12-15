@@ -21,13 +21,28 @@ function run(argv) {
     try { n.name(); } catch (e) { throw new Error("Notiz nicht gefunden: " + id); }
     return n;
   }
-  function summary(coll, limit) {
+  const DELETED = ["Recently Deleted", "Zuletzt gelöscht"];
+  function rows(coll) {
     const ids = coll.id();
     if (!ids.length) return [];
     const names = coll.name(), mods = coll.modificationDate();
-    const rows = ids.map(function (id, i) { return { id: id, name: names[i], modified: mods[i] }; });
-    rows.sort(function (a, b) { return b.modified - a.modified; });
-    return rows.slice(0, limit);
+    return ids.map(function (id, i) { return { id: id, name: names[i], modified: mods[i] }; });
+  }
+  function newestFirst(list, limit) {
+    list.sort(function (a, b) { return b.modified - a.modified; });
+    return list.slice(0, limit);
+  }
+  /** Alle Ordner außer „Zuletzt gelöscht“. */
+  function liveFolders() {
+    return app.folders().filter(function (f) { return DELETED.indexOf(f.name()) < 0; });
+  }
+  /** Notizen aus allen Ordnern außer dem Papierkorb, optional gefiltert. */
+  function liveNotes(filter, limit) {
+    let all = [];
+    liveFolders().forEach(function (f) {
+      all = all.concat(rows(filter ? f.notes.whose(filter) : f.notes));
+    });
+    return newestFirst(all, limit);
   }
 
   const H = {
@@ -35,15 +50,16 @@ function run(argv) {
       const out = [];
       app.accounts().forEach(function (acc) {
         acc.folders().forEach(function (f) {
-          out.push({ account: acc.name(), name: f.name(), id: f.id(), notes: f.notes.length });
+          out.push({ account: acc.name(), name: f.name(), id: f.id(), notes: f.notes.length,
+            deleted: DELETED.indexOf(f.name()) >= 0 });
         });
       });
       return out;
     },
 
     list(a) {
-      const coll = a.folder ? findFolder(a.folder).notes : app.notes;
-      return summary(coll, a.limit || 25);
+      const limit = a.limit || 25;
+      return a.folder ? newestFirst(rows(findFolder(a.folder).notes), limit) : liveNotes(null, limit);
     },
 
     read(a) {
@@ -61,8 +77,7 @@ function run(argv) {
 
     search(a) {
       const q = a.query;
-      const coll = app.notes.whose({ _or: [{ name: { _contains: q } }, { plaintext: { _contains: q } }] });
-      return summary(coll, a.limit || 25);
+      return liveNotes({ _or: [{ name: { _contains: q } }, { plaintext: { _contains: q } }] }, a.limit || 25);
     },
 
     create(a) {
