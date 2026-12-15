@@ -34,7 +34,7 @@ struct MenuBarIcon: View {
 
   var body: some View {
     Image(systemName: state.serverRunning && permissions.allRequiredGranted
-          ? "externaldrive.connected.to.line.below" : "exclamationmark.triangle")
+          ? "point.3.filled.connected.trianglepath.dotted" : "exclamationmark.triangle")
       .task {
         try? await Task.sleep(nanoseconds: 800_000_000)
         if !Settings.onboardingDone {

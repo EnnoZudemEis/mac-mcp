@@ -10,7 +10,7 @@ struct SetupView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {
       HStack(spacing: 12) {
-        Image(systemName: "externaldrive.connected.to.line.below").font(.system(size: 32))
+        Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
         VStack(alignment: .leading) {
           Text("Mac MCP").font(.title2.bold())
           Text("Gibt Claude Zugriff auf Mail, Erinnerungen, Notizen, Kalender, Kontakte und Dateien – lokal auf diesem Mac.")
