@@ -1,21 +1,31 @@
 name: Release
 # Wird durch einen Tag v<version> ausgelöst (scripts/release.sh <version>).
-# Manuell für einen vorhandenen Tag: gh workflow run Release -f tag=v0.2.0
+# Manuell für einen vorhandenen Tag: gh workflow run Release -f tag=v0.3.0
+#
+# GitHubs kostenlose macOS-Runner sind oft ausgelastet („job was not acquired“). Deshalb wird auf
+# mehreren Runner-Typen parallel gebaut; der Veröffentlichungs-Job nimmt den ersten erfolgreichen Build.
+# Alle Builds sind gleichwertig (gleicher Tag, gleiches Zertifikat, Universal-Binary).
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Vorhandener Tag, z. B. v0.2.0"
+        description: "Vorhandener Tag, z. B. v0.3.0"
         required: true
 permissions:
   contents: write
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
 jobs:
-  release:
-    runs-on: macos-15-intel   # arm64-Runner sind häufig ausgelastet; gebaut wird trotzdem Universal
-    env:
-      TAG: ${{ inputs.tag || github.ref_name }}
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15-intel, macos-15, macos-14]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -67,13 +77,35 @@ jobs:
           rm -f "$RUNNER_TEMP/ed.key"
           cp build/appcast/appcast.xml build/dist/
 
-      - name: GitHub-Release veröffentlichen
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$TAG" build/dist/MacMCP-$VERSION.zip build/dist/MacMCP-$VERSION.dmg build/dist/appcast.xml \
-            --title "Mac MCP $VERSION" --generate-notes --latest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.runner }}
+          path: build/dist/
+          retention-days: 3
 
       - name: Schlüsselbund entfernen
         if: always()
         run: security delete-keychain "$HOME/Library/Keychains/macmcp-signing.keychain-db" || true
+
+  publish:
+    needs: build
+    if: ${{ !cancelled() }}   # auch wenn einzelne Runner-Typen keinen Rechner bekommen haben
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: GitHub-Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${TAG#v}"
+          DIR=$(ls -d artifacts/release-* 2>/dev/null | head -1)
+          if [ -z "$DIR" ]; then echo "Kein Build erfolgreich – kein Release." >&2; exit 1; fi
+          echo "Verwende Build aus $DIR"
+          if gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "Release $TAG existiert bereits." ; exit 0
+          fi
+          gh release create "$TAG" -R "${{ github.repository }}" \
+            "$DIR/MacMCP-$VERSION.zip" "$DIR/MacMCP-$VERSION.dmg" "$DIR/appcast.xml" \
+            --title "Mac MCP $VERSION" --generate-notes --latest
