@@ -1,21 +1,29 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { ToolContext } from "./lib/tool.js";
 import { VERSION } from "./version.js";
+import { registerBrief } from "./tools/brief.js";
 import { registerCalendar } from "./tools/calendar.js";
 import { registerContacts } from "./tools/contacts.js";
 import { registerFiles } from "./tools/files.js";
 import { registerMail } from "./tools/mail.js";
+import { registerMessages } from "./tools/messages.js";
 import { registerNotes } from "./tools/notes.js";
+import { registerOffice } from "./tools/office.js";
 import { registerReminders } from "./tools/reminders.js";
+import { registerScreen } from "./tools/screen.js";
 import { registerSystem } from "./tools/system.js";
 
 const MODULES = {
+  brief: registerBrief,
   mail: registerMail,
+  messages: registerMessages,
   reminders: registerReminders,
   notes: registerNotes,
   calendar: registerCalendar,
   contacts: registerContacts,
   files: registerFiles,
+  office: registerOffice,
+  screen: registerScreen,
   system: registerSystem,
 } as const;
 
@@ -24,9 +32,12 @@ export function createServer(env: NodeJS.ProcessEnv = process.env): McpServer {
     { name: "mac-mcp", version: VERSION },
     {
       instructions:
-        "Zugriff auf Apple Mail, Erinnerungen, Notizen, Kalender, Kontakte, Dateien, Kurzbefehle und Musik dieses Macs. " +
-        "Für relative Zeitangaben ('heute', 'morgen') zuerst get_datetime aufrufen. " +
-        "Mails nur nach ausdrücklicher Bestätigung senden; sonst create_draft verwenden.",
+        "Zugriff auf Apple Mail, iMessage, Erinnerungen, Notizen, Kalender, Kontakte, Dateien (inkl. Word/Excel/PDF), " +
+        "Screenshots, Kurzbefehle und Musik dieses Macs. " +
+        "Für Überblicksfragen ('Was steht heute an?', 'Was habe ich verpasst?') zuerst daily_brief aufrufen. " +
+        "Für relative Zeitangaben ('heute', 'morgen') get_datetime aufrufen. " +
+        "Mails und Nachrichten nur nach ausdrücklicher Bestätigung senden; bei Mails sonst create_draft verwenden. " +
+        "Dateien nie endgültig löschen, nur mit file_trash in den Papierkorb legen.",
     },
   );
   const ctx: ToolContext = { server, readonly: env.MAC_MCP_READONLY === "1" };

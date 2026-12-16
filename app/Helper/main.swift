@@ -1,8 +1,11 @@
 // mac-mcp-helper: EventKit bridge for Reminders and Calendar.
 // Usage: mac-mcp-helper <action> '<json args>'   → JSON on stdout, {"error": "..."} on stderr + exit 1.
+import Contacts
+import CoreGraphics
 import EventKit
 import Foundation
 import PDFKit
+import SQLite3
 
 struct HelperError: Error { let message: String; init(_ m: String) { message = m } }
 
@@ -73,6 +76,74 @@ func calendars(_ type: EKEntityType, named name: String?) throws -> [EKCalendar]
   return hits
 }
 
+// MARK: - Wiederholungen
+
+let weekdayNames: [(EKWeekday, String, [String])] = [
+  (.monday, "Mo", ["mon", "mo"]), (.tuesday, "Di", ["tue", "di"]), (.wednesday, "Mi", ["wed", "mi"]),
+  (.thursday, "Do", ["thu", "do"]), (.friday, "Fr", ["fri", "fr"]), (.saturday, "Sa", ["sat", "sa"]),
+  (.sunday, "So", ["sun", "so"]),
+]
+
+/// {frequency: daily|weekly|monthly|yearly, interval?, days?: ["mon",…], until?: Datum, count?: Zahl}
+func parseRecurrence(_ value: Any?) throws -> EKRecurrenceRule {
+  guard let r = value as? Obj else { throw HelperError("repeat muss ein Objekt sein, z. B. {\"frequency\":\"weekly\"}") }
+  let freq: EKRecurrenceFrequency
+  switch r.str("frequency") ?? "" {
+  case "daily": freq = .daily
+  case "weekly": freq = .weekly
+  case "monthly": freq = .monthly
+  case "yearly": freq = .yearly
+  default: throw HelperError("repeat.frequency muss daily, weekly, monthly oder yearly sein")
+  }
+  var days: [EKRecurrenceDayOfWeek]?
+  if let list = r["days"] as? [String], !list.isEmpty {
+    days = try list.map { name in
+      let key = String(name.lowercased().prefix(3))
+      guard let hit = weekdayNames.first(where: { $0.2.contains(key) || $0.2.contains(String(key.prefix(2))) }) else {
+        throw HelperError("Unbekannter Wochentag: \(name) (erlaubt: mon, tue, wed, thu, fri, sat, sun)")
+      }
+      return EKRecurrenceDayOfWeek(hit.0)
+    }
+  }
+  var end: EKRecurrenceEnd?
+  if let until = r.str("until") { end = EKRecurrenceEnd(end: try parseDate(until).0) }
+  else if let count = r.int("count"), count > 0 { end = EKRecurrenceEnd(occurrenceCount: count) }
+  return EKRecurrenceRule(recurrenceWith: freq, interval: max(1, r.int("interval") ?? 1), daysOfTheWeek: days,
+                          daysOfTheMonth: nil, monthsOfTheYear: nil, weeksOfTheYear: nil, daysOfTheYear: nil,
+                          setPositions: nil, end: end)
+}
+
+func describeRule(_ rule: EKRecurrenceRule?) -> Any {
+  guard let rule else { return NSNull() }
+  let (key, one, many): (String, String, String) = {
+    switch rule.frequency {
+    case .daily: return ("daily", "täglich", "Tage")
+    case .weekly: return ("weekly", "wöchentlich", "Wochen")
+    case .monthly: return ("monthly", "monatlich", "Monate")
+    case .yearly: return ("yearly", "jährlich", "Jahre")
+    @unknown default: return ("other", "regelmäßig", "Intervalle")
+    }
+  }()
+  var text = rule.interval == 1 ? one : "alle \(rule.interval) \(many)"
+  let days = (rule.daysOfTheWeek ?? []).compactMap { d in weekdayNames.first { $0.0 == d.dayOfTheWeek } }
+  if !days.isEmpty { text += " (" + days.map { $0.1 }.joined(separator: ", ") + ")" }
+  var o: Obj = ["frequency": key, "interval": rule.interval, "days": days.map { $0.2[0] }]
+  if let e = rule.recurrenceEnd {
+    if let d = e.endDate { o["until"] = out(d); text += " bis \(isoOut.string(from: d).prefix(10))" }
+    else if e.occurrenceCount > 0 { o["count"] = e.occurrenceCount; text += ", \(e.occurrenceCount)-mal" }
+  }
+  o["text"] = text
+  return o
+}
+
+/// repeat: Objekt = setzen, null = entfernen, fehlt = unverändert.
+func applyRepeat(_ item: EKCalendarItem, _ a: Obj) throws {
+  guard a.has("repeat") else { return }
+  item.recurrenceRules?.forEach { item.removeRecurrenceRule($0) }
+  if a.isNull("repeat") { return }
+  item.addRecurrenceRule(try parseRecurrence(a["repeat"]))
+}
+
 // MARK: - Reminders
 
 func fetchReminders(_ pred: NSPredicate) -> [EKReminder] {
@@ -94,6 +165,7 @@ func describe(_ r: EKReminder) -> Obj {
     "id": r.calendarItemIdentifier, "name": r.title ?? "", "body": r.notes ?? "",
     "due": out(dueDate(r)), "due_has_time": hasTime, "priority": r.priority,
     "completed": r.isCompleted, "completed_at": out(r.completionDate), "list": r.calendar.title,
+    "repeat": describeRule(r.recurrenceRules?.first),
   ]
 }
 
@@ -150,6 +222,10 @@ func remindersAction(_ action: String, _ a: Obj) throws -> Any {
     else { throw HelperError("Keine Standardliste für Erinnerungen gefunden.") }
     r.calendar = cal
     if let due = a.str("due") { try setDue(r, due) }
+    if a.has("repeat") && !a.isNull("repeat") && r.dueDateComponents == nil {
+      throw HelperError("Eine wiederkehrende Erinnerung braucht ein Fälligkeitsdatum (due).")
+    }
+    try applyRepeat(r, a)
     try store.save(r, commit: true)
     return describe(r)
 
@@ -161,6 +237,10 @@ func remindersAction(_ action: String, _ a: Obj) throws -> Any {
     else if let due = a.str("due") { try setDue(r, due) }
     if let p = a.int("priority") { r.priority = p }
     if let l = try calendars(.reminder, named: a.str("list"))?.first { r.calendar = l }
+    if a.has("repeat") && !a.isNull("repeat") && r.dueDateComponents == nil {
+      throw HelperError("Eine wiederkehrende Erinnerung braucht ein Fälligkeitsdatum (due).")
+    }
+    try applyRepeat(r, a)
     try store.save(r, commit: true)
     return describe(r)
 
@@ -196,6 +276,7 @@ func describe(_ e: EKEvent, full: Bool = false) -> Obj {
     "id": e.eventIdentifier ?? "", "title": e.title ?? "", "start": out(e.startDate), "end": out(e.endDate),
     "all_day": e.isAllDay, "location": e.location ?? "", "calendar": e.calendar.title,
     "recurring": e.hasRecurrenceRules,
+    "repeat": describeRule(e.recurrenceRules?.first),
   ]
   if full {
     o["notes"] = String((e.notes ?? "").prefix(4000))
@@ -248,6 +329,7 @@ func applyEventFields(_ e: EKEvent, _ a: Obj, creating: Bool) throws {
     e.calendar = cal
   }
   if e.endDate < e.startDate { throw HelperError("Ende liegt vor dem Beginn.") }
+  try applyRepeat(e, a)
 }
 
 func calendarAction(_ action: String, _ a: Obj) throws -> Any {
@@ -316,7 +398,452 @@ func filesAction(_ action: String, _ a: Obj) throws -> Any {
       for i in (first - 1)..<last { text += (doc.page(at: i)?.string ?? "") + "\n\n" }
     }
     return ["pages": doc.pageCount, "first_page": first, "last_page": last, "text": text] as Obj
+  case "trash":
+    guard let p = a.str("path") else { throw HelperError("path fehlt") }
+    var result: NSURL?
+    try FileManager.default.trashItem(at: URL(fileURLWithPath: p), resultingItemURL: &result)
+    return ["trashed": true, "path": p, "trash_path": result?.path ?? ""] as Obj
   default: throw HelperError("Unbekannte Aktion: files.\(action)")
+  }
+}
+
+// MARK: - Kontakte
+
+let contactStore = CNContactStore()
+let homeDir = FileManager.default.homeDirectoryForCurrentUser.path
+
+func requestContactsAccess() throws {
+  switch CNContactStore.authorizationStatus(for: .contacts) {
+  case .authorized: return
+  case .notDetermined:
+    let sem = DispatchSemaphore(value: 0)
+    var ok = false
+    contactStore.requestAccess(for: .contacts) { granted, _ in ok = granted; sem.signal() }
+    sem.wait()
+    if ok { return }
+  default: break
+  }
+  throw HelperError("Kein Zugriff auf Kontakte. Bitte in Systemeinstellungen › Datenschutz & Sicherheit › Kontakte „Mac MCP“ erlauben.")
+}
+
+let contactKeys: [CNKeyDescriptor] = [
+  CNContactIdentifierKey as CNKeyDescriptor, CNContactGivenNameKey as CNKeyDescriptor,
+  CNContactFamilyNameKey as CNKeyDescriptor, CNContactOrganizationNameKey as CNKeyDescriptor,
+  CNContactJobTitleKey as CNKeyDescriptor, CNContactEmailAddressesKey as CNKeyDescriptor,
+  CNContactPhoneNumbersKey as CNKeyDescriptor, CNContactFormatter.descriptorForRequiredKeys(for: .fullName),
+]
+
+func allContacts() throws -> [CNContact] {
+  var list: [CNContact] = []
+  let req = CNContactFetchRequest(keysToFetch: contactKeys)
+  req.unifyResults = true
+  try contactStore.enumerateContacts(with: req) { c, _ in list.append(c) }
+  return list
+}
+
+func digitsOnly(_ s: String) -> String { s.filter(\.isNumber) }
+
+/// Für die Suche: klein, ohne Akzente, Umlaut-Schreibweisen vereinheitlicht (Müller = Mueller = Muller, ß = ss).
+func searchKey(_ s: String) -> String {
+  var t = s.lowercased()
+    .replacingOccurrences(of: "ä", with: "ae").replacingOccurrences(of: "ö", with: "oe")
+    .replacingOccurrences(of: "ü", with: "ue").replacingOccurrences(of: "ß", with: "ss")
+  t = t.folding(options: [.diacriticInsensitive, .widthInsensitive], locale: nil)
+  return t.replacingOccurrences(of: "ae", with: "a").replacingOccurrences(of: "oe", with: "o")
+    .replacingOccurrences(of: "ue", with: "u")
+}
+/// Kern einer Telefonnummer: die letzten 9 Ziffern (ignoriert Landesvorwahl, 0 und Formatierung).
+func phoneCore(_ s: String) -> String { let d = digitsOnly(s); return d.count > 9 ? String(d.suffix(9)) : d }
+
+func contactName(_ c: CNContact) -> String {
+  let n = CNContactFormatter.string(from: c, style: .fullName) ?? ""
+  return n.isEmpty ? c.organizationName : n
+}
+
+func labelText(_ l: String?) -> String {
+  guard let l else { return "" }
+  return CNLabeledValue<NSString>.localizedString(forLabel: l)
+}
+
+func describeContact(_ c: CNContact) -> Obj {
+  [
+    "id": c.identifier, "name": contactName(c), "organization": c.organizationName, "job_title": c.jobTitle,
+    "emails": c.emailAddresses.map { ["label": labelText($0.label), "value": $0.value as String] as Obj },
+    "phones": c.phoneNumbers.map { ["label": labelText($0.label), "value": $0.value.stringValue] as Obj },
+  ]
+}
+
+/// Zuordnung Telefonnummer/E-Mail → Name, für iMessage.
+func handleNameMap() -> [String: String] {
+  guard (try? requestContactsAccess()) != nil, let all = try? allContacts() else { return [:] }
+  var map: [String: String] = [:]
+  for c in all {
+    let name = contactName(c)
+    guard !name.isEmpty else { continue }
+    c.emailAddresses.forEach { map[($0.value as String).lowercased()] = name }
+    c.phoneNumbers.forEach { let k = phoneCore($0.value.stringValue); if k.count >= 6 { map[k] = name } }
+  }
+  return map
+}
+
+func nameFor(handle: String, _ map: [String: String]) -> String? {
+  if handle.contains("@") { return map[handle.lowercased()] }
+  return map[phoneCore(handle)]
+}
+
+func findGroup(_ key: String) throws -> CNGroup {
+  let groups = try contactStore.groups(matching: nil)
+  if let g = groups.first(where: { $0.identifier == key || $0.name.caseInsensitiveCompare(key) == .orderedSame }) { return g }
+  throw HelperError("Gruppe nicht gefunden: \(key). Vorhanden: \(groups.map { $0.name }.joined(separator: ", "))")
+}
+
+func contactsAction(_ action: String, _ a: Obj) throws -> Any {
+  try requestContactsAccess()
+  switch action {
+  case "search":
+    guard let q = a.str("query")?.trimmingCharacters(in: .whitespaces), !q.isEmpty else { throw HelperError("query fehlt") }
+    let lower = q.lowercased()
+    let key = searchKey(q)
+    let core = phoneCore(q)
+    let usePhone = core.count >= 3
+    let limit = a.int("limit") ?? 20
+    var hits: [CNContact] = []
+    for c in try allContacts() {
+      let match = searchKey(contactName(c)).contains(key)
+        || searchKey(c.organizationName).contains(key)
+        || c.emailAddresses.contains { ($0.value as String).lowercased().contains(lower) }
+        || (usePhone && c.phoneNumbers.contains { digitsOnly($0.value.stringValue).contains(core) })
+      if match { hits.append(c) }
+    }
+    hits.sort { contactName($0).localizedCaseInsensitiveCompare(contactName($1)) == .orderedAscending }
+    return ["total": hits.count, "contacts": hits.prefix(limit).map(describeContact)] as Obj
+
+  case "groups":
+    return try contactStore.groups(matching: nil).map { g -> Obj in
+      let members = (try? contactStore.unifiedContacts(matching: CNContact.predicateForContactsInGroup(withIdentifier: g.identifier),
+                                                         keysToFetch: [CNContactIdentifierKey as CNKeyDescriptor]).count) ?? 0
+      return ["id": g.identifier, "name": g.name, "members": members]
+    }
+
+  case "group_members":
+    let g = try findGroup(a.str("group") ?? "")
+    let list = try contactStore.unifiedContacts(matching: CNContact.predicateForContactsInGroup(withIdentifier: g.identifier),
+                                                keysToFetch: contactKeys)
+    return ["group": g.name, "contacts": list.map(describeContact)] as Obj
+
+  case "create_group":
+    guard let name = a.str("name"), !name.isEmpty else { throw HelperError("name fehlt") }
+    if (try? findGroup(name)) != nil { throw HelperError("Gruppe existiert bereits: \(name)") }
+    let g = CNMutableGroup()
+    g.name = name
+    let req = CNSaveRequest()
+    req.add(g, toContainerWithIdentifier: nil)
+    try contactStore.execute(req)
+    return ["created": true, "name": name, "id": g.identifier] as Obj
+
+  case "add_to_group":
+    guard let id = a.str("contact_id") else { throw HelperError("contact_id fehlt") }
+    let g = try findGroup(a.str("group") ?? "")
+    let c = try contactStore.unifiedContact(withIdentifier: id, keysToFetch: contactKeys)
+    let req = CNSaveRequest()
+    req.addMember(c, to: g)
+    try contactStore.execute(req)
+    return ["added": true, "contact": contactName(c), "group": g.name] as Obj
+
+  default: throw HelperError("Unbekannte Aktion: contacts.\(action)")
+  }
+}
+
+// MARK: - iMessage (nur lesend aus ~/Library/Messages/chat.db)
+
+final class ChatDB {
+  private var db: OpaquePointer?
+
+  init() throws {
+    let path = homeDir + "/Library/Messages/chat.db"
+    let fda = "Kein Zugriff auf iMessage. Bitte in Systemeinstellungen › Datenschutz & Sicherheit › Festplattenvollzugriff „Mac MCP“ aktivieren und die App neu starten."
+    guard FileManager.default.fileExists(atPath: path) || FileManager.default.fileExists(atPath: homeDir + "/Library/Messages") else {
+      throw HelperError("Nachrichten ist auf diesem Mac nicht eingerichtet.")
+    }
+    if sqlite3_open_v2("file:\(path)?mode=ro", &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) != SQLITE_OK {
+      throw HelperError(fda)
+    }
+    sqlite3_busy_timeout(db, 3000)
+    do { try query("SELECT 1 FROM message LIMIT 1") { _ in } } catch { throw HelperError(fda) }
+  }
+
+  deinit { sqlite3_close(db) }
+
+  func query(_ sql: String, _ params: [Any] = [], _ row: (OpaquePointer) -> Void) throws {
+    var stmt: OpaquePointer?
+    guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+      throw HelperError("Datenbankfehler: \(String(cString: sqlite3_errmsg(db)))")
+    }
+    defer { sqlite3_finalize(stmt) }
+    let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+    for (i, p) in params.enumerated() {
+      let idx = Int32(i + 1)
+      switch p {
+      case let v as Int: sqlite3_bind_int64(stmt, idx, Int64(v))
+      case let v as Int64: sqlite3_bind_int64(stmt, idx, v)
+      case let v as String: sqlite3_bind_text(stmt, idx, v, -1, transient)
+      default: sqlite3_bind_null(stmt, idx)
+      }
+    }
+    while true {
+      let rc = sqlite3_step(stmt)
+      if rc == SQLITE_ROW { row(stmt!) } else if rc == SQLITE_DONE { break } else {
+        throw HelperError("Datenbankfehler: \(String(cString: sqlite3_errmsg(db)))")
+      }
+    }
+  }
+}
+
+func colText(_ s: OpaquePointer, _ i: Int32) -> String? {
+  guard let c = sqlite3_column_text(s, i) else { return nil }
+  return String(cString: c)
+}
+func colInt(_ s: OpaquePointer, _ i: Int32) -> Int64 { sqlite3_column_int64(s, i) }
+func colBlob(_ s: OpaquePointer, _ i: Int32) -> Data? {
+  guard let p = sqlite3_column_blob(s, i) else { return nil }
+  return Data(bytes: p, count: Int(sqlite3_column_bytes(s, i)))
+}
+
+/// Text aus `attributedBody` (typedstream). Liest das NSString-Feld direkt, ohne Unarchiver (stürzt bei Fremddaten nicht ab).
+func decodeAttributedBody(_ data: Data) -> String? {
+  let bytes = [UInt8](data)
+  let marker = Array("NSString".utf8)
+  guard let start = (0...(max(0, bytes.count - marker.count))).first(where: { Array(bytes[$0..<min(bytes.count, $0 + marker.count)]) == marker })
+  else { return nil }
+  var i = start + marker.count + 5
+  guard i < bytes.count else { return nil }
+  var length = Int(bytes[i])
+  i += 1
+  if length == 0x81 {
+    guard i + 1 < bytes.count else { return nil }
+    length = Int(bytes[i]) | (Int(bytes[i + 1]) << 8)
+    i += 2
+  } else if length == 0x82 {
+    guard i + 3 < bytes.count else { return nil }
+    length = Int(bytes[i]) | (Int(bytes[i + 1]) << 8) | (Int(bytes[i + 2]) << 16) | (Int(bytes[i + 3]) << 24)
+    i += 4
+  }
+  guard length > 0, i + length <= bytes.count else { return nil }
+  return String(bytes: bytes[i..<(i + length)], encoding: .utf8)
+}
+
+func messageText(_ s: OpaquePointer, textCol: Int32, bodyCol: Int32) -> String {
+  if let t = colText(s, textCol), !t.isEmpty { return t.replacingOccurrences(of: "\u{FFFC}", with: "").trimmingCharacters(in: .whitespaces) }
+  if let b = colBlob(s, bodyCol), let t = decodeAttributedBody(b) { return t.replacingOccurrences(of: "\u{FFFC}", with: "").trimmingCharacters(in: .whitespaces) }
+  return ""
+}
+
+/// Apple speichert Nanosekunden (früher Sekunden) seit 2001-01-01.
+func appleDate(_ v: Int64) -> Date {
+  Date(timeIntervalSinceReferenceDate: v > 1_000_000_000_000 ? Double(v) / 1_000_000_000 : Double(v))
+}
+func appleNanos(_ d: Date) -> Int64 { Int64(d.timeIntervalSinceReferenceDate * 1_000_000_000) }
+
+func truncate(_ s: String, _ n: Int) -> String { s.count > n ? String(s.prefix(n)) + "…" : s }
+
+struct ChatInfo { let rowid: Int64; let guid: String; let identifier: String; let displayName: String; let style: Int64 }
+
+func participants(_ db: ChatDB, _ chat: Int64) throws -> [String] {
+  var out: [String] = []
+  try db.query("SELECT h.id FROM chat_handle_join j JOIN handle h ON h.ROWID = j.handle_id WHERE j.chat_id = ?", [chat]) { s in
+    if let h = colText(s, 0) { out.append(h) }
+  }
+  return out
+}
+
+func chatName(_ c: ChatInfo, _ handles: [String], _ names: [String: String]) -> String {
+  if !c.displayName.isEmpty { return c.displayName }
+  let list = handles.map { nameFor(handle: $0, names) ?? $0 }
+  return list.isEmpty ? (nameFor(handle: c.identifier, names) ?? c.identifier) : list.joined(separator: ", ")
+}
+
+/// Chat anhand GUID, Kennung oder Telefonnummer/E-Mail eines Teilnehmers.
+func resolveChat(_ db: ChatDB, _ key: String) throws -> ChatInfo {
+  var found: ChatInfo?
+  let sql = "SELECT ROWID, guid, chat_identifier, IFNULL(display_name,''), style FROM chat WHERE guid = ? OR chat_identifier = ? LIMIT 1"
+  try db.query(sql, [key, key]) { s in
+    found = ChatInfo(rowid: colInt(s, 0), guid: colText(s, 1) ?? "", identifier: colText(s, 2) ?? "", displayName: colText(s, 3) ?? "", style: colInt(s, 4))
+  }
+  if let f = found { return f }
+  // Über Teilnehmer: 1:1-Chat mit dieser Nummer/Adresse
+  let core = key.contains("@") ? key.lowercased() : phoneCore(key)
+  var candidates: [ChatInfo] = []
+  try db.query("""
+    SELECT c.ROWID, c.guid, c.chat_identifier, IFNULL(c.display_name,''), c.style, h.id FROM chat c
+    JOIN chat_handle_join j ON j.chat_id = c.ROWID JOIN handle h ON h.ROWID = j.handle_id
+    """) { s in
+    let h = colText(s, 5) ?? ""
+    let hk = h.contains("@") ? h.lowercased() : phoneCore(h)
+    if !core.isEmpty && hk == core {
+      candidates.append(ChatInfo(rowid: colInt(s, 0), guid: colText(s, 1) ?? "", identifier: colText(s, 2) ?? "", displayName: colText(s, 3) ?? "", style: colInt(s, 4)))
+    }
+  }
+  if let c = candidates.first(where: { $0.style != 43 }) ?? candidates.first { return c }
+  throw HelperError("Chat nicht gefunden: \(key). Tipp: list_message_chats liefert die IDs.")
+}
+
+func attachmentNames(_ db: ChatDB, _ message: Int64) -> [String] {
+  var out: [String] = []
+  try? db.query("""
+    SELECT IFNULL(a.transfer_name, a.filename) FROM message_attachment_join j JOIN attachment a ON a.ROWID = j.attachment_id
+    WHERE j.message_id = ?
+    """, [message]) { s in if let n = colText(s, 0) { out.append((n as NSString).lastPathComponent) } }
+  return out
+}
+
+func messagesAction(_ action: String, _ a: Obj) throws -> Any {
+  let db = try ChatDB()
+  let names = handleNameMap()
+  let since = try a.str("since").map { appleNanos(try parseDate($0).0) } ?? 0
+
+  switch action {
+  case "chats":
+    let limit = a.int("limit") ?? 20
+    let q = a.str("query")?.lowercased()
+    var chats: [(ChatInfo, Int64)] = []
+    try db.query("""
+      SELECT c.ROWID, c.guid, c.chat_identifier, IFNULL(c.display_name,''), c.style,
+        (SELECT MAX(m.date) FROM chat_message_join j JOIN message m ON m.ROWID = j.message_id WHERE j.chat_id = c.ROWID) AS last
+      FROM chat c WHERE last IS NOT NULL ORDER BY last DESC
+      """) { s in
+      chats.append((ChatInfo(rowid: colInt(s, 0), guid: colText(s, 1) ?? "", identifier: colText(s, 2) ?? "", displayName: colText(s, 3) ?? "", style: colInt(s, 4)), colInt(s, 5)))
+    }
+    var rows: [Obj] = []
+    for (c, last) in chats {
+      if rows.count >= limit { break }
+      let handles = try participants(db, c.rowid)
+      let name = chatName(c, handles, names)
+      if let q, !q.isEmpty, !(name.lowercased().contains(q) || handles.contains { $0.lowercased().contains(q) }) { continue }
+      var unread: Int64 = 0
+      try db.query("""
+        SELECT COUNT(*) FROM chat_message_join j JOIN message m ON m.ROWID = j.message_id
+        WHERE j.chat_id = ? AND m.is_read = 0 AND m.is_from_me = 0 AND IFNULL(m.item_type,0) = 0 AND IFNULL(m.associated_message_type,0) = 0
+        """, [c.rowid]) { s in unread = colInt(s, 0) }
+      var lastMsg: Obj = [:]
+      try db.query("""
+        SELECT m.text, m.attributedBody, m.is_from_me FROM chat_message_join j JOIN message m ON m.ROWID = j.message_id
+        WHERE j.chat_id = ? AND IFNULL(m.associated_message_type,0) = 0 ORDER BY m.date DESC LIMIT 1
+        """, [c.rowid]) { s in
+        lastMsg = ["text": truncate(messageText(s, textCol: 0, bodyCol: 1), 200), "from_me": colInt(s, 2) == 1]
+      }
+      rows.append([
+        "id": c.guid, "name": name, "group": c.style == 43,
+        "participants": handles.map { ["handle": $0, "name": nameFor(handle: $0, names) ?? ""] as Obj },
+        "unread": unread, "last_date": out(appleDate(last)), "last_message": lastMsg,
+      ])
+    }
+    return rows
+
+  case "read":
+    guard let key = a.str("chat") else { throw HelperError("chat fehlt (ID aus list_message_chats, Telefonnummer oder E-Mail)") }
+    let c = try resolveChat(db, key)
+    let handles = try participants(db, c.rowid)
+    let limit = a.int("limit") ?? 50
+    var msgs: [Obj] = []
+    try db.query("""
+      SELECT m.ROWID, m.text, m.attributedBody, m.date, m.is_from_me, IFNULL(h.id,''), m.cache_has_attachments, IFNULL(m.service,'')
+      FROM chat_message_join j JOIN message m ON m.ROWID = j.message_id LEFT JOIN handle h ON h.ROWID = m.handle_id
+      WHERE j.chat_id = ? AND IFNULL(m.associated_message_type,0) = 0 AND IFNULL(m.item_type,0) = 0 AND m.date > ?
+      ORDER BY m.date DESC LIMIT ?
+      """, [c.rowid, since, limit]) { s in
+      let fromMe = colInt(s, 4) == 1
+      let handle = colText(s, 5) ?? ""
+      var m: Obj = [
+        "id": colInt(s, 0), "date": out(appleDate(colInt(s, 3))), "from_me": fromMe,
+        "sender": fromMe ? "Ich" : (nameFor(handle: handle, names) ?? handle),
+        "text": messageText(s, textCol: 1, bodyCol: 2), "service": colText(s, 7) ?? "",
+      ]
+      if colInt(s, 6) == 1 { m["attachments"] = attachmentNames(db, colInt(s, 0)) }
+      msgs.append(m)
+    }
+    return ["chat": ["id": c.guid, "name": chatName(c, handles, names), "group": c.style == 43] as Obj,
+            "messages": Array(msgs.reversed())] as Obj
+
+  case "search":
+    guard let q = a.str("query")?.lowercased(), !q.isEmpty else { throw HelperError("query fehlt") }
+    let limit = a.int("limit") ?? 30
+    var hits: [Obj] = []
+    try db.query("""
+      SELECT m.ROWID, m.text, m.attributedBody, m.date, m.is_from_me, IFNULL(h.id,''), c.guid, IFNULL(c.display_name,''), c.chat_identifier
+      FROM message m LEFT JOIN handle h ON h.ROWID = m.handle_id
+      JOIN chat_message_join j ON j.message_id = m.ROWID JOIN chat c ON c.ROWID = j.chat_id
+      WHERE IFNULL(m.associated_message_type,0) = 0 AND IFNULL(m.item_type,0) = 0 AND m.date > ?
+      ORDER BY m.date DESC LIMIT 20000
+      """, [since]) { s in
+      guard hits.count < limit else { return }
+      let text = messageText(s, textCol: 1, bodyCol: 2)
+      guard text.lowercased().contains(q) else { return }
+      let fromMe = colInt(s, 4) == 1
+      let handle = colText(s, 5) ?? ""
+      let display = colText(s, 7) ?? ""
+      let ident = colText(s, 8) ?? ""
+      hits.append([
+        "chat_id": colText(s, 6) ?? "", "chat": display.isEmpty ? (nameFor(handle: ident, names) ?? ident) : display,
+        "date": out(appleDate(colInt(s, 3))), "from_me": fromMe,
+        "sender": fromMe ? "Ich" : (nameFor(handle: handle, names) ?? handle), "text": truncate(text, 500),
+      ])
+    }
+    return ["count": hits.count, "messages": hits] as Obj
+
+  case "unread":
+    let limit = a.int("limit") ?? 20
+    var byChat: [String: Obj] = [:]
+    var order: [String] = []
+    var total = 0
+    let monthAgo = appleNanos(Date().addingTimeInterval(-30 * 86_400))
+    try db.query("""
+      SELECT m.text, m.attributedBody, m.date, IFNULL(h.id,''), c.guid, IFNULL(c.display_name,''), c.chat_identifier
+      FROM message m LEFT JOIN handle h ON h.ROWID = m.handle_id
+      JOIN chat_message_join j ON j.message_id = m.ROWID JOIN chat c ON c.ROWID = j.chat_id
+      WHERE m.is_read = 0 AND m.is_from_me = 0 AND IFNULL(m.item_type,0) = 0 AND IFNULL(m.associated_message_type,0) = 0
+        AND m.date > ? ORDER BY m.date DESC
+      """, [max(since, monthAgo)]) { s in
+      total += 1
+      let guid = colText(s, 4) ?? ""
+      if var e = byChat[guid] {
+        e["count"] = (e["count"] as? Int ?? 0) + 1
+        byChat[guid] = e
+        return
+      }
+      let display = colText(s, 5) ?? ""
+      let ident = colText(s, 6) ?? ""
+      let handle = colText(s, 3) ?? ""
+      order.append(guid)
+      byChat[guid] = [
+        "chat_id": guid, "chat": display.isEmpty ? (nameFor(handle: ident, names) ?? ident) : display,
+        "count": 1, "last_date": out(appleDate(colInt(s, 2))),
+        "last_sender": nameFor(handle: handle, names) ?? handle, "last_text": truncate(messageText(s, textCol: 0, bodyCol: 1), 200),
+      ]
+    }
+    return ["total": total, "chats": order.prefix(limit).compactMap { byChat[$0] }] as Obj
+
+  default: throw HelperError("Unbekannte Aktion: messages.\(action)")
+  }
+}
+
+// MARK: - System
+
+func systemAction(_ action: String, _ a: Obj) throws -> Any {
+  switch action {
+  case "screen_access":
+    return ["granted": CGPreflightScreenCaptureAccess()] as Obj
+  case "windows":
+    let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+    let wins = info.filter { ($0[kCGWindowLayer as String] as? Int ?? 1) == 0 }.map { w -> Obj in
+      let b = w[kCGWindowBounds as String] as? [String: Any] ?? [:]
+      return [
+        "id": w[kCGWindowNumber as String] as? Int ?? 0, "app": w[kCGWindowOwnerName as String] as? String ?? "",
+        "pid": w[kCGWindowOwnerPID as String] as? Int ?? 0, "title": w[kCGWindowName as String] as? String ?? "",
+        "x": b["X"] as? Int ?? 0, "y": b["Y"] as? Int ?? 0, "width": b["Width"] as? Int ?? 0, "height": b["Height"] as? Int ?? 0,
+      ]
+    }
+    return ["titles_visible": CGPreflightScreenCaptureAccess(), "windows": wins] as Obj
+  default: throw HelperError("Unbekannte Aktion: system.\(action)")
   }
 }
 
@@ -345,6 +872,9 @@ do {
   case "reminders": result = try remindersAction(parts[1], args)
   case "calendar": result = try calendarAction(parts[1], args)
   case "files": result = try filesAction(parts[1], args)
+  case "contacts": result = try contactsAction(parts[1], args)
+  case "messages": result = try messagesAction(parts[1], args)
+  case "system": result = try systemAction(parts[1], args)
   default: fail("Unbekannter Bereich: \(parts[0])")
   }
   let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])

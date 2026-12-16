@@ -32,25 +32,6 @@ function run(argv) {
   }
 
   const H = {
-    search(a) {
-      const q = a.query;
-      const limit = a.limit || 20;
-      let hits = app.people.whose({ _or: [{ name: { _contains: q } }, { organization: { _contains: q } }] })();
-      if (!hits.length && /[@0-9]/.test(q)) {
-        // Email/phone search: batch-read all values once, match in JS.
-        const ids = app.people.id();
-        const emails = app.people.emails.value();
-        const phones = app.people.phones.value();
-        const needle = q.toLowerCase().replace(/[\s\-\/()]/g, "");
-        hits = [];
-        for (let i = 0; i < ids.length && hits.length < limit; i++) {
-          const pool = emails[i].concat(phones[i]).map(function (v) { return String(v).toLowerCase().replace(/[\s\-\/()]/g, ""); });
-          if (pool.some(function (v) { return v.indexOf(needle) >= 0; })) hits.push(app.people.byId(ids[i]));
-        }
-      }
-      return hits.slice(0, limit).map(brief);
-    },
-
     get(a) { return full(findPerson(a.id)); },
 
     create(a) {
@@ -83,7 +64,7 @@ function run(argv) {
   };
 
   if (!H[action]) throw new Error("Unbekannte Aktion: " + action);
-  const READ = { search: 1, get: 1 };
+  const READ = { get: 1 };
   if (READ[action] && args && args._launch === false && !app.running()) {
     throw new Error("Kontakte ist nicht geöffnet. Bitte Kontakte starten (oder in Mac MCP „Apps bei Bedarf starten“ einschalten).");
   }

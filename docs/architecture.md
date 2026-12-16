@@ -52,7 +52,7 @@ Jedes Skript hat `function run(argv)` mit einem Handler-Objekt `H`. Ergebnis als
 `mapOsascriptError()` übersetzt bekannte Codes (z. B. -1743 = Automation-Freigabe fehlt).
 
 **Helfer:** `mac-mcp-helper <bereich.aktion> '<json>'` → JSON auf stdout. Bei Fehlern `{"error":"…"}` auf stderr und Exit-Code 1.
-Bereiche: `reminders.*`, `calendar.*`, `files.pdf_text`.
+Bereiche: `reminders.*`, `calendar.*` (inkl. Wiederholungen), `contacts.*`, `messages.*` (chat.db nur lesend), `files.pdf_text`/`files.trash`, `system.windows`/`system.screen_access`.
 
 **Umgebungsvariablen, die die App setzt:** `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR`, `PATH`, ggf. `MAC_MCP_READONLY` und `MAC_MCP_AUTOLAUNCH=0`.
 

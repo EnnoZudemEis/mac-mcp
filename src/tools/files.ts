@@ -6,6 +6,7 @@ import { z } from "zod";
 import { runHelper } from "../lib/helper.js";
 import { allowedRoots, resolveAllowed } from "../lib/paths.js";
 import { defineTool, type ToolContext } from "../lib/tool.js";
+import { xlsxToText } from "./office.js";
 
 const exec = promisify(execFile);
 const TEXTUTIL_EXT = new Set([".docx", ".doc", ".rtf", ".rtfd", ".odt", ".html", ".htm", ".webarchive", ".pages"]);
@@ -51,7 +52,7 @@ export function registerFiles(ctx: ToolContext): void {
   defineTool(ctx, {
     name: "file_read",
     description:
-      "Liest eine Datei als Text. Unterstützt Textdateien, PDF, Word (.docx/.doc), RTF, Pages, HTML. Lange Inhalte werden abgeschnitten (offset für Folgeteile).",
+      "Liest eine Datei als Text. Unterstützt Textdateien, PDF, Word (.docx/.doc), Excel (.xlsx), RTF, Pages, HTML. Lange Inhalte werden abgeschnitten (offset für Folgeteile).",
     kind: "read",
     input: {
       path: z.string(),
@@ -68,6 +69,8 @@ export function registerFiles(ctx: ToolContext): void {
         const r = await runHelper<{ text: string; pages: number }>("files.pdf_text", { path: file }, 120_000);
         text = r.text;
         pages = r.pages;
+      } else if (ext === ".xlsx") {
+        text = await xlsxToText(file);
       } else if (TEXTUTIL_EXT.has(ext)) {
         const { stdout } = await exec("textutil", ["-convert", "txt", "-stdout", file], { maxBuffer: 64 * 1024 * 1024 });
         text = stdout;
@@ -147,6 +150,119 @@ export function registerFiles(ctx: ToolContext): void {
       }
       const st = await fs.stat(file);
       return { path: file, size: st.size };
+    },
+  });
+
+  defineTool(ctx, {
+    name: "file_info",
+    description: "Details zu einer Datei oder einem Ordner: Größe, Datum, Art und (bei Downloads) die Herkunft.",
+    kind: "read",
+    input: { path: z.string() },
+    handler: async (a) => {
+      const file = resolveAllowed(a.path);
+      const st = await fs.stat(file);
+      const info: Record<string, unknown> = {
+        path: file,
+        type: st.isDirectory() ? "dir" : "file",
+        size: st.size,
+        created: st.birthtime.toISOString(),
+        modified: st.mtime.toISOString(),
+      };
+      try {
+        const { stdout } = await exec("mdls", ["-name", "kMDItemKind", "-name", "kMDItemWhereFroms", "-name", "kMDItemContentType", file]);
+        const kind = stdout.match(/kMDItemKind\s+=\s+"([^"]*)"/);
+        const type = stdout.match(/kMDItemContentType\s+=\s+"([^"]*)"/);
+        const froms = [...(stdout.split("kMDItemWhereFroms")[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+        if (kind) info.kind = kind[1];
+        if (type) info.content_type = type[1];
+        if (froms.length) info.where_from = froms;
+      } catch {
+        /* Spotlight-Daten optional */
+      }
+      if (st.isDirectory()) info.entries = (await fs.readdir(file)).length;
+      return info;
+    },
+  });
+
+  defineTool(ctx, {
+    name: "file_create_folder",
+    description: "Legt einen Ordner an (auch verschachtelt).",
+    kind: "write",
+    input: { path: z.string() },
+    handler: async (a) => {
+      const dir = resolveAllowed(a.path);
+      await fs.mkdir(dir, { recursive: true });
+      return { created: dir };
+    },
+  });
+
+  const transfer = (mode: "move" | "copy") =>
+    async (a: { source: string; destination: string; overwrite?: boolean }) => {
+      const src = resolveAllowed(a.source);
+      let dest = resolveAllowed(a.destination);
+      await fs.access(src).catch(() => { throw new Error(`Quelle existiert nicht: ${src}`); });
+      // Ziel ist ein vorhandener Ordner → Datei hineinlegen
+      const destStat = await fs.stat(dest).catch(() => null);
+      if (destStat?.isDirectory()) dest = resolveAllowed(path.join(dest, path.basename(src)));
+      if (dest === src) throw new Error("Quelle und Ziel sind identisch.");
+      if (await fs.stat(dest).catch(() => null)) {
+        if (!a.overwrite) throw new Error(`Ziel existiert bereits: ${dest} (overwrite=true zum Ersetzen).`);
+        await runHelper("files.trash", { path: dest });  // altes Ziel in den Papierkorb statt löschen
+      }
+      await fs.mkdir(path.dirname(dest), { recursive: true });
+      if (mode === "copy") await fs.cp(src, dest, { recursive: true, errorOnExist: true, preserveTimestamps: true });
+      else await fs.rename(src, dest).catch(async (e) => {
+        if (e.code !== "EXDEV") throw e;
+        await fs.cp(src, dest, { recursive: true, preserveTimestamps: true });
+        await runHelper("files.trash", { path: src });
+      });
+      return { [mode === "copy" ? "copied" : "moved"]: src, to: dest };
+    };
+
+  defineTool(ctx, {
+    name: "file_move",
+    description: "Verschiebt oder benennt eine Datei/einen Ordner um. Ist das Ziel ein Ordner, wird hineinverschoben. Überschreibt nur mit overwrite=true (das alte Ziel kommt dann in den Papierkorb).",
+    kind: "write",
+    input: { source: z.string(), destination: z.string(), overwrite: z.boolean().optional() },
+    handler: transfer("move"),
+  });
+
+  defineTool(ctx, {
+    name: "file_copy",
+    description: "Kopiert eine Datei oder einen Ordner. Ist das Ziel ein Ordner, wird hineinkopiert. Überschreibt nur mit overwrite=true.",
+    kind: "write",
+    input: { source: z.string(), destination: z.string(), overwrite: z.boolean().optional() },
+    handler: transfer("copy"),
+  });
+
+  defineTool(ctx, {
+    name: "file_trash",
+    description: "Legt eine Datei oder einen Ordner in den Papierkorb (wiederherstellbar). Endgültiges Löschen gibt es bewusst nicht.",
+    kind: "destructive",
+    input: { path: z.string() },
+    handler: async (a) => {
+      const file = resolveAllowed(a.path);
+      if (allowedRoots().includes(file)) throw new Error("Ein erlaubter Hauptordner selbst kann nicht in den Papierkorb gelegt werden.");
+      await fs.access(file).catch(() => { throw new Error(`Existiert nicht: ${file}`); });
+      return runHelper("files.trash", { path: file });
+    },
+  });
+
+  defineTool(ctx, {
+    name: "file_open",
+    description: "Öffnet eine Datei oder einen Ordner mit der Standard-App (oder einer angegebenen App), bzw. zeigt sie im Finder.",
+    kind: "write",
+    input: {
+      path: z.string(),
+      app: z.string().optional().describe("App-Name, z. B. Preview oder Microsoft Word"),
+      reveal: z.boolean().optional().describe("Nur im Finder anzeigen statt öffnen"),
+    },
+    handler: async (a) => {
+      const file = resolveAllowed(a.path);
+      await fs.access(file).catch(() => { throw new Error(`Existiert nicht: ${file}`); });
+      const args = a.reveal ? ["-R", file] : a.app ? ["-a", a.app, file] : [file];
+      await exec("open", args);
+      return { opened: file, ...(a.app ? { app: a.app } : {}), ...(a.reveal ? { reveal: true } : {}) };
     },
   });
 }

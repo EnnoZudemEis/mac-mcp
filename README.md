@@ -29,9 +29,9 @@ Beim ersten Start öffnet sich die Einrichtung: Freigaben erteilen, dann „In C
 | Bereich | Technik |
 |---|---|
 | Menüleisten-App, Bridge | Swift/SwiftUI (`app/`), Sparkle für Updates |
-| Erinnerungen, Kalender, PDF | Swift-Helfer mit EventKit/PDFKit (`app/Helper`), 100-mal schneller als AppleScript, Serientermine korrekt |
-| Mail, Notizen, Kontakte, Musik | JXA-Skripte (`src/jxa/*.js`) über `osascript` |
-| Dateien, Kurzbefehle | Node (`fs`, Spotlight, `textutil`, `shortcuts`) |
+| Erinnerungen, Kalender, Kontakte, iMessage, PDF, Fenster | Swift-Helfer (`app/Helper`): EventKit, Contacts, SQLite (nur lesend), PDFKit, CoreGraphics – bis 100-mal schneller als AppleScript |
+| Mail, Notizen, Kontaktdetails, iMessage senden, Musik | JXA-Skripte (`src/jxa/*.js`) über `osascript` |
+| Dateien, Office, Screenshots, Kurzbefehle | Node (`fs`, Spotlight, `textutil`, `docx`, `read/write-excel-file`, `screencapture`, `shortcuts`) |
 | MCP-Server | TypeScript (`src/`), gebündelt mit esbuild, eingebettete Node-Laufzeit |
 
 Details: [docs/architecture.md](docs/architecture.md).
@@ -52,19 +52,23 @@ In der App: „Nur lesen“ im Menü. Im Entwicklungsmodus per Umgebungsvariable
 | Variable | Wirkung |
 |---|---|
 | `MAC_MCP_READONLY=1` | Nur lesende Tools registrieren |
-| `MAC_MCP_MODULES=mail,notes` | Nur diese Module laden (`mail, reminders, notes, calendar, contacts, files, system`) |
+| `MAC_MCP_MODULES=mail,notes` | Nur diese Module laden (`brief, mail, messages, reminders, notes, calendar, contacts, files, office, screen, system`) |
 | `MAC_MCP_ROOTS=~/Documents:~/Desktop` | Erlaubte Verzeichnisse für Datei-Tools (Standard: Home). `.ssh`, `.gnupg`, `.aws`, Schlüsselbund und Cookies sind immer gesperrt |
 | `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR` | Pfade zu Helfer und JXA-Skripten (setzt die App) |
 
 
-## Tools (48)
+## Tools (69)
 
+- **Überblick:** daily_brief (Termine, fällige/überfällige Erinnerungen, ungelesene Mails und iMessages in einem Aufruf)
 - **Mail:** list_email_accounts, list_email_folders, list_emails, read_email, search_emails, save_attachment, create_draft, send_email, reply_email, move_email, delete_email, create_email_folder, mark_email_read, flag_email
-- **Erinnerungen:** list_reminder_lists, list_reminders, create_reminder, update_reminder, complete_reminder, delete_reminder, create_reminder_list
-- **Notizen:** list_note_folders, list_notes, read_note, search_notes, create_note, update_note, delete_note
-- **Kalender:** list_calendars, list_calendar_events, get_calendar_event, create_calendar_event, update_calendar_event, delete_calendar_event
-- **Kontakte:** search_contacts, get_contact, create_contact, update_contact
-- **Dateien:** file_list, file_read (Text, PDF, Word, RTF, Pages, HTML), file_search, file_write
+- **iMessage/SMS:** list_message_chats, read_messages, search_messages, send_message
+- **Erinnerungen:** list_reminder_lists, list_reminders, create_reminder, update_reminder, complete_reminder, delete_reminder, create_reminder_list (Wiederholungen über `repeat`)
+- **Notizen:** list_note_folders, list_notes, read_note, search_notes, create_note, update_note, delete_note, create_note_folder, move_note
+- **Kalender:** list_calendars, list_calendar_events, get_calendar_event, create_calendar_event, update_calendar_event, delete_calendar_event (Serientermine über `repeat`)
+- **Kontakte:** search_contacts, get_contact, create_contact, update_contact, list_contact_groups, create_contact_group, add_contact_to_group
+- **Dateien:** file_list, file_read (Text, PDF, Word, Excel, RTF, Pages, HTML), file_search, file_write, file_info, file_create_folder, file_move, file_copy, file_trash, file_open
+- **Office:** word_create, excel_create, excel_read
+- **Bildschirm:** list_windows, screenshot_capture (Bild geht direkt an Claude)
 - **System:** get_datetime, get_audit_log, shortcuts_list, shortcuts_run, music_now_playing, music_control
 
 Mails werden über eine Referenz `Konto/Ordner/ID` angesprochen, die list_emails und search_emails liefern.
@@ -74,6 +78,9 @@ Mails werden über eine Referenz `Konto/Ordner/ID` angesprochen, die list_emails
 
 - Mail-Suche: Standard ist der gemeinsame Posteingang; mit `folder` ohne Konto wird dieser Ordner in allen Konten durchsucht. Volltextsuche (`field: "body"`) ist langsam.
 - Mail-Ordner lassen sich anlegen, aber nicht per Skript löschen (Mail lehnt das ab).
+- iMessage lesen braucht Festplattenvollzugriff, Screenshots die Bildschirmaufnahme-Freigabe (beides optional, im Einrichtungsfenster).
+- Unteraufgaben und Orts-Erinnerungen bietet Apples Schnittstelle für Erinnerungen nicht an.
+- Kontakt-Notizen lassen sich lesen und schreiben (über JXA), die schnelle Suche durchsucht sie aber nicht.
 - Notizen: Bilder und Anhänge werden nicht ausgelesen, nur Text.
 - `create_draft` öffnet ein Mail-Fenster. Ohne sichtbares Fenster speichert Mail keine Entwürfe zuverlässig.
 

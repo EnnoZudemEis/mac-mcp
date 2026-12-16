@@ -2,6 +2,16 @@ import { z } from "zod";
 import { runHelper } from "../lib/helper.js";
 import { defineTool, type ToolContext } from "../lib/tool.js";
 
+const repeatSchema = z
+  .object({
+    frequency: z.enum(["daily", "weekly", "monthly", "yearly"]),
+    interval: z.number().int().min(1).optional().describe("Alle n Tage/Wochen/…; Standard 1"),
+    days: z.array(z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"])).optional().describe("Wochentage (bei weekly)"),
+    until: z.string().optional().describe("Letztes Datum, z. B. 2027-06-30"),
+    count: z.number().int().min(1).optional().describe("Anzahl Wiederholungen (statt until)"),
+  })
+  .describe("Wiederholung, z. B. {frequency:'weekly', days:['mon','wed']}");
+
 const DATE = "Datum als ISO, z. B. 2026-12-16 (ganzer Tag) oder 2026-12-16T09:30 (lokale Zeit).";
 
 export function registerReminders(ctx: ToolContext): void {
@@ -37,6 +47,7 @@ export function registerReminders(ctx: ToolContext): void {
       due: z.string().optional().describe(`Fälligkeit. ${DATE}`),
       list: z.string().optional().describe("Zielliste; leer = Standardliste"),
       priority: z.number().int().min(0).max(9).optional().describe("0 = keine, 1 = hoch, 5 = mittel, 9 = niedrig"),
+      repeat: repeatSchema.optional().describe("Wiederkehrend (braucht due), z. B. {frequency:'weekly'}"),
     },
     handler: (a) => runHelper("reminders.create", a),
   });
@@ -52,6 +63,7 @@ export function registerReminders(ctx: ToolContext): void {
       due: z.string().nullable().optional().describe(`Neue Fälligkeit oder null. ${DATE}`),
       priority: z.number().int().min(0).max(9).optional(),
       list: z.string().optional().describe("In diese Liste verschieben"),
+      repeat: repeatSchema.nullable().optional().describe("Neue Wiederholung oder null zum Entfernen"),
     },
     handler: (a) => runHelper("reminders.update", a),
   });

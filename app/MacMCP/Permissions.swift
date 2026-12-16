@@ -1,5 +1,6 @@
 import AppKit
 import Contacts
+import CoreGraphics
 import CoreServices
 import EventKit
 import Foundation
@@ -18,11 +19,13 @@ enum PermissionState: Equatable {
 }
 
 struct PermissionItem: Identifiable {
-  enum Kind { case reminders, calendar, contacts, automation(bundleID: String), fullDisk }
+  enum Kind { case reminders, calendar, contacts, automation(bundleID: String), fullDisk, screenRecording }
   let id: String
   let title: String
   let detail: String
   let kind: Kind
+  /// Optional: nur für einzelne Funktionen nötig (iMessage, Screenshots, Musik).
+  var optional = false
   var state: PermissionState = .unknown("…")
 
   /// Bereich in den Systemeinstellungen.
@@ -34,6 +37,7 @@ struct PermissionItem: Identifiable {
     case .contacts: anchor = "Privacy_Contacts"
     case .automation: anchor = "Privacy_Automation"
     case .fullDisk: anchor = "Privacy_AllFiles"
+    case .screenRecording: anchor = "Privacy_ScreenCapture"
     }
     return URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)")!
   }
@@ -49,13 +53,19 @@ final class Permissions: ObservableObject {
     .init(id: "mail", title: "Mail", detail: "Apple Mail steuern (Automation)", kind: .automation(bundleID: "com.apple.mail")),
     .init(id: "notes", title: "Notizen", detail: "Notizen steuern (Automation)", kind: .automation(bundleID: "com.apple.Notes")),
     .init(id: "addressbook", title: "Kontakte-App", detail: "Kontakte-App steuern (Automation)", kind: .automation(bundleID: "com.apple.AddressBook")),
-    .init(id: "music", title: "Musik", detail: "Musik steuern (optional)", kind: .automation(bundleID: "com.apple.Music")),
+    .init(id: "fulldisk", title: "Festplattenvollzugriff", detail: "iMessage/SMS lesen", kind: .fullDisk, optional: true),
+    .init(id: "messages", title: "Nachrichten", detail: "iMessage senden (Automation)", kind: .automation(bundleID: "com.apple.MobileSMS"), optional: true),
+    .init(id: "screen", title: "Bildschirmaufnahme", detail: "Screenshots und Fenstertitel", kind: .screenRecording, optional: true),
+    .init(id: "music", title: "Musik", detail: "Musik steuern", kind: .automation(bundleID: "com.apple.Music"), optional: true),
   ]
+
+  var required: [PermissionItem] { items.filter { !$0.optional } }
+  var optionalItems: [PermissionItem] { items.filter { $0.optional } }
 
   private let store = EKEventStore()
 
   var allRequiredGranted: Bool {
-    items.filter { $0.id != "music" }.allSatisfy { $0.state == .granted }
+    required.allSatisfy { $0.state == .granted }
   }
 
   func refresh() {
@@ -84,12 +94,15 @@ final class Permissions: ObservableObject {
       }
     case .fullDisk:
       NSWorkspace.shared.open(item.settingsURL)
+    case .screenRecording:
+      // Fragt einmal per Systemdialog; danach nur noch über die Systemeinstellungen änderbar.
+      if !CGRequestScreenCaptureAccess() { NSWorkspace.shared.open(item.settingsURL) }
     }
     refresh()
   }
 
   func requestAllMissing() async {
-    for item in items where item.state != .granted && item.id != "music" {
+    for item in required where item.state != .granted {
       await request(item)
     }
   }
@@ -110,8 +123,12 @@ final class Permissions: ObservableObject {
     case .automation(let bundleID):
       return automationState(bundleID, ask: false)
     case .fullDisk:
+      // Ohne Freigabe schlägt schon das Öffnen der geschützten Datei fehl.
       let probe = Paths.home.appendingPathComponent("Library/Messages/chat.db").path
-      return FileManager.default.isReadableFile(atPath: probe) ? .granted : .notDetermined
+      if let h = FileHandle(forReadingAtPath: probe) { try? h.close(); return .granted }
+      return .notDetermined
+    case .screenRecording:
+      return CGPreflightScreenCaptureAccess() ? .granted : .notDetermined
     }
   }
 

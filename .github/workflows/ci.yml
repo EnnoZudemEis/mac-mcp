@@ -16,3 +16,5 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run bundle
+      - name: Gebündelten Server starten (Smoke-Test)
+        run: node scripts/smoke.mjs --bundle '[["get_datetime",{}]]'

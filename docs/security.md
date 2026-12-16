@@ -22,6 +22,9 @@ Diese Regeln gelten für jede Änderung.
 - **Änderungsprotokoll:** Jede schreibende Aktion (auch fehlgeschlagene) wird als JSON-Zeile in
   `~/Library/Logs/MacMCP/audit.log` (0600) geschrieben. Inhalte wie Mail-Texte stehen dort nur als Länge.
   Abrufbar per `get_audit_log` oder Menü › „Änderungsprotokoll öffnen“. Abschalten: `MAC_MCP_AUDIT=0`.
+- **iMessage nur lesend:** Die Datenbank `chat.db` wird ausschließlich lesend geöffnet (`mode=ro`). Senden läuft über die Nachrichten-App und ist `destructive`.
+- **Screenshots** werden nur auf Anfrage gemacht, in einem temporären Ordner erzeugt und danach gelöscht (außer bei `save_to`).
+- **Kein endgültiges Löschen von Dateien:** `file_trash` legt in den Papierkorb, `file_move`/`file_copy` mit `overwrite` ebenso.
 - **Apps nicht ungefragt starten:** Mit ausgeschaltetem „bei Bedarf starten“ melden lesende Aufrufe nur, dass die App nicht läuft.
 
 ## Offene Risiken

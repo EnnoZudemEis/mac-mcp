@@ -20,7 +20,7 @@ struct SetupView: View {
 
       GroupBox {
         VStack(alignment: .leading, spacing: 8) {
-          ForEach(permissions.items) { item in
+          ForEach(permissions.required) { item in
             HStack {
               statusIcon(item.state)
               VStack(alignment: .leading, spacing: 1) {
@@ -44,6 +44,31 @@ struct SetupView: View {
         }.padding(6)
       } label: {
         Label("1. Freigaben", systemImage: "lock.shield")
+      }
+
+      GroupBox {
+        VStack(alignment: .leading, spacing: 8) {
+          ForEach(permissions.optionalItems) { item in
+            HStack {
+              statusIcon(item.state, optional: true)
+              VStack(alignment: .leading, spacing: 1) {
+                Text(item.title)
+                Text(item.detail).font(.caption).foregroundStyle(.secondary)
+              }
+              Spacer()
+              if item.state != .granted {
+                Button(item.state == .denied || { if case .fullDisk = item.kind { return true }; return false }()
+                       ? "Einstellungen …" : "Erlauben") {
+                  Task { await permissions.request(item) }
+                }
+              }
+            }
+          }
+          Text("Nach Festplattenvollzugriff oder Bildschirmaufnahme Mac MCP einmal beenden und neu öffnen.")
+            .font(.caption).foregroundStyle(.secondary)
+        }.padding(6)
+      } label: {
+        Label("Optional", systemImage: "plus.circle")
       }
 
       GroupBox {
@@ -89,11 +114,13 @@ struct SetupView: View {
     .onReceive(timer) { _ in permissions.refresh() }  // Änderungen in den Systemeinstellungen übernehmen
   }
 
-  @ViewBuilder private func statusIcon(_ s: PermissionState) -> some View {
+  @ViewBuilder private func statusIcon(_ s: PermissionState, optional: Bool = false) -> some View {
     switch s {
     case .granted: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
     case .denied: Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
-    default: Image(systemName: "questionmark.circle").foregroundStyle(.orange)
+    default:
+      if optional { Image(systemName: "circle").foregroundStyle(.secondary) }
+      else { Image(systemName: "questionmark.circle").foregroundStyle(.orange) }
     }
   }
 }

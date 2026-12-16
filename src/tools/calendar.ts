@@ -2,6 +2,16 @@ import { z } from "zod";
 import { runHelper } from "../lib/helper.js";
 import { defineTool, type ToolContext } from "../lib/tool.js";
 
+const repeatSchema = z
+  .object({
+    frequency: z.enum(["daily", "weekly", "monthly", "yearly"]),
+    interval: z.number().int().min(1).optional().describe("Alle n Tage/Wochen/…; Standard 1"),
+    days: z.array(z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"])).optional().describe("Wochentage (bei weekly)"),
+    until: z.string().optional().describe("Letztes Datum, z. B. 2027-06-30"),
+    count: z.number().int().min(1).optional().describe("Anzahl Wiederholungen (statt until)"),
+  })
+  .describe("Wiederholung, z. B. {frequency:'weekly', days:['mon','wed']}");
+
 const DATE = "ISO-Datum, z. B. 2026-12-16 oder 2026-12-16T14:00 (lokale Zeit).";
 const OCC = "Bei Serienterminen: Beginn des konkreten Termins (start aus list_calendar_events).";
 
@@ -49,6 +59,7 @@ export function registerCalendar(ctx: ToolContext): void {
     url: z.string().optional(),
     calendar: z.string().optional().describe("Kalendername; leer = Standardkalender"),
     alarm_minutes: z.number().int().min(0).optional().describe("Erinnerung X Minuten vorher"),
+    repeat: repeatSchema.nullable().optional().describe("Serientermin, z. B. {frequency:'weekly', days:['mon']}; null entfernt die Wiederholung"),
   };
 
   defineTool(ctx, {

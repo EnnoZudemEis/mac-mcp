@@ -13,7 +13,9 @@ Ein Klick auf „Erlauben“ löst den macOS-Dialog aus. Bei bereits abgelehnten
 | Kontakte | Contacts + Apple Events | Datenschutz › Kontakte **und** Automation › Mac MCP › Kontakte |
 | Mail, Notizen, Musik | Apple Events | Datenschutz & Sicherheit › Automation › Mac MCP › Mail / Notizen / Musik |
 | Dateien | Dateisystem | macOS fragt beim ersten Zugriff auf Schreibtisch, Dokumente, Downloads |
-| Festplattenvollzugriff | | nur für künftige iMessage-Tools |
+| iMessage lesen (optional) | SQLite, nur lesend | Datenschutz & Sicherheit › Festplattenvollzugriff › Mac MCP, danach App neu starten |
+| iMessage senden (optional) | Apple Events | Automation › Mac MCP › Nachrichten |
+| Screenshots, Fenstertitel (optional) | CoreGraphics | Datenschutz & Sicherheit › Bildschirm- & Systemaudioaufnahme › Mac MCP, danach App neu starten |
 
 Für die Automation-Abfrage muss die Ziel-App laufen. Der Assistent startet sie dafür unsichtbar.
 

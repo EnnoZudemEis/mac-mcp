@@ -210,6 +210,21 @@ function run(argv) {
       return { moved: true, to: (a.target_account || source) + "/" + target.name(), ref: ref };
     },
 
+    /** Für den Tagesüberblick: pro Konto ungelesene Mails im Posteingang + die neuesten N Kopfzeilen. */
+    unread_summary(a) {
+      const limit = a.limit === undefined ? 5 : a.limit;
+      return app.accounts().filter(function (acc) { try { return acc.enabled(); } catch (e) { return true; } }).map(function (acc) {
+        try {
+          const mb = findMailbox(acc.name(), "INBOX");
+          const unread = mb.unreadCount();
+          const latest = limit > 0 && unread > 0 ? firstN(mb.messages.whose({ readStatus: false }), limit) : [];
+          return { account: acc.name(), unread: unread, latest: latest };
+        } catch (e) {
+          return { account: acc.name(), error: String(e.message || e) };
+        }
+      });
+    },
+
     attachments(a) {
       const m = byRef(a.ref);
       return m.mailAttachments().map(function (att) {
@@ -258,7 +273,7 @@ function run(argv) {
   };
 
   if (!H[action]) throw new Error("Unbekannte Aktion: " + action);
-  const READ = { accounts: 1, folders: 1, list: 1, read: 1, search: 1, attachments: 1 };
+  const READ = { accounts: 1, folders: 1, list: 1, read: 1, search: 1, attachments: 1, unread_summary: 1 };
   if (READ[action] && args && args._launch === false && !app.running()) {
     throw new Error("Mail ist nicht geöffnet. Bitte Mail starten (oder in Mac MCP „Apps bei Bedarf starten“ einschalten).");
   }

@@ -64,6 +64,22 @@ export function registerNotes(ctx: ToolContext): void {
   });
 
   defineTool(ctx, {
+    name: "create_note_folder",
+    description: "Legt einen neuen Notizordner an.",
+    kind: "write",
+    input: { name: z.string().min(1), account: z.string().optional().describe("Konto, z. B. iCloud; Standard: Standardkonto") },
+    handler: (a) => runJxa("notes", "create_folder", a),
+  });
+
+  defineTool(ctx, {
+    name: "move_note",
+    description: "Verschiebt eine Notiz in einen anderen Ordner.",
+    kind: "write",
+    input: { id: z.string(), folder: z.string().describe("Name des Zielordners") },
+    handler: (a) => runJxa("notes", "move", a),
+  });
+
+  defineTool(ctx, {
     name: "delete_note",
     description: "Löscht eine Notiz (landet in 'Zuletzt gelöscht').",
     kind: "destructive",

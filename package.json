@@ -15,7 +15,7 @@
     "build:helper": "mkdir -p dist/bin && swiftc -O app/Helper/main.swift -o dist/bin/mac-mcp-helper",
     "smoke": "node scripts/smoke.mjs",
     "prebuild": "node scripts/write-version.mjs",
-    "bundle": "node scripts/write-version.mjs && rm -rf build/server && esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=build/server/server.mjs --banner:js=\"import{createRequire}from'node:module';const require=createRequire(import.meta.url);\" --log-level=warning && cp -R src/jxa build/server/jxa",
+    "bundle": "node scripts/write-version.mjs && rm -rf build/server && esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=build/server/server.mjs --banner:js=\"import{createRequire as __macmcpRequire}from'node:module';const require=__macmcpRequire(import.meta.url);\" --log-level=warning && cp -R src/jxa build/server/jxa",
     "pretest": "node scripts/write-version.mjs",
     "package": "scripts/package-app.sh"
   },
@@ -24,6 +24,9 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "docx": "^9.17.0",
+    "read-excel-file": "^9.3.28",
+    "write-excel-file": "^4.1.17",
     "zod": "^4.6.7"
   },
   "devDependencies": {

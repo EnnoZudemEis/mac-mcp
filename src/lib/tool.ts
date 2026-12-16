@@ -23,6 +23,15 @@ interface ToolDef<S extends Shape> {
   handler: (args: z.infer<z.ZodObject<S>>) => Promise<unknown>;
 }
 
+/** Eigene MCP-Inhalte (z. B. Bild + Text) statt automatischer JSON-Ausgabe. */
+export type ContentPart =
+  | { type: "text"; text: string }
+  | { type: "image"; data: string; mimeType: string };
+
+export class ToolContent {
+  constructor(public readonly parts: ContentPart[]) {}
+}
+
 function toText(result: unknown): string {
   if (typeof result === "string") return result;
   return JSON.stringify(result ?? null, null, 2);
@@ -59,6 +68,12 @@ export function defineTool<S extends Shape>(ctx: ToolContext, def: ToolDef<S>): 
       try {
         const result = await def.handler(args ?? {});
         if (audited) writeAudit({ tool: def.name, kind: def.kind, ok: true, args });
+        if (result instanceof ToolContent) {
+          const content = result.parts.map((p) =>
+            p.type === "text" && def.untrusted ? { ...p, text: wrapUntrusted(def.name, p.text) } : p,
+          );
+          return { content };
+        }
         const text = toText(result);
         return { content: [{ type: "text" as const, text: def.untrusted ? wrapUntrusted(def.name, text) : text }] };
       } catch (e) {

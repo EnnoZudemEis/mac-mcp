@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { runHelper } from "../lib/helper.js";
 import { runJxa } from "../lib/jxa.js";
 import { defineTool, type ToolContext } from "../lib/tool.js";
 
@@ -7,10 +8,34 @@ const labeled = z.array(z.object({ value: z.string(), label: z.string().optional
 export function registerContacts(ctx: ToolContext): void {
   defineTool(ctx, {
     name: "search_contacts",
-    description: "Sucht Kontakte nach Name, Firma, E-Mail oder Telefonnummer.",
+    description: "Sucht Kontakte nach Name, Firma, E-Mail oder Telefonnummer (Teilstring; Telefonnummern formatunabhängig).",
     kind: "read",
-    input: { query: z.string().min(1), limit: z.number().int().min(1).max(200).optional() },
-    handler: (a) => runJxa("contacts", "search", a),
+    input: { query: z.string().min(1), limit: z.number().int().min(1).max(200).optional().describe("Standard 20") },
+    handler: (a) => runHelper("contacts.search", a),
+  });
+
+  defineTool(ctx, {
+    name: "list_contact_groups",
+    description: "Listet die Kontaktgruppen mit Mitgliederzahl, oder mit group die Mitglieder einer Gruppe.",
+    kind: "read",
+    input: { group: z.string().optional().describe("Name oder ID einer Gruppe → deren Mitglieder") },
+    handler: (a) => (a.group ? runHelper("contacts.group_members", a) : runHelper("contacts.groups")),
+  });
+
+  defineTool(ctx, {
+    name: "create_contact_group",
+    description: "Legt eine neue Kontaktgruppe an.",
+    kind: "write",
+    input: { name: z.string().min(1) },
+    handler: (a) => runHelper("contacts.create_group", a),
+  });
+
+  defineTool(ctx, {
+    name: "add_contact_to_group",
+    description: "Fügt einen Kontakt (ID aus search_contacts) einer Gruppe hinzu.",
+    kind: "write",
+    input: { contact_id: z.string(), group: z.string().describe("Name oder ID der Gruppe") },
+    handler: (a) => runHelper("contacts.add_to_group", a),
   });
 
   defineTool(ctx, {

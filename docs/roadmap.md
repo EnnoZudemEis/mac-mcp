@@ -1,6 +1,6 @@
 # Roadmap: Lücken und geplante Erweiterungen
 
-Stand 2026-12-15, Version 0.3.0 (48 Tools). Grundlage: Vergleich mit dem Funktionsumfang verbreiteter lokaler MCP-Server (z. B. LMCP) und
+Stand 2026-12-16, Version 0.4.0 (69 Tools). Grundlage: Vergleich mit dem Funktionsumfang verbreiteter lokaler MCP-Server (z. B. LMCP) und
 die Erfahrungen aus den ersten Tests. Reihenfolge = Priorität.
 
 ## Erledigt in 0.2.0
@@ -21,18 +21,27 @@ die Erfahrungen aus den ersten Tests. Reihenfolge = Priorität.
 - ~~1.6 Mail vervollständigen~~ → `save_attachment`, `delete_email` (Papierkorb), `create_email_folder`, `since`/`before`, Ordnersuche über alle Konten, `move_email` liefert die neue ref
 - ~~1.7 Apps nicht ungefragt starten~~ → Menüschalter „Mail, Notizen, Kontakte bei Bedarf starten“ (`MAC_MCP_AUTOLAUNCH=0`); lesende Aufrufe melden dann „App ist nicht geöffnet“
 
-## Stufe 2: Funktionsumfang (häufig genutzte Bereiche vergleichbarer Server)
+## Erledigt in 0.4.0 (Stufe 2)
 
-| # | Thema | Umsetzung | Hinweise |
-|---|---|---|---|
-| 2.1 | **iMessage / SMS** | Lesen: `~/Library/Messages/chat.db` (SQLite, nur lesend, Text aus `attributedBody` dekodieren) über den Swift-Helfer mit SQLite3. Senden: JXA `Messages` (`send … to buddy`). Tools: `list_message_chats`, `read_messages`, `search_messages`, `send_message` (`destructive`) | Braucht **Festplattenvollzugriff** für die Host-App. Kontakte zu Telefonnummern über das Contacts-Framework zuordnen |
-| 2.2 | **Tagesüberblick `daily_brief`** | Ein Aufruf liefert Termine von heute, fällige und überfällige Erinnerungen und ungelesene Mails pro Konto (nur Kopfzeilen) | Spart dem Agenten 4–5 Aufrufe |
-| 2.3 | **Kontakte schneller und vollständiger** | Contacts-Framework im Helfer statt JXA (Suche heute 0,4–8 s), Gruppen: `list_contact_groups`, `add_contact_to_group` | |
-| 2.4 | **Notizen** | `create_note_folder`, `move_note`, Notizen eines Kontos | |
-| 2.5 | **Erinnerungen** | Wiederholung (`EKRecurrenceRule`), Ort/URL, Unteraufgaben sind über EventKit nicht verfügbar → dokumentieren | |
-| 2.6 | **Dateien** | `file_move`, `file_trash` (Papierkorb über `NSWorkspace.recycle` im Helfer), `file_open` (`open`), `file_info` | Kein endgültiges Löschen |
-| 2.7 | **Bildschirm** | `screenshot_capture` (`screencapture -x`), `list_windows` | Braucht Bildschirmaufnahme-Freigabe |
-| 2.8 | **Office-Dateien erzeugen** | `.docx`/`.xlsx` schreiben (Bibliotheken `docx`, `exceljs`) | Lesen geht schon über `textutil` (Word). Excel-Lesen fehlt noch |
+- ~~2.1 iMessage/SMS~~ → `list_message_chats`, `read_messages`, `search_messages` (Helfer, SQLite nur lesend, Namen aus Kontakten), `send_message` (JXA)
+- ~~2.2 Tagesüberblick~~ → `daily_brief`: Termine, fällige/überfällige Erinnerungen, ungelesene Mails pro Konto, ungelesene iMessages; Fehler pro Abschnitt
+- ~~2.3 Kontakte~~ → Suche über das Contacts-Framework (unter 1 s statt bis zu 8 s, unempfindlich gegen Umlaute/Akzente/Telefonformat), Gruppen
+- ~~2.4 Notizen~~ → `create_note_folder`, `move_note`
+- ~~2.5 Erinnerungen~~ → Wiederholungen (`repeat`) für Erinnerungen und Termine
+- ~~2.6 Dateien~~ → `file_info`, `file_create_folder`, `file_move`, `file_copy`, `file_trash` (Papierkorb), `file_open`
+- ~~2.7 Bildschirm~~ → `list_windows`, `screenshot_capture` (Bild direkt an Claude)
+- ~~2.8 Office~~ → `word_create`, `excel_create`, `excel_read`, `file_read` liest `.xlsx`
+- Einrichtungsfenster: optionale Freigaben (Festplattenvollzugriff, Nachrichten, Bildschirmaufnahme, Musik)
+
+## Ideen für später
+
+| Thema | Idee |
+|---|---|
+| Mail | Regeln/Filter anlegen, Konversationen (Threads) zusammenfassen |
+| Kalender | Freie Zeitfenster finden („Wann habe ich nächste Woche 2 Stunden frei?“) |
+| Erinnerungen | Tags und Unteraufgaben, sobald Apple sie in EventKit anbietet |
+| Dateien | Bilder per OCR lesen (Vision-Framework), PowerPoint erzeugen |
+| iMessage | Anhänge (Bilder) an Claude zurückgeben |
 
 ## Stufe 3: Cloud-Dienste (je eigener API-Zugang nötig)
 

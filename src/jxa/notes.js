@@ -98,6 +98,23 @@ function run(argv) {
       return { id: n.id(), name: n.name(), modified: n.modificationDate() };
     },
 
+    create_folder(a) {
+      const acc = a.account
+        ? (function () { const h = app.accounts.whose({ name: a.account })(); if (!h.length) throw new Error("Konto nicht gefunden: " + a.account); return h[0]; })()
+        : app.defaultAccount();
+      if (acc.folders().some(function (f) { return f.name() === a.name; })) throw new Error("Ordner existiert bereits: " + a.name);
+      const f = app.Folder({ name: a.name });
+      acc.folders.push(f);
+      return { created: true, account: acc.name(), name: a.name, id: f.id() };
+    },
+
+    move(a) {
+      const n = findNote(a.id);
+      const target = findFolder(a.folder);
+      app.move(n, { to: target });
+      return { moved: true, id: a.id, name: n.name(), folder: target.name() };
+    },
+
     delete(a) {
       const n = findNote(a.id);
       const name = n.name();

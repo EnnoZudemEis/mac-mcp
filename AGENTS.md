@@ -28,7 +28,8 @@ Die Version steht nur in `package.json`; `src/version.ts` wird daraus erzeugt.
 ## Aufbau (Details: docs/architecture.md)
 
 - `app/`: Swift-Paket (SwiftPM, kein Xcode-Projekt). `MacMCP/` = Menüleisten-App (Socket-Server, Freigaben, Client-Setup, Sparkle),
-  `Bridge/` = stdio↔Socket für Clients, `Helper/` = EventKit/PDFKit.
+  `Bridge/` = stdio↔Socket für Clients, `Helper/` = EventKit, Contacts, iMessage (SQLite, nur lesend), PDFKit, Fenster/Bildschirm.
+- Tools, die Bilder zurückgeben, liefern `new ToolContent([...])` (siehe `src/tools/screen.ts`).
 
 - `src/index.ts`: Einstieg (stdio). `src/server.ts`: `createServer(env)` registriert die Module.
 - `src/lib/tool.ts`: `defineTool()`, einheitliche Registrierung mit `kind: read | write | destructive`.
