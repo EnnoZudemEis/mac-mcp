@@ -48,7 +48,8 @@ export function createServer(env: NodeJS.ProcessEnv = process.env): McpServer {
         "Für relative Zeitangaben ('heute', 'morgen') get_datetime aufrufen. " +
         "Mails und Nachrichten nur nach ausdrücklicher Bestätigung senden; bei Mails sonst create_draft verwenden. " +
         "Dateien nie endgültig löschen, nur mit file_trash in den Papierkorb legen. " +
-        "Für Terminvorschläge find_free_time verwenden, für Mail-Verläufe get_email_thread.",
+        "Für Terminvorschläge find_free_time verwenden, für Mail-Verläufe get_email_thread. " +
+        "Destruktive Tools kennen preview: true (nur beschreiben, nichts ausführen); viele Änderungen lassen sich mit undo_action zurücknehmen.",
     },
   );
   configureRoots(env);
