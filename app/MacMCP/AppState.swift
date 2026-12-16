@@ -17,6 +17,10 @@ final class AppState: ObservableObject {
   @Published var confirmDestructive = Settings.confirmDestructive
   @Published var alwaysAllowedCount = Settings.alwaysAllowed.count
   @Published var clientMessage: String?
+  @Published var tab = MainTab.setup
+
+  /// Wird vom Menüleisten-Symbol gesetzt (siehe MenuBarIcon).
+  var openMainWindow: (() -> Void)?
 
   let permissions = Permissions()
   let server = ServerHost()
@@ -48,6 +52,12 @@ final class AppState: ObservableObject {
       // Beim ersten Start automatisch bei Anmeldung starten.
       setLaunchAtLogin(true)
     }
+  }
+
+  func showWindow(_ tab: MainTab) {
+    self.tab = tab
+    NSApp.activate(ignoringOtherApps: true)
+    openMainWindow?()
   }
 
   func shutdown() {
@@ -141,6 +151,16 @@ final class AppState: ObservableObject {
 final class AppDelegate: NSObject, NSApplicationDelegate {
   func applicationDidFinishLaunching(_ notification: Notification) {
     Task { @MainActor in AppState.shared.startup() }
+  }
+
+  /// Erneutes Öffnen (Spotlight, Programme-Ordner) zeigt das Fenster, auch wenn das Symbol verdeckt ist.
+  func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+    MainActor.assumeIsolated {
+      let state = AppState.shared
+      guard state.openMainWindow != nil else { return true }
+      state.showWindow(Settings.onboardingDone && state.permissions.allRequiredGranted ? .settings : .setup)
+      return false
+    }
   }
 
   func applicationWillTerminate(_ notification: Notification) {

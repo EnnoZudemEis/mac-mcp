@@ -20,6 +20,7 @@ Beim ersten Start öffnet sich die Einrichtung: Freigaben erteilen, dann „In C
 ## Was die App macht
 
 - **Menüleisten-Symbol** mit Status, Einrichtung, Updates, Protokoll, Nur-Lese-Modus und Deinstallation
+  (Symbol verdeckt? App erneut öffnen, dann erscheint ein Fenster mit allen Einträgen)
 - **Hält alle macOS-Freigaben selbst**, damit sie für jeden Claude-Client gleichermaßen gelten
 - **Trägt sich in Claude Code und Claude Desktop ein** (mit Sicherung der bestehenden Konfiguration)
 - **Startet bei der Anmeldung** und aktualisiert sich über GitHub-Releases (Sparkle, signiert)

@@ -1,0 +1,130 @@
+import SwiftUI
+
+enum MainTab: Hashable { case setup, settings }
+
+/// Hauptfenster. Enthält alle Menüeinträge, damit die App auch bedienbar bleibt,
+/// wenn macOS das Symbol in einer vollen Menüleiste ausblendet.
+struct MainView: View {
+  @EnvironmentObject var state: AppState
+  @State private var contentHeight: CGFloat = 600
+
+  /// Platz für den Inhalt ohne Titelleiste und Reiter. Auf kleinen Displays wird gescrollt.
+  private var maxHeight: CGFloat { (NSScreen.main?.visibleFrame.height ?? 800) - 90 }
+
+  var body: some View {
+    VStack(spacing: 0) {
+      Picker("Bereich", selection: $state.tab) {
+        Text("Einrichtung").tag(MainTab.setup)
+        Text("Einstellungen").tag(MainTab.settings)
+      }
+      .pickerStyle(.segmented).labelsHidden().fixedSize()
+      .padding(.top, 14)
+
+      ScrollView {
+        Group {
+          switch state.tab {
+          case .setup: SetupView()
+          case .settings: SettingsView()
+          }
+        }
+        .background(GeometryReader { geo in
+          Color.clear
+            .onAppear { contentHeight = geo.size.height }
+            .onChange(of: geo.size.height) { _, height in contentHeight = height }
+        })
+      }
+      .frame(width: 520, height: min(contentHeight, maxHeight))
+    }
+  }
+}
+
+struct SettingsView: View {
+  @EnvironmentObject var state: AppState
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 18) {
+      VStack(alignment: .leading, spacing: 2) {
+        StatusItems()
+      }
+
+      GroupBox {
+        VStack(alignment: .leading, spacing: 8) {
+          SettingsItems()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(6)
+      } label: {
+        Label("Einstellungen", systemImage: "gearshape")
+      }
+
+      GroupBox {
+        VStack(alignment: .leading, spacing: 8) {
+          MaintenanceItems()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(6)
+      } label: {
+        Label("Updates und Protokolle", systemImage: "doc.text")
+      }
+
+      Text("Symbol in der Menüleiste nicht sichtbar? Mac MCP einfach erneut öffnen, z. B. über Spotlight. Dann erscheint dieses Fenster.")
+        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+
+      HStack {
+        Button("Deinstallieren …") { state.uninstall() }
+        Spacer()
+        Button("Mac MCP beenden") { NSApp.terminate(nil) }
+      }
+    }
+    .padding(22)
+    .frame(width: 520)
+  }
+}
+
+// MARK: - Gemeinsame Einträge für Menü und Fenster
+
+struct StatusItems: View {
+  @EnvironmentObject var state: AppState
+  @EnvironmentObject var permissions: Permissions
+
+  var body: some View {
+    if let err = state.serverError {
+      Text("Server-Fehler: \(err)")
+    } else {
+      Text(state.sessions == 0 ? "Bereit · kein Client verbunden"
+           : "Aktiv · \(state.sessions) Client\(state.sessions == 1 ? "" : "s") verbunden")
+    }
+    if !permissions.allRequiredGranted {
+      Text("⚠︎ Freigaben unvollständig")
+    }
+    Text("Version \(Paths.version)").foregroundStyle(.secondary)
+  }
+}
+
+struct MaintenanceItems: View {
+  @EnvironmentObject var state: AppState
+
+  var body: some View {
+    Button("Nach Updates suchen …") { state.updater.checkForUpdates(nil) }
+    Button("Änderungsprotokoll öffnen") { state.openAuditLog() }
+    Button("Server-Protokoll öffnen") { state.openLog() }
+  }
+}
+
+struct SettingsItems: View {
+  @EnvironmentObject var state: AppState
+
+  var body: some View {
+    Toggle("Nur lesen (keine Änderungen, kein Senden)", isOn: Binding(
+      get: { state.readOnly }, set: { state.setReadOnly($0) }))
+    Toggle("Vor Senden und Löschen nachfragen", isOn: Binding(
+      get: { state.confirmDestructive }, set: { state.setConfirmDestructive($0) }))
+    if state.alwaysAllowedCount > 0 {
+      Button("„Immer erlauben“ zurücksetzen (\(state.alwaysAllowedCount))") { state.resetAlwaysAllowed() }
+    }
+    Toggle("Mail, Notizen, Kontakte bei Bedarf starten", isOn: Binding(
+      get: { state.autoLaunch }, set: { state.setAutoLaunch($0) }))
+    Toggle("Bei Anmeldung starten", isOn: Binding(
+      get: { state.launchAtLogin }, set: { state.setLaunchAtLogin($0) }))
+  }
+}

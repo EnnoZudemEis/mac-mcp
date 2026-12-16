@@ -32,6 +32,10 @@ Das Fenster „Mac MCP einrichten“ öffnet sich von selbst und hat zwei Teile:
 
 Das Fenster lässt sich jederzeit über das Symbol in der Menüleiste › „Einrichtung & Freigaben …“ wieder öffnen.
 
+**Symbol nicht sichtbar?** Bei voller Menüleiste (vor allem auf MacBooks mit Notch) blendet macOS Symbole aus.
+Dann Mac MCP einfach erneut öffnen, z. B. über Spotlight oder den Programme-Ordner: Das Fenster erscheint und enthält
+unter „Einstellungen“ alle Menüeinträge.
+
 ### Updates
 
 Die App prüft einmal täglich auf neue Versionen (Sparkle) und fragt vor der Installation.
