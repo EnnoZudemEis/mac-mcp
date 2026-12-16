@@ -33,17 +33,55 @@ die Erfahrungen aus den ersten Tests. Reihenfolge = Priorität.
 - ~~2.8 Office~~ → `word_create`, `excel_create`, `excel_read`, `file_read` liest `.xlsx`
 - Einrichtungsfenster: optionale Freigaben (Festplattenvollzugriff, Nachrichten, Bildschirmaufnahme, Musik)
 
+## Stufe 3: geplant für 0.5.0
+
+Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCPs, orchard-mcp).
+
+| # | Feature | Umsetzung |
+|---|---|---|
+| 3.1 | **Freie Zeitfenster finden** (`find_free_time`, „Wann habe ich nächste Woche 2 Stunden frei?“) | Helfer: EventKit-Termine im Zeitraum, Lücken in TypeScript berechnen (testbar) |
+| 3.2 | **Mail-Verläufe und Weiterleiten** (`get_email_thread`, `forward_email`) | JXA `mail.js`: Betreff, `message id`, `in-reply-to` |
+| 3.3 | **PDF mit Seitenbereich, OCR** für Bilder und Scans | Helfer: PDFKit, Vision `VNRecognizeTextRequest` |
+| 3.4 | **Fotos** (`search_photos` nach Datum, Ort, Album, Person; `export_photo`; Bild an Claude) | PhotoKit im Helfer, neue Freigabe „Fotos“ |
+| 3.5 | **Zwischenablage und Systemstatus** (`clipboard_read/write`, Batterie, WLAN, Lautstärke, Dunkelmodus, Mitteilung anzeigen) | `pbpaste`/`pbcopy`, `pmset`, JXA |
+| 3.6 | **Bestätigungsdialog** in der App vor Senden und Löschen (Timeout, „immer erlauben“ pro Tool) | Menüleisten-App über den Socket; stärkster Schutz gegen Prompt-Injection aus Mails |
+| 3.7 | **MCP-Prompts und -Resources** (z. B. Prompt „Posteingang triagieren“, Resource „heute“) | `server.ts`, bisher keine registriert |
+
+## Stufe 4: geplant für 0.6.0
+
+| # | Feature | Umsetzung |
+|---|---|---|
+| 4.1 | **Safari**: offene Tabs, Leseliste, Lesezeichen, Verlauf (lesend) | JXA für Tabs; `History.db`/`Bookmarks.plist` mit Festplattenvollzugriff |
+| 4.2 | **Sprachmemos** mit Transkript | Dateizugriff, Speech-Framework (auf dem Gerät) |
+| 4.3 | **Pages, Numbers, Keynote**: lesen, als PDF/PNG exportieren, suchen und ersetzen | JXA |
+| 4.4 | **Schreibrechte pro Bereich, Kalender, Liste** (Schalter in der App) | feiner als `MAC_MCP_READONLY` |
+| 4.5 | **Testlauf** (`preview: true`) für destruktive Tools | zeigt, was passieren würde, ohne es auszuführen |
+| 4.6 | **Rückgängig-Log** (verschobene Mail/Datei zurücklegen) | Audit-Log um Undo-Daten erweitern |
+| 4.7 | **PowerPoint** lesen/erzeugen, `word_append`, Excel-Zelle schreiben | `pptxgenjs`, `docx`, PPTX als ZIP/XML lesen |
+
 ## Ideen für später
 
 | Thema | Idee |
 |---|---|
-| Mail | Regeln/Filter anlegen, Konversationen (Threads) zusammenfassen |
-| Kalender | Freie Zeitfenster finden („Wann habe ich nächste Woche 2 Stunden frei?“) |
-| Erinnerungen | Tags und Unteraufgaben, sobald Apple sie in EventKit anbietet |
-| Dateien | Bilder per OCR lesen (Vision-Framework), PowerPoint erzeugen |
+| Überblick | Wochenüberblick, Kommunikations-Triage (`brief.ts` erweitern) |
+| Diagnose | Tool für Agenten, das fehlende Freigaben meldet (Status kennt die App bereits) |
+| Kurzbefehle | `shortcuts_view` (Details eines Kurzbefehls) |
+| Musik | Bibliothek durchsuchen, Playlists anzeigen und ergänzen |
+| Senden | Empfänger über Kontakte auflösen („schreib Anna“) bei `send_email`/`send_message` |
 | iMessage | Anhänge (Bilder) an Claude zurückgeben |
+| Karten | Route, Fahrzeit, Ort suchen (MapKit im Helfer) |
+| Fenster | Fenster fokussieren und verschieben (Bedienungshilfen-API) |
+| Wetter | `get_weather`; WeatherKit braucht ein Entitlement, Open-Meteo wäre ein externer Aufruf (bewusst entscheiden) |
+| Mail | Regeln/Filter anlegen |
+| Erinnerungen | Tags und Unteraufgaben, sobald Apple sie in EventKit anbietet |
+| Sicherheit | Rate-Limits, Not-Aus („Alle Schreibzugriffe stoppen“) |
+| Kontext | Tool-Profile in der App wählbar (`MAC_MCP_MODULES`), damit nicht alle Tools geladen werden |
+| Stabilität | Ausgabe-Budgets, zu große Abfragen ablehnen (Notizen-Volltext, Zeiträume über 31 Tage) |
+| Suche | Semantische Suche über Mail, Notizen, Nachrichten (lokaler Index, Embeddings auf dem Gerät) |
+| Transport | Streamable HTTP auf localhost mit Bearer-Token |
+| Telefon | Anrufliste (CallHistory-Datenbank, Festplattenvollzugriff) |
 
-## Stufe 3: Cloud-Dienste (je eigener API-Zugang nötig)
+## Stufe 5: Cloud-Dienste (je eigener API-Zugang nötig)
 
 | Dienst | Zugang | Aufwand |
 |---|---|---|
