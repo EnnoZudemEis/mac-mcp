@@ -26,6 +26,9 @@ jobs:
         runner: [macos-15-intel, macos-15, macos-26]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
+    # Ein Runner-Typ ohne freien Rechner soll den Lauf nicht rot färben; ob mindestens ein Build
+    # geklappt hat, prüft der publish-Job.
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
         with:
