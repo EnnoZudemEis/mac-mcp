@@ -24,6 +24,21 @@ dieser Build, bauen `macos-26` und `macos-15` parallel als Ersatz (Schritte in `
 Ein Linux-Job veröffentlicht den ersten erfolgreichen Build. Rot ist der Lauf nur, wenn der Hauptbuild scheitert.
 Bricht trotzdem alles ab: `gh workflow run Release -f tag=vX.Y.Z` startet den Build für den vorhandenen Tag neu.
 
+## Lokal veröffentlichen (wenn GitHub keinen Mac bereitstellt)
+
+Bekommt auch kein Ersatz-Runner einen Rechner, wird das Release auf dem eigenen Mac gebaut:
+
+```bash
+scripts/release.sh 0.6.0        # Version, Tag, Push wie immer
+scripts/release-local.sh        # direkt danach, HEAD steht auf dem Tag
+```
+
+`release-local.sh` prüft, dass der Arbeitsbereich sauber ist und HEAD auf dem Tag steht, testet und baut mit
+`package-app.sh`. Den Appcast signiert es mit dem Sparkle-Schlüssel aus dem Schlüsselbund (Konto `mac-mcp`), dann erstellt es
+das GitHub-Release. Ein noch laufender Release-Workflow findet das Release danach vor und ändert nichts mehr; man kann ihn
+auch abbrechen (`gh run cancel <id>`). Ein vorhandenes Release überschreibt nur `scripts/release-local.sh --replace`.
+Die Build-Nummer ist die Anzahl der Commits bis zum Tag, also dieselbe wie im Workflow.
+
 Installierte Apps finden das Update über `https://github.com/EnnoZudemEis/mac-mcp/releases/latest/download/appcast.xml`.
 
 **Keine Vorabversionen:** GitHubs „latest“ übergeht Pre-Releases. Updater und Installer würden sie nie sehen.

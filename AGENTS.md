@@ -20,6 +20,7 @@ swift build -c release --package-path app   # App, Helfer, Bridge (nur kompilier
 scripts/package-app.sh             # komplette App bauen, signieren, zip + dmg → build/
 node scripts/smoke.mjs --bridge    # Test über die installierte /Applications/MacMCP.app
 scripts/release.sh X.Y.Z           # Release: Version setzen, taggen, pushen → GitHub Actions
+scripts/release-local.sh           # Release lokal bauen und veröffentlichen (wenn GitHub keinen Mac hat)
 ```
 
 Nach Änderungen an `src/jxa/*.js` oder `app/Helper/main.swift` immer `npm run build` ausführen. Der Entwicklungsserver lädt die Dateien aus `dist/`.
