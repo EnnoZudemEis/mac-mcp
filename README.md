@@ -61,7 +61,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 | `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR` | Pfade zu Helfer und JXA-Skripten (setzt die App) |
 
 
-## Tools (85)
+## Tools (89)
 
 - **Überblick:** daily_brief (Termine, fällige/überfällige Erinnerungen, ungelesene Mails und iMessages in einem Aufruf)
 - **Mail:** list_email_accounts, list_email_folders, list_emails, read_email, search_emails, get_email_thread, save_attachment, create_draft, send_email, reply_email, forward_email, move_email, delete_email, create_email_folder, mark_email_read, flag_email
@@ -71,7 +71,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 - **Kalender:** list_calendars, list_calendar_events, get_calendar_event, find_free_time (freie Zeitfenster), create_calendar_event, update_calendar_event, delete_calendar_event (Serientermine über `repeat`)
 - **Kontakte:** search_contacts, get_contact, create_contact, update_contact, list_contact_groups, create_contact_group, add_contact_to_group
 - **Dateien:** file_list, file_read (Text, PDF mit Seitenbereich, Word, Excel, RTF, Pages, HTML; Texterkennung für Bilder und gescannte PDFs, auf dem Gerät), file_search, file_write, file_info, file_create_folder, file_move, file_copy, file_trash, file_open
-- **Office:** word_create, excel_create, excel_read
+- **Office:** word_create, word_append, excel_create, excel_read, excel_write_cell, ppt_read, ppt_create (file_read liest auch .pptx)
 - **Safari (nur lesend):** safari_list_tabs, safari_history, safari_bookmarks, safari_reading_list
 - **Fotos:** list_photo_albums, search_photos (Zeitraum, Album, Favoriten, Typ, Ort), get_photo (Bild geht direkt an Claude), export_photo
 - **Bildschirm:** list_windows, screenshot_capture (Bild geht direkt an Claude)

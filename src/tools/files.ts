@@ -6,6 +6,7 @@ import { z } from "zod";
 import { runHelper } from "../lib/helper.js";
 import { allowedRoots, resolveAllowed } from "../lib/paths.js";
 import { defineTool, type ToolContext } from "../lib/tool.js";
+import { pptxToText } from "../lib/ooxml.js";
 import { xlsxToText } from "./office.js";
 
 const exec = promisify(execFile);
@@ -54,7 +55,7 @@ export function registerFiles(ctx: ToolContext): void {
     name: "file_read",
     description:
       "Liest eine Datei als Text. Unterstützt Textdateien, PDF (auch gescannte, per Texterkennung), Bilder (Texterkennung), " +
-      "Word (.docx/.doc), Excel (.xlsx), RTF, Pages, HTML. Lange Inhalte werden abgeschnitten (offset für Folgeteile).",
+      "Word (.docx/.doc), Excel (.xlsx), PowerPoint (.pptx), RTF, Pages, HTML. Lange Inhalte werden abgeschnitten (offset für Folgeteile).",
     kind: "read",
     input: {
       path: z.string(),
@@ -92,6 +93,8 @@ export function registerFiles(ctx: ToolContext): void {
         extra = { ocr: true, size: `${r.width}×${r.height}` };
       } else if (ext === ".xlsx") {
         text = await xlsxToText(file);
+      } else if (ext === ".pptx") {
+        text = pptxToText(file);
       } else if (TEXTUTIL_EXT.has(ext)) {
         const { stdout } = await exec("textutil", ["-convert", "txt", "-stdout", file], { maxBuffer: 64 * 1024 * 1024 });
         text = stdout;

@@ -3,7 +3,9 @@ import path from "node:path";
 import { AlignmentType, Document, HeadingLevel, LevelFormat, Packer, Paragraph, TextRun } from "docx";
 import readXlsxFile from "read-excel-file/node";
 import writeXlsxFile from "write-excel-file/node";
+import PptxGenJSModule from "pptxgenjs";
 import { z } from "zod";
+import { appendToDocx, readPptx, writeXlsxCells } from "../lib/ooxml.js";
 import { resolveAllowed } from "../lib/paths.js";
 import { defineTool, type ToolContext } from "../lib/tool.js";
 
@@ -122,6 +124,52 @@ export async function xlsxToText(file: string): Promise<string> {
     .join("\n\n");
 }
 
+// ---------- PowerPoint ----------
+
+// pptxgenjs ist CommonJS; je nach Lader liegt die Klasse direkt oder unter .default.
+const PptxGenJS = ((PptxGenJSModule as unknown as { default?: unknown }).default ?? PptxGenJSModule) as typeof PptxGenJSModule.default;
+
+export interface SlideInput {
+  title?: string;
+  bullets?: string[];
+  text?: string;
+  notes?: string;
+}
+
+/** Schlichte Präsentation im 16:9-Format: optionale Titelfolie, dann Folien mit Überschrift, Text/Aufzählung, Notizen. */
+export async function createPptx(opts: { title?: string; subtitle?: string; slides: SlideInput[] }): Promise<Buffer> {
+  const pptx = new PptxGenJS();
+  pptx.layout = "LAYOUT_WIDE"; // 13,33 × 7,5 Zoll
+  pptx.author = "Mac MCP";
+  if (opts.title) pptx.title = opts.title;
+  const font = "Helvetica Neue";
+  if (opts.title) {
+    const s = pptx.addSlide();
+    s.addText(opts.title, { x: 0.8, y: 2.4, w: 11.7, h: 1.4, fontFace: font, fontSize: 40, bold: true, color: "1F2937" });
+    if (opts.subtitle) s.addText(opts.subtitle, { x: 0.8, y: 3.9, w: 11.7, h: 0.8, fontFace: font, fontSize: 22, color: "6B7280" });
+  }
+  for (const sl of opts.slides) {
+    const s = pptx.addSlide();
+    if (sl.title) s.addText(sl.title, { x: 0.6, y: 0.4, w: 12.1, h: 1.0, fontFace: font, fontSize: 30, bold: true, color: "1F2937" });
+    const top = sl.title ? 1.6 : 0.6;
+    const body: { text: string; options?: Record<string, unknown> }[] = [];
+    if (sl.text) body.push({ text: sl.text, options: { breakLine: true } });
+    for (const b of sl.bullets ?? []) body.push({ text: b, options: { bullet: true, breakLine: true } });
+    if (body.length) {
+      s.addText(body as never, { x: 0.8, y: top, w: 11.7, h: 7.5 - top - 0.5, fontFace: font, fontSize: 20, color: "374151", valign: "top", paraSpaceAfter: 8 });
+    }
+    if (sl.notes) s.addNotes(sl.notes);
+  }
+  return (await pptx.write({ outputType: "nodebuffer" })) as Buffer;
+}
+
+function existingFile(p: string, exts: string[]): string {
+  const file = resolveAllowed(p);
+  if (!fs.existsSync(file)) throw new Error(`Datei nicht gefunden: ${file}`);
+  if (!exts.includes(path.extname(file).toLowerCase())) throw new Error(`Erwartet wird eine ${exts.join("/")}-Datei: ${file}`);
+  return file;
+}
+
 function prepareTarget(p: string, overwrite?: boolean, ext?: string): string {
   let file = resolveAllowed(p);
   if (ext && path.extname(file).toLowerCase() !== ext) file += ext;
@@ -182,5 +230,82 @@ export function registerOffice(ctx: ToolContext): void {
       max_rows: z.number().int().min(1).max(10000).optional().describe("Standard 200 pro Blatt"),
     },
     handler: async (a) => readXlsx(resolveAllowed(a.path), a.sheet, a.max_rows ?? 200),
+  });
+
+  defineTool(ctx, {
+    name: "word_append",
+    description:
+      "Hängt Text an ein bestehendes Word-Dokument (.docx) an, ohne den vorhandenen Inhalt zu verändern. " +
+      "Einfache Auszeichnung: # Überschrift (Formatvorlagen des Dokuments), - Aufzählung, **fett**, *kursiv*.",
+    kind: "write",
+    input: {
+      path: z.string().describe("Vorhandene .docx-Datei"),
+      content: z.string().describe("Anzuhängender Text mit einfacher Auszeichnung"),
+    },
+    handler: async (a) => {
+      const file = existingFile(a.path, [".docx"]);
+      return { file, ...appendToDocx(file, a.content) };
+    },
+  });
+
+  defineTool(ctx, {
+    name: "excel_write_cell",
+    description:
+      "Schreibt Werte oder Formeln in einzelne Zellen einer bestehenden Excel-Datei (.xlsx). Formatierung und alle anderen Inhalte bleiben erhalten; " +
+      "Formeln werden beim nächsten Öffnen in Excel/Numbers berechnet (bis dahin liefert excel_read für sie keinen Wert). Überschreibt vorhandene Zellwerte.",
+    kind: "destructive",
+    input: {
+      path: z.string().describe("Vorhandene .xlsx-Datei"),
+      sheet: z.string().optional().describe("Blattname; Standard: erstes Blatt"),
+      cells: z.array(z.object({
+        cell: z.string().describe("Zelle, z. B. B3"),
+        value: z.union([z.string(), z.number(), z.boolean(), z.null()]).optional().describe("Wert; null leert die Zelle"),
+        formula: z.string().optional().describe("Formel statt Wert, z. B. =SUMME(A1:A3) bzw. =SUM(A1:A3)"),
+      })).min(1).max(500),
+    },
+    handler: async (a) => {
+      const file = existingFile(a.path, [".xlsx"]);
+      return { file, ...writeXlsxCells(file, a.cells, a.sheet) };
+    },
+  });
+
+  defineTool(ctx, {
+    name: "ppt_read",
+    description: "Liest eine PowerPoint-Präsentation (.pptx): pro Folie Titel, Text (auch Tabellen) und Sprechernotizen.",
+    kind: "read",
+    untrusted: true,
+    input: {
+      path: z.string(),
+      notes: z.boolean().optional().describe("Sprechernotizen mitlesen (Standard: ja)"),
+    },
+    handler: async (a) => {
+      const file = existingFile(a.path, [".pptx"]);
+      const r = readPptx(file, a.notes !== false);
+      return { file, slide_count: r.slides.length, slides: r.slides };
+    },
+  });
+
+  defineTool(ctx, {
+    name: "ppt_create",
+    description:
+      "Erstellt eine schlichte PowerPoint-Präsentation (.pptx, 16:9): optionale Titelfolie, dann Folien mit Überschrift, Text oder Aufzählungspunkten und Sprechernotizen.",
+    kind: "write",
+    input: {
+      path: z.string().describe("Zieldatei, z. B. ~/Documents/Vortrag.pptx"),
+      title: z.string().optional().describe("Titel für die Titelfolie (ohne: keine Titelfolie)"),
+      subtitle: z.string().optional(),
+      slides: z.array(z.object({
+        title: z.string().optional(),
+        text: z.string().optional().describe("Fließtext oben auf der Folie"),
+        bullets: z.array(z.string()).optional(),
+        notes: z.string().optional().describe("Sprechernotizen"),
+      })).min(1).max(200),
+      overwrite: z.boolean().optional(),
+    },
+    handler: async (a) => {
+      const file = prepareTarget(a.path, a.overwrite, ".pptx");
+      fs.writeFileSync(file, await createPptx(a));
+      return { created: file, slides: a.slides.length + (a.title ? 1 : 0), size: fs.statSync(file).size };
+    },
   });
 }

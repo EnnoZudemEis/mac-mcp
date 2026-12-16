@@ -86,6 +86,12 @@ export async function describeAction(tool: string, a: Args): Promise<ConfirmRequ
     case "file_write":
       if (!a.overwrite || a.mode === "append") return null;
       return req("Datei überschreiben", [`Datei: ${str(a.path)}`, `Neuer Inhalt: ${preview(a.content, 200)}`]);
+    case "excel_write_cell": {
+      const cells = Array.isArray(a.cells) ? (a.cells as { cell?: string; value?: unknown; formula?: string }[]) : [];
+      const shown = cells.slice(0, 8).map((c) => `${str(c.cell)} = ${c.formula !== undefined ? str(c.formula) : preview(c.value ?? "(leer)", 60)}`);
+      if (cells.length > 8) shown.push(`… und ${cells.length - 8} weitere Zellen`);
+      return req("Excel-Zellen überschreiben", [`Datei: ${str(a.path)}`, `Blatt: ${str(a.sheet)}`, ...shown]);
+    }
     case "file_trash":
       return req("In den Papierkorb legen", [`Pfad: ${str(a.path)}`]);
     case "shortcuts_run":
