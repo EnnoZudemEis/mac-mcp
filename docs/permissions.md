@@ -14,6 +14,8 @@ Ein Klick auf „Erlauben“ löst den macOS-Dialog aus. Bei bereits abgelehnten
 | Mail, Notizen, Musik | Apple Events | Datenschutz & Sicherheit › Automation › Mac MCP › Mail / Notizen / Musik |
 | Dateien | Dateisystem | macOS fragt beim ersten Zugriff auf Schreibtisch, Dokumente, Downloads |
 | iMessage lesen (optional) | SQLite, nur lesend | Datenschutz & Sicherheit › Festplattenvollzugriff › Mac MCP, danach App neu starten |
+| Safari-Verlauf, Lesezeichen, Leseliste (optional) | `History.db` (SQLite) und `Bookmarks.plist`, nur lesend | wie iMessage: Festplattenvollzugriff |
+| Safari-Tabs (optional) | Apple Events | Datenschutz & Sicherheit › Automation › Mac MCP › Safari |
 | iMessage senden (optional) | Apple Events | Automation › Mac MCP › Nachrichten |
 | Fotos (optional) | PhotoKit, nur lesend (Export kopiert Originale) | Datenschutz & Sicherheit › Fotos › Mac MCP: Voller Zugriff |
 | Screenshots, Fenstertitel (optional) | CoreGraphics | Datenschutz & Sicherheit › Bildschirm- & Systemaudioaufnahme › Mac MCP, danach App neu starten |

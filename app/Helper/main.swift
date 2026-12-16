@@ -669,20 +669,28 @@ func contactsAction(_ action: String, _ a: Obj) throws -> Any {
 
 // MARK: - iMessage (nur lesend aus ~/Library/Messages/chat.db)
 
-final class ChatDB {
+func fullDiskMessage(_ what: String) -> String {
+  "Kein Zugriff auf \(what). Bitte in Systemeinstellungen › Datenschutz & Sicherheit › Festplattenvollzugriff „Mac MCP“ aktivieren und die App neu starten."
+}
+
+func ChatDB() throws -> SQLiteDB {
+  let path = homeDir + "/Library/Messages/chat.db"
+  guard FileManager.default.fileExists(atPath: path) || FileManager.default.fileExists(atPath: homeDir + "/Library/Messages") else {
+    throw HelperError("Nachrichten ist auf diesem Mac nicht eingerichtet.")
+  }
+  return try SQLiteDB(path: path, probeTable: "message", denied: fullDiskMessage("iMessage"))
+}
+
+/// Nur lesender Zugriff auf eine SQLite-Datenbank anderer Apps (chat.db, Safari History.db).
+final class SQLiteDB {
   private var db: OpaquePointer?
 
-  init() throws {
-    let path = homeDir + "/Library/Messages/chat.db"
-    let fda = "Kein Zugriff auf iMessage. Bitte in Systemeinstellungen › Datenschutz & Sicherheit › Festplattenvollzugriff „Mac MCP“ aktivieren und die App neu starten."
-    guard FileManager.default.fileExists(atPath: path) || FileManager.default.fileExists(atPath: homeDir + "/Library/Messages") else {
-      throw HelperError("Nachrichten ist auf diesem Mac nicht eingerichtet.")
-    }
+  init(path: String, probeTable: String, denied: String) throws {
     if sqlite3_open_v2("file:\(path)?mode=ro", &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) != SQLITE_OK {
-      throw HelperError(fda)
+      throw HelperError(denied)
     }
     sqlite3_busy_timeout(db, 3000)
-    do { try query("SELECT 1 FROM message LIMIT 1") { _ in } } catch { throw HelperError(fda) }
+    do { try query("SELECT 1 FROM \(probeTable) LIMIT 1") { _ in } } catch { throw HelperError(denied) }
   }
 
   deinit { sqlite3_close(db) }
@@ -699,6 +707,7 @@ final class ChatDB {
       switch p {
       case let v as Int: sqlite3_bind_int64(stmt, idx, Int64(v))
       case let v as Int64: sqlite3_bind_int64(stmt, idx, v)
+      case let v as Double: sqlite3_bind_double(stmt, idx, v)
       case let v as String: sqlite3_bind_text(stmt, idx, v, -1, transient)
       default: sqlite3_bind_null(stmt, idx)
       }
@@ -761,7 +770,7 @@ func truncate(_ s: String, _ n: Int) -> String { s.count > n ? String(s.prefix(n
 
 struct ChatInfo { let rowid: Int64; let guid: String; let identifier: String; let displayName: String; let style: Int64 }
 
-func participants(_ db: ChatDB, _ chat: Int64) throws -> [String] {
+func participants(_ db: SQLiteDB, _ chat: Int64) throws -> [String] {
   var out: [String] = []
   try db.query("SELECT h.id FROM chat_handle_join j JOIN handle h ON h.ROWID = j.handle_id WHERE j.chat_id = ?", [chat]) { s in
     if let h = colText(s, 0) { out.append(h) }
@@ -776,7 +785,7 @@ func chatName(_ c: ChatInfo, _ handles: [String], _ names: [String: String]) -> 
 }
 
 /// Chat anhand GUID, Kennung oder Telefonnummer/E-Mail eines Teilnehmers.
-func resolveChat(_ db: ChatDB, _ key: String) throws -> ChatInfo {
+func resolveChat(_ db: SQLiteDB, _ key: String) throws -> ChatInfo {
   var found: ChatInfo?
   let sql = "SELECT ROWID, guid, chat_identifier, IFNULL(display_name,''), style FROM chat WHERE guid = ? OR chat_identifier = ? LIMIT 1"
   try db.query(sql, [key, key]) { s in
@@ -800,7 +809,7 @@ func resolveChat(_ db: ChatDB, _ key: String) throws -> ChatInfo {
   throw HelperError("Chat nicht gefunden: \(key). Tipp: list_message_chats liefert die IDs.")
 }
 
-func attachmentNames(_ db: ChatDB, _ message: Int64) -> [String] {
+func attachmentNames(_ db: SQLiteDB, _ message: Int64) -> [String] {
   var out: [String] = []
   try? db.query("""
     SELECT IFNULL(a.transfer_name, a.filename) FROM message_attachment_join j JOIN attachment a ON a.ROWID = j.attachment_id
@@ -1133,6 +1142,122 @@ func fail(_ msg: String) -> Never {
   exit(1)
 }
 
+
+// MARK: - Safari (nur lesend: Verlauf, Lesezeichen, Leseliste)
+
+let safariDir = homeDir + "/Library/Safari"
+
+func safariBookmarksPlist() throws -> Obj {
+  let path = safariDir + "/Bookmarks.plist"
+  guard FileManager.default.fileExists(atPath: safariDir) else { throw HelperError("Safari ist auf diesem Mac nicht eingerichtet.") }
+  guard let data = FileManager.default.contents(atPath: path),
+        let root = try? PropertyListSerialization.propertyList(from: data, format: nil) as? Obj
+  else { throw HelperError(fullDiskMessage("die Safari-Lesezeichen")) }
+  return root
+}
+
+func bookmarkFolderName(_ title: String) -> String {
+  switch title {
+  case "BookmarksBar": return "Favoriten"
+  case "BookmarksMenu": return "Lesezeichenmenü"
+  case "com.apple.ReadingList": return "Leseliste"
+  default: return title
+  }
+}
+
+/// Alle Blätter unterhalb eines Knotens mit Ordnerpfad.
+func bookmarkLeaves(_ node: Obj, path: [String], into out: inout [(path: [String], leaf: Obj)]) {
+  for child in node["Children"] as? [Obj] ?? [] {
+    switch child.str("WebBookmarkType") {
+    case "WebBookmarkTypeLeaf": out.append((path, child))
+    case "WebBookmarkTypeList":
+      bookmarkLeaves(child, path: path + [bookmarkFolderName(child.str("Title") ?? "")], into: &out)
+    default: break
+    }
+  }
+}
+
+func leafTitle(_ leaf: Obj) -> String { (leaf["URIDictionary"] as? Obj)?.str("title") ?? leaf.str("Title") ?? "" }
+
+func matches(_ q: String?, _ fields: String...) -> Bool {
+  guard let q = q?.lowercased(), !q.isEmpty else { return true }
+  return fields.contains { $0.lowercased().contains(q) }
+}
+
+/// Safari speichert Zeiten als Sekunden seit 2001-01-01.
+func safariTime(_ d: Date) -> Double { d.timeIntervalSinceReferenceDate }
+
+func safariAction(_ action: String, _ a: Obj) throws -> Any {
+  let limit = a.int("limit") ?? 50
+  switch action {
+  case "bookmarks":
+    var leaves: [(path: [String], leaf: Obj)] = []
+    for top in try safariBookmarksPlist()["Children"] as? [Obj] ?? [] where top.str("WebBookmarkType") == "WebBookmarkTypeList" {
+      let title = top.str("Title") ?? ""
+      if title == "com.apple.ReadingList" { continue }
+      bookmarkLeaves(top, path: [bookmarkFolderName(title)], into: &leaves)
+    }
+    let folder = a.str("folder")?.lowercased()
+    let hits = leaves.filter { l in
+      let url = l.leaf.str("URLString") ?? ""
+      return matches(a.str("query"), leafTitle(l.leaf), url)
+        && (folder == nil || l.path.contains { $0.lowercased().contains(folder!) })
+    }
+    return ["total": hits.count, "bookmarks": hits.prefix(limit).map {
+      ["title": leafTitle($0.leaf), "url": $0.leaf.str("URLString") ?? "", "folder": $0.path.joined(separator: " › ")] as Obj
+    }] as Obj
+
+  case "reading_list":
+    let root = try safariBookmarksPlist()
+    let rl = (root["Children"] as? [Obj] ?? []).first { $0.str("Title") == "com.apple.ReadingList" } ?? [:]
+    var leaves: [(path: [String], leaf: Obj)] = []
+    bookmarkLeaves(rl, path: [], into: &leaves)
+    let unreadOnly = a.bool("unread_only") ?? false
+    var items: [Obj] = leaves.compactMap { l in
+      let info = l.leaf["ReadingList"] as? Obj ?? [:]
+      let viewed = info["DateLastViewed"] as? Date
+      if unreadOnly && viewed != nil { return nil }
+      let url = l.leaf.str("URLString") ?? ""
+      guard matches(a.str("query"), leafTitle(l.leaf), url, info.str("PreviewText") ?? "") else { return nil }
+      return ["title": leafTitle(l.leaf), "url": url, "added": out(info["DateAdded"] as? Date),
+              "read": viewed != nil, "preview": String((info.str("PreviewText") ?? "").prefix(300))] as Obj
+    }
+    items.sort { ($0["added"] as? String ?? "") > ($1["added"] as? String ?? "") }
+    return ["total": items.count, "items": Array(items.prefix(limit))] as Obj
+
+  case "history":
+    let path = safariDir + "/History.db"
+    guard FileManager.default.fileExists(atPath: safariDir) else { throw HelperError("Safari ist auf diesem Mac nicht eingerichtet.") }
+    let db = try SQLiteDB(path: path, probeTable: "history_visits", denied: fullDiskMessage("den Safari-Verlauf"))
+    let since = try a.str("since").map { try parseDate($0).0 } ?? Date().addingTimeInterval(-7 * 86_400)
+    var until = Date().addingTimeInterval(60)
+    if let b = a.str("before") { until = try parseDate(b).0 }
+    let q = "%" + (a.str("query") ?? "") + "%"
+    var rows: [Obj] = []
+    try db.query("""
+      SELECT i.url, (SELECT v2.title FROM history_visits v2 WHERE v2.history_item = i.id AND v2.title IS NOT NULL
+                     ORDER BY v2.visit_time DESC LIMIT 1),
+             MAX(v.visit_time), COUNT(v.id)
+      FROM history_visits v JOIN history_items i ON i.id = v.history_item
+      WHERE v.visit_time >= ? AND v.visit_time < ?
+      GROUP BY i.id
+      HAVING i.url LIKE ? OR IFNULL((SELECT v3.title FROM history_visits v3 WHERE v3.history_item = i.id AND v3.title IS NOT NULL
+                                     ORDER BY v3.visit_time DESC LIMIT 1), '') LIKE ?
+      ORDER BY MAX(v.visit_time) DESC
+      LIMIT ?
+      """, [safariTime(since), safariTime(until), q, q, limit]) { st in
+      rows.append([
+        "url": colText(st, 0) ?? "", "title": colText(st, 1) ?? "",
+        "last_visit": out(Date(timeIntervalSinceReferenceDate: sqlite3_column_double(st, 2))),
+        "visits": colInt(st, 3),
+      ])
+    }
+    return ["since": out(since), "count": rows.count, "pages": rows] as Obj
+
+  default: throw HelperError("Unbekannte Aktion: safari.\(action)")
+  }
+}
+
 let argv = CommandLine.arguments
 guard argv.count >= 2 else { fail("Aufruf: mac-mcp-helper <bereich.aktion> '<json>'") }
 let parts = argv[1].split(separator: ".", maxSplits: 1).map(String.init)
@@ -1154,6 +1279,7 @@ do {
   case "messages": result = try messagesAction(parts[1], args)
   case "system": result = try systemAction(parts[1], args)
   case "photos": result = try photosAction(parts[1], args)
+  case "safari": result = try safariAction(parts[1], args)
   default: fail("Unbekannter Bereich: \(parts[0])")
   }
   let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])

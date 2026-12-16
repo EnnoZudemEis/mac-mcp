@@ -51,7 +51,7 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 
 | # | Feature | Umsetzung |
 |---|---|---|
-| 4.1 | **Safari**: offene Tabs, Leseliste, Lesezeichen, Verlauf (lesend) | JXA für Tabs; `History.db`/`Bookmarks.plist` mit Festplattenvollzugriff |
+| ~~4.1~~ ✓ | **Safari**: offene Tabs, Leseliste, Lesezeichen, Verlauf (lesend) | JXA für Tabs; `History.db`/`Bookmarks.plist` mit Festplattenvollzugriff |
 | 4.2 | **Sprachmemos** mit Transkript | Dateizugriff, Speech-Framework (auf dem Gerät) |
 | 4.3 | **Pages, Numbers, Keynote**: lesen, als PDF/PNG exportieren, suchen und ersetzen | JXA |
 | ~~4.4~~ ✓ | **Schreibrechte pro Bereich, Kalender, Liste** (Schalter in der App) | feiner als `MAC_MCP_READONLY` |

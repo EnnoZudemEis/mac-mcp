@@ -55,10 +55,11 @@ final class Permissions: ObservableObject {
     .init(id: "mail", title: "Mail", detail: "Apple Mail steuern (Automation)", kind: .automation(bundleID: "com.apple.mail")),
     .init(id: "notes", title: "Notizen", detail: "Notizen steuern (Automation)", kind: .automation(bundleID: "com.apple.Notes")),
     .init(id: "addressbook", title: "Kontakte-App", detail: "Kontakte-App steuern (Automation)", kind: .automation(bundleID: "com.apple.AddressBook")),
-    .init(id: "fulldisk", title: "Festplattenvollzugriff", detail: "iMessage/SMS lesen", kind: .fullDisk, optional: true),
+    .init(id: "fulldisk", title: "Festplattenvollzugriff", detail: "iMessage/SMS, Safari-Verlauf und -Lesezeichen lesen", kind: .fullDisk, optional: true),
     .init(id: "messages", title: "Nachrichten", detail: "iMessage senden (Automation)", kind: .automation(bundleID: "com.apple.MobileSMS"), optional: true),
     .init(id: "photos", title: "Fotos", detail: "Fotos suchen und anzeigen", kind: .photos, optional: true),
     .init(id: "screen", title: "Bildschirmaufnahme", detail: "Screenshots und Fenstertitel", kind: .screenRecording, optional: true),
+    .init(id: "safari", title: "Safari", detail: "Offene Tabs lesen (Automation)", kind: .automation(bundleID: "com.apple.Safari"), optional: true),
     .init(id: "music", title: "Musik", detail: "Musik steuern", kind: .automation(bundleID: "com.apple.Music"), optional: true),
   ]
 
