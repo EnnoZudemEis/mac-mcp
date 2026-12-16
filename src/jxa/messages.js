@@ -9,7 +9,14 @@ function run(argv) {
       try { return String(a.serviceType()).toLowerCase() === type.toLowerCase(); } catch (e) { return false; }
     });
     if (!accs.length) throw new Error("Kein " + type + "-Konto in Nachrichten eingerichtet.");
-    return accs[0];
+    const active = accs.filter(function (a) {
+      try { return a.enabled() && String(a.connectionStatus()) === "connected"; } catch (e) { return false; }
+    });
+    if (!active.length) {
+      throw new Error(type + " ist in Nachrichten auf diesem Mac nicht aktiv (abgemeldet oder deaktiviert). " +
+        "Bitte in Nachrichten › Einstellungen › iMessage anmelden" + (type === "iMessage" ? ", oder mit service: \"SMS\" über das iPhone senden." : "."));
+    }
+    return active[0];
   }
 
   const H = {
