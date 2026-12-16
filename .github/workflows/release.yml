@@ -2,9 +2,10 @@ name: Release
 # Wird durch einen Tag v<version> ausgelöst (scripts/release.sh <version>).
 # Manuell für einen vorhandenen Tag: gh workflow run Release -f tag=v0.3.0
 #
-# GitHubs kostenlose macOS-Runner sind oft ausgelastet („job was not acquired“). Deshalb wird auf
-# mehreren Runner-Typen parallel gebaut; der Veröffentlichungs-Job nimmt den ersten erfolgreichen Build.
-# Alle Builds sind gleichwertig (gleicher Tag, gleiches Zertifikat, Universal-Binary).
+# GitHubs kostenlose macOS-Runner sind oft ausgelastet („job was not acquired“). Ein Job ohne Rechner
+# wird nach 15 Minuten abgebrochen und färbt den Lauf rot, auch mit continue-on-error. Deshalb:
+# erst ein Hauptbuild; nur wenn er scheitert, bauen Ersatz-Runner parallel. Übersprungene Jobs bleiben neutral.
+# Alle Builds sind gleichwertig (gleicher Tag, gleiches Zertifikat, Universal-Binary), Schritte in build-app.yml.
 on:
   push:
     tags: ["v*"]
@@ -20,79 +21,29 @@ env:
 
 jobs:
   build:
+    uses: ./.github/workflows/build-app.yml
+    with:
+      runner: macos-15-intel   # bisher am zuverlässigsten verfügbar
+      tag: ${{ inputs.tag || github.ref_name }}
+    secrets: inherit
+
+  fallback:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result != 'success' }}
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15-intel, macos-15, macos-26]
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 40
-    # Ein Runner-Typ ohne freien Rechner soll den Lauf nicht rot färben; ob mindestens ein Build
-    # geklappt hat, prüft der publish-Job.
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ env.TAG }}
-          fetch-depth: 0   # Build-Nummer = Anzahl Commits
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm test
-
-      - name: Version prüfen
-        run: |
-          VERSION="${TAG#v}"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          test "$(node -p "require('./package.json').version")" = "$VERSION" || { echo "Tag passt nicht zu package.json"; exit 1; }
-
-      - name: Signatur-Schlüsselbund einrichten
-        env:
-          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
-          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
-        run: |
-          echo "MACMCP_KEYCHAIN_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
-          source "$GITHUB_ENV"
-          echo "$MACOS_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
-          MACMCP_KEYCHAIN_PASSWORD="$MACMCP_KEYCHAIN_PASSWORD" scripts/signing-keychain.sh "$RUNNER_TEMP/cert.p12" "$MACOS_CERT_PASSWORD"
-          rm -f "$RUNNER_TEMP/cert.p12"
-
-      - name: Bauen, signieren, paketieren
-        env:
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-        run: scripts/package-app.sh
-
-      - name: Appcast für Sparkle erzeugen
-        env:
-          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
-        run: |
-          printf '%s' "$SPARKLE_ED_PRIVATE_KEY" > "$RUNNER_TEMP/ed.key"
-          mkdir -p build/appcast
-          cp "build/dist/MacMCP-$VERSION.zip" build/appcast/
-          app/.build/artifacts/sparkle/Sparkle/bin/generate_appcast \
-            --ed-key-file "$RUNNER_TEMP/ed.key" \
-            --download-url-prefix "https://github.com/${{ github.repository }}/releases/download/$TAG/" \
-            --link "https://github.com/${{ github.repository }}" \
-            build/appcast
-          rm -f "$RUNNER_TEMP/ed.key"
-          cp build/appcast/appcast.xml build/dist/
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-${{ matrix.runner }}
-          path: build/dist/
-          retention-days: 3
-
-      - name: Schlüsselbund entfernen
-        if: always()
-        run: security delete-keychain "$HOME/Library/Keychains/macmcp-signing.keychain-db" || true
+        runner: [macos-26, macos-15]
+    uses: ./.github/workflows/build-app.yml
+    with:
+      runner: ${{ matrix.runner }}
+      tag: ${{ inputs.tag || github.ref_name }}
+    secrets: inherit
 
   publish:
-    needs: build
-    if: ${{ !cancelled() }}   # auch wenn einzelne Runner-Typen keinen Rechner bekommen haben
+    needs: [build, fallback]
+    # Läuft, sobald der Hauptbuild oder ein Ersatz-Build geklappt hat (fallback ist sonst übersprungen).
+    if: ${{ !cancelled() && (needs.build.result == 'success' || needs.fallback.result != 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

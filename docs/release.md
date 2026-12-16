@@ -18,8 +18,10 @@ Der Workflow `.github/workflows/release.yml` übernimmt den Rest:
 5. `appcast.xml` mit Sparkles `generate_appcast` und dem EdDSA-Schlüssel erzeugen
 6. GitHub-Release mit `MacMCP-X.Y.Z.zip`, `.dmg` und `appcast.xml` veröffentlichen und als „latest“ markieren
 
-**Runner:** GitHubs kostenlose macOS-Rechner sind oft ausgelastet („job was not acquired“). Der Workflow baut deshalb
-parallel auf `macos-15-intel`, `macos-15` und `macos-26`. Ein Linux-Job veröffentlicht den ersten erfolgreichen Build.
+**Runner:** GitHubs kostenlose macOS-Rechner sind oft ausgelastet („job was not acquired“). Ein Job ohne Rechner wird
+nach 15 Minuten abgebrochen und färbt den Lauf rot. Der Workflow baut deshalb zuerst nur auf `macos-15-intel`; scheitert
+dieser Build, bauen `macos-26` und `macos-15` parallel als Ersatz (Schritte in `.github/workflows/build-app.yml`).
+Ein Linux-Job veröffentlicht den ersten erfolgreichen Build. Rot ist der Lauf nur, wenn der Hauptbuild scheitert.
 Bricht trotzdem alles ab: `gh workflow run Release -f tag=vX.Y.Z` startet den Build für den vorhandenen Tag neu.
 
 Installierte Apps finden das Update über `https://github.com/EnnoZudemEis/mac-mcp/releases/latest/download/appcast.xml`.

@@ -1,0 +1,81 @@
+name: App bauen
+# Wiederverwendbarer Build-Job für release.yml: baut, signiert und paketiert die App für einen Tag
+# und lädt zip, dmg und appcast.xml als Artefakt „release-<runner>“ hoch.
+on:
+  workflow_call:
+    inputs:
+      runner:
+        type: string
+        required: true
+      tag:
+        type: string
+        required: true
+permissions:
+  contents: read
+env:
+  TAG: ${{ inputs.tag }}
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0   # Build-Nummer = Anzahl Commits
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+      - name: Version prüfen
+        run: |
+          VERSION="${TAG#v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          test "$(node -p "require('./package.json').version")" = "$VERSION" || { echo "Tag passt nicht zu package.json"; exit 1; }
+
+      - name: Signatur-Schlüsselbund einrichten
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          echo "MACMCP_KEYCHAIN_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+          source "$GITHUB_ENV"
+          echo "$MACOS_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          MACMCP_KEYCHAIN_PASSWORD="$MACMCP_KEYCHAIN_PASSWORD" scripts/signing-keychain.sh "$RUNNER_TEMP/cert.p12" "$MACOS_CERT_PASSWORD"
+          rm -f "$RUNNER_TEMP/cert.p12"
+
+      - name: Bauen, signieren, paketieren
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: scripts/package-app.sh
+
+      - name: Appcast für Sparkle erzeugen
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: |
+          printf '%s' "$SPARKLE_ED_PRIVATE_KEY" > "$RUNNER_TEMP/ed.key"
+          mkdir -p build/appcast
+          cp "build/dist/MacMCP-$VERSION.zip" build/appcast/
+          app/.build/artifacts/sparkle/Sparkle/bin/generate_appcast \
+            --ed-key-file "$RUNNER_TEMP/ed.key" \
+            --download-url-prefix "https://github.com/${{ github.repository }}/releases/download/$TAG/" \
+            --link "https://github.com/${{ github.repository }}" \
+            build/appcast
+          rm -f "$RUNNER_TEMP/ed.key"
+          cp build/appcast/appcast.xml build/dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ inputs.runner }}
+          path: build/dist/
+          retention-days: 3
+
+      - name: Schlüsselbund entfernen
+        if: always()
+        run: security delete-keychain "$HOME/Library/Keychains/macmcp-signing.keychain-db" || true
