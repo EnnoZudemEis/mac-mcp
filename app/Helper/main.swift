@@ -1,11 +1,16 @@
 // mac-mcp-helper: EventKit bridge for Reminders and Calendar.
 // Usage: mac-mcp-helper <action> '<json args>'   → JSON on stdout, {"error": "..."} on stderr + exit 1.
+import AppKit
+import CoreLocation
 import Contacts
 import CoreGraphics
 import EventKit
 import Foundation
+import ImageIO
 import PDFKit
+import Photos
 import SQLite3
+import Vision
 
 struct HelperError: Error { let message: String; init(_ m: String) { message = m } }
 
@@ -244,6 +249,9 @@ func remindersAction(_ action: String, _ a: Obj) throws -> Any {
     try store.save(r, commit: true)
     return describe(r)
 
+  case "get":
+    return describe(try findReminder(a.str("id")))
+
   case "complete":
     let r = try findReminder(a.str("id"))
     r.isCompleted = a.bool("completed") ?? true
@@ -277,6 +285,7 @@ func describe(_ e: EKEvent, full: Bool = false) -> Obj {
     "all_day": e.isAllDay, "location": e.location ?? "", "calendar": e.calendar.title,
     "recurring": e.hasRecurrenceRules,
     "repeat": describeRule(e.recurrenceRules?.first),
+    "busy": isBusy(e),
   ]
   if full {
     o["notes"] = String((e.notes ?? "").prefix(4000))
@@ -288,6 +297,13 @@ func describe(_ e: EKEvent, full: Bool = false) -> Obj {
     }
   }
   return o
+}
+
+/// Whether the event blocks time: not marked "free", not cancelled, not declined by the user.
+func isBusy(_ e: EKEvent) -> Bool {
+  if e.availability == .free || e.status == .canceled { return false }
+  if let me = e.attendees?.first(where: { $0.isCurrentUser }), me.participantStatus == .declined { return false }
+  return true
 }
 
 /// Finds an event; with occurrence_start, the specific occurrence of a recurring series.
@@ -385,19 +401,84 @@ func calendarAction(_ action: String, _ a: Obj) throws -> Any {
 
 // MARK: - Files
 
+/// Text recognition with Vision (on device). Lines top to bottom.
+func recognizeText(_ image: CGImage) throws -> String {
+  let req = VNRecognizeTextRequest()
+  req.recognitionLevel = .accurate
+  req.usesLanguageCorrection = true
+  req.recognitionLanguages = ["de-DE", "en-US"]
+  if #available(macOS 13.0, *) { req.automaticallyDetectsLanguage = true }
+  try VNImageRequestHandler(cgImage: image, options: [:]).perform([req])
+  return (req.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+}
+
+/// Prepares an image for OCR: transparent images get a white background (they would read as black on black),
+/// small images are upscaled. Large opaque images are passed through unchanged.
+func flatten(_ image: CGImage) -> CGImage {
+  let alpha = image.alphaInfo
+  let hasAlpha = !(alpha == .none || alpha == .noneSkipLast || alpha == .noneSkipFirst)
+  let scale: CGFloat = image.width < 1000 ? min(3, 2000 / CGFloat(max(image.width, 1))) : 1
+  if !hasAlpha && scale == 1 { return image }
+  let w = Int(CGFloat(image.width) * scale), h = Int(CGFloat(image.height) * scale)
+  guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return image }
+  ctx.setFillColor(CGColor(gray: 1, alpha: 1))
+  ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+  ctx.interpolationQuality = .high
+  ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+  return ctx.makeImage() ?? image
+}
+
+/// Renders a PDF page at roughly 2000 px width for OCR.
+func renderPage(_ page: PDFPage) -> CGImage? {
+  let box = page.bounds(for: .mediaBox)
+  guard box.width > 0 else { return nil }
+  let scale = min(4, 2000 / box.width)
+  let img = page.thumbnail(of: CGSize(width: box.width * scale, height: box.height * scale), for: .mediaBox)
+  var rect = CGRect(origin: .zero, size: img.size)
+  return img.cgImage(forProposedRect: &rect, context: nil, hints: nil).map(flatten)
+}
+
 func filesAction(_ action: String, _ a: Obj) throws -> Any {
   switch action {
   case "pdf_text":
     guard let p = a.str("path"), let doc = PDFDocument(url: URL(fileURLWithPath: p)) else {
       throw HelperError("PDF konnte nicht geöffnet werden.")
     }
+    if doc.isLocked { throw HelperError("PDF ist passwortgeschützt.") }
     let first = max(1, a.int("first_page") ?? 1)
     let last = min(doc.pageCount, a.int("last_page") ?? doc.pageCount)
+    let mode = a.str("ocr") ?? "auto"  // auto: nur Seiten ohne Textebene; always; never
+    let maxOcr = a.int("max_ocr_pages") ?? 30
     var text = ""
+    var ocrPages: [Int] = []
+    var skipped: [Int] = []
     if first <= last {
-      for i in (first - 1)..<last { text += (doc.page(at: i)?.string ?? "") + "\n\n" }
+      for i in (first - 1)..<last {
+        guard let page = doc.page(at: i) else { continue }
+        var t = page.string ?? ""
+        let empty = t.trimmingCharacters(in: .whitespacesAndNewlines).count < 20
+        if mode == "always" || (mode == "auto" && empty) {
+          if ocrPages.count < maxOcr, let img = renderPage(page) {
+            t = try recognizeText(img)
+            ocrPages.append(i + 1)
+          } else if empty { skipped.append(i + 1) }
+        }
+        text += (last > first ? "--- Seite \(i + 1) ---\n" : "") + t + "\n\n"
+      }
     }
-    return ["pages": doc.pageCount, "first_page": first, "last_page": last, "text": text] as Obj
+    var r: Obj = ["pages": doc.pageCount, "first_page": first, "last_page": last, "text": text, "ocr_pages": ocrPages]
+    if !skipped.isEmpty { r["ocr_skipped_pages"] = skipped }
+    return r
+
+  case "ocr_image":
+    guard let p = a.str("path") else { throw HelperError("path fehlt") }
+    guard let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: p) as CFURL, nil),
+          let cg = CGImageSourceCreateImageAtIndex(src, 0, nil) else {
+      throw HelperError("Bild konnte nicht geöffnet werden oder das Format wird nicht unterstützt: \(p)")
+    }
+    return ["text": try recognizeText(flatten(cg)), "width": cg.width, "height": cg.height] as Obj
+
   case "trash":
     guard let p = a.str("path") else { throw HelperError("path fehlt") }
     var result: NSURL?
@@ -826,6 +907,171 @@ func messagesAction(_ action: String, _ a: Obj) throws -> Any {
   }
 }
 
+// MARK: - Photos
+
+func requestPhotosAccess() throws {
+  var status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+  if status == .notDetermined {
+    let sem = DispatchSemaphore(value: 0)
+    PHPhotoLibrary.requestAuthorization(for: .readWrite) { s in status = s; sem.signal() }
+    _ = sem.wait(timeout: .now() + 120)
+  }
+  switch status {
+  case .authorized, .limited: return
+  default:
+    throw HelperError("Kein Zugriff auf Fotos. Bitte in Mac MCP › Einrichtung & Freigaben „Fotos“ erlauben " +
+                      "(oder Systemeinstellungen › Datenschutz & Sicherheit › Fotos › Mac MCP).")
+  }
+}
+
+func mediaType(_ a: PHAsset) -> String {
+  if a.mediaType == .video { return "video" }
+  if a.mediaSubtypes.contains(.photoScreenshot) { return "screenshot" }
+  if a.mediaSubtypes.contains(.photoLive) { return "live_photo" }
+  return a.mediaType == .image ? "photo" : "other"
+}
+
+func describePhoto(_ a: PHAsset, filename: Bool) -> Obj {
+  var o: Obj = [
+    "id": a.localIdentifier, "date": out(a.creationDate), "type": mediaType(a),
+    "width": a.pixelWidth, "height": a.pixelHeight, "favorite": a.isFavorite,
+  ]
+  if let loc = a.location {
+    o["location"] = ["lat": (loc.coordinate.latitude * 1e5).rounded() / 1e5, "lon": (loc.coordinate.longitude * 1e5).rounded() / 1e5]
+  }
+  if a.mediaType == .video { o["duration_s"] = Int(a.duration.rounded()) }
+  if filename, let r = PHAssetResource.assetResources(for: a).first { o["filename"] = r.originalFilename }
+  return o
+}
+
+func allAlbums() -> [(PHAssetCollection, String)] {
+  var out: [(PHAssetCollection, String)] = []
+  for (type, kind) in [(PHAssetCollectionType.album, "album"), (.smartAlbum, "smart")] {
+    let res = PHAssetCollection.fetchAssetCollections(with: type, subtype: .any, options: nil)
+    res.enumerateObjects { c, _, _ in out.append((c, kind)) }
+  }
+  return out
+}
+
+func findAsset(_ id: String?) throws -> PHAsset {
+  guard let id, let a = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else {
+    throw HelperError("Foto nicht gefunden: \(id ?? "")")
+  }
+  return a
+}
+
+func photosAction(_ action: String, _ a: Obj) throws -> Any {
+  try requestPhotosAccess()
+  switch action {
+  case "albums":
+    return allAlbums().compactMap { (c, kind) -> Obj? in
+      let n = PHAsset.fetchAssets(in: c, options: nil).count
+      if kind == "smart" && n == 0 { return nil }
+      return ["name": c.localizedTitle ?? "", "kind": kind, "count": n]
+    }
+
+  case "search":
+    let opts = PHFetchOptions()
+    opts.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: a.bool("oldest_first") ?? false)]
+    var preds: [NSPredicate] = []
+    if let s = a.str("start") { preds.append(NSPredicate(format: "creationDate >= %@", try parseDate(s).0 as NSDate)) }
+    if let e = a.str("end") {
+      var (d, hasTime) = try parseDate(e)
+      if !hasTime { d = Calendar.current.date(byAdding: .day, value: 1, to: d)! }
+      preds.append(NSPredicate(format: "creationDate < %@", d as NSDate))
+    }
+    if a.bool("favorites") == true { preds.append(NSPredicate(format: "favorite == YES")) }
+    switch a.str("type") {
+    case "photo": preds.append(NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue))
+    case "video": preds.append(NSPredicate(format: "mediaType == %d", PHAssetMediaType.video.rawValue))
+    case "screenshot": preds.append(NSPredicate(format: "(mediaSubtypes & %d) != 0", PHAssetMediaSubtype.photoScreenshot.rawValue))
+    default: break
+    }
+    if !preds.isEmpty { opts.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: preds) }
+
+    let result: PHFetchResult<PHAsset>
+    if let name = a.str("album") {
+      let lower = name.lowercased()
+      guard let c = allAlbums().first(where: { ($0.0.localizedTitle ?? "").lowercased() == lower })?.0 else {
+        throw HelperError("Album nicht gefunden: \(name). Vorhandene Alben: list_photo_albums")
+      }
+      result = PHAsset.fetchAssets(in: c, options: opts)
+    } else {
+      result = PHAsset.fetchAssets(with: opts)
+    }
+
+    let limit = a.int("limit") ?? 50
+    var near: CLLocation?
+    var radius = 1000.0
+    if let n = a["near"] as? Obj, let lat = (n["lat"] as? NSNumber)?.doubleValue, let lon = (n["lon"] as? NSNumber)?.doubleValue {
+      near = CLLocation(latitude: lat, longitude: lon)
+      radius = ((n["radius_km"] as? NSNumber)?.doubleValue ?? 1) * 1000
+    }
+    var hits: [PHAsset] = []
+    var matched = 0
+    let scanLimit = min(result.count, 50_000)
+    for i in 0..<scanLimit {
+      let asset = result.object(at: i)
+      if let near {
+        guard let loc = asset.location, loc.distance(from: near) <= radius else { continue }
+      }
+      matched += 1
+      if hits.count < limit { hits.append(asset) }
+      if near == nil && hits.count >= limit { matched = result.count; break }
+    }
+    return ["total": matched, "photos": hits.map { describePhoto($0, filename: true) }] as Obj
+
+  case "image":
+    let asset = try findAsset(a.str("id"))
+    guard let path = a.str("out") else { throw HelperError("out fehlt") }
+    let size = CGFloat(a.int("max_size") ?? 1600)
+    let opts = PHImageRequestOptions()
+    opts.isSynchronous = true
+    opts.deliveryMode = .highQualityFormat
+    opts.resizeMode = .exact
+    opts.isNetworkAccessAllowed = true
+    var image: NSImage?
+    var info: [AnyHashable: Any]?
+    PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: size, height: size),
+                                          contentMode: .aspectFit, options: opts) { img, i in image = img; info = i }
+    guard let image, let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+          let jpg = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.8]) else {
+      let err = (info?[PHImageErrorKey] as? Error)?.localizedDescription ?? "unbekannter Fehler"
+      throw HelperError("Bild konnte nicht geladen werden (evtl. nur in iCloud): \(err)")
+    }
+    try jpg.write(to: URL(fileURLWithPath: path))
+    return ["photo": describePhoto(asset, filename: true), "width": rep.pixelsWide, "height": rep.pixelsHigh] as Obj
+
+  case "export":
+    let asset = try findAsset(a.str("id"))
+    guard let dir = a.str("dir") else { throw HelperError("dir fehlt") }
+    let resources = PHAssetResource.assetResources(for: asset)
+    guard let res = resources.first(where: { $0.type == .fullSizePhoto || $0.type == .fullSizeVideo })
+            ?? resources.first(where: { $0.type == .photo || $0.type == .video }) ?? resources.first else {
+      throw HelperError("Keine Originaldatei vorhanden.")
+    }
+    var name = res.originalFilename
+    var target = URL(fileURLWithPath: dir).appendingPathComponent(name)
+    var n = 2
+    while FileManager.default.fileExists(atPath: target.path) {
+      let base = (res.originalFilename as NSString).deletingPathExtension, ext = (res.originalFilename as NSString).pathExtension
+      name = "\(base) \(n)" + (ext.isEmpty ? "" : ".\(ext)")
+      target = URL(fileURLWithPath: dir).appendingPathComponent(name)
+      n += 1
+    }
+    let opts = PHAssetResourceRequestOptions()
+    opts.isNetworkAccessAllowed = true
+    let sem = DispatchSemaphore(value: 0)
+    var failure: Error?
+    PHAssetResourceManager.default().writeData(for: res, toFile: target, options: opts) { e in failure = e; sem.signal() }
+    if sem.wait(timeout: .now() + 300) == .timedOut { throw HelperError("Export dauert zu lange (iCloud-Download?).") }
+    if let failure { throw HelperError("Export fehlgeschlagen: \(failure.localizedDescription)") }
+    return ["exported": true, "path": target.path, "photo": describePhoto(asset, filename: false)] as Obj
+
+  default: throw HelperError("Unbekannte Aktion: photos.\(action)")
+  }
+}
+
 // MARK: - System
 
 func systemAction(_ action: String, _ a: Obj) throws -> Any {
@@ -875,6 +1121,7 @@ do {
   case "contacts": result = try contactsAction(parts[1], args)
   case "messages": result = try messagesAction(parts[1], args)
   case "system": result = try systemAction(parts[1], args)
+  case "photos": result = try photosAction(parts[1], args)
   default: fail("Unbekannter Bereich: \(parts[0])")
   }
   let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])

@@ -15,6 +15,18 @@ enum Settings {
     set { d.set(newValue, forKey: "autoLaunch") }
   }
 
+  /// Vor Senden, Löschen, Überschreiben und Ausführen im Dialog nachfragen. Standard: ja.
+  static var confirmDestructive: Bool {
+    get { d.object(forKey: "confirmDestructive") as? Bool ?? true }
+    set { d.set(newValue, forKey: "confirmDestructive") }
+  }
+
+  /// Tools, für die „Immer erlauben“ gewählt wurde.
+  static var alwaysAllowed: [String] {
+    get { d.stringArray(forKey: "alwaysAllowed") ?? [] }
+    set { d.set(newValue, forKey: "alwaysAllowed") }
+  }
+
   static var onboardingDone: Bool {
     get { d.bool(forKey: "onboardingDone") }
     set { d.set(newValue, forKey: "onboardingDone") }
@@ -25,6 +37,8 @@ enum Settings {
     var env: [String: String] = [:]
     if readOnly { env["MAC_MCP_READONLY"] = "1" }
     if !autoLaunch { env["MAC_MCP_AUTOLAUNCH"] = "0" }
+    // Der Socket wird immer übergeben; ob gefragt wird, entscheidet die App pro Anfrage (Schalter wirkt sofort).
+    env["MAC_MCP_CONFIRM_SOCKET"] = Paths.confirmSocket.path
     return env
   }
 }

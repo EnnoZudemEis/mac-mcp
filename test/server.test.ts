@@ -47,4 +47,31 @@ describe("server", () => {
     const res = await client.callTool({ name: "file_read", arguments: { path: "/etc/hosts" } });
     expect(res.isError).toBe(true);
   });
+
+  it("bietet Prompts passend zu den geladenen Modulen", async () => {
+    const all = (await (await connect({})).listPrompts()).prompts.map((p) => p.name);
+    expect(all).toEqual(expect.arrayContaining(["morning_briefing", "triage_inbox", "schedule_meeting", "summarize_thread", "weekly_review"]));
+    const mailOnly = (await (await connect({ MAC_MCP_MODULES: "mail" })).listPrompts()).prompts.map((p) => p.name);
+    expect(mailOnly.sort()).toEqual(["summarize_thread", "triage_inbox"]);
+  });
+
+  it("füllt Prompt-Argumente ein und enthält die Schutzregel", async () => {
+    const client = await connect({});
+    const r = await client.getPrompt({ name: "schedule_meeting", arguments: { person: "Anna Beispiel", duration_minutes: "30" } });
+    const text = (r.messages[0].content as { text: string }).text;
+    expect(text).toContain("Anna Beispiel");
+    expect(text).toContain("30 Minuten");
+    expect(text).toContain("find_free_time");
+    expect(text).toMatch(/ohne meine ausdrückliche Bestätigung/);
+  });
+
+  it("stellt Resources bereit", async () => {
+    const client = await connect({ MAC_MCP_MODULES: "system" });
+    const uris = (await client.listResources()).resources.map((r) => r.uri);
+    expect(uris).toEqual(["mac://audit-log"]);
+    const r = await client.readResource({ uri: "mac://audit-log" });
+    expect(Array.isArray(JSON.parse((r.contents[0] as { text: string }).text))).toBe(true);
+    const full = (await (await connect({})).listResources()).resources.map((r) => r.uri);
+    expect(full).toContain("mac://today");
+  });
 });

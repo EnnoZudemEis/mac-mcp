@@ -1,0 +1,135 @@
+import net from "node:net";
+import { runHelper } from "./helper.js";
+import { runJxa } from "./jxa.js";
+
+/**
+ * Bestätigung durch den Nutzer vor destruktiven Aktionen (Senden, Löschen, Überschreiben, Ausführen).
+ * Die Menüleisten-App öffnet dafür einen eigenen Socket (MAC_MCP_CONFIRM_SOCKET) und zeigt einen Dialog.
+ * Ohne App (Entwicklung, direkter Start) gibt es keine Rückfrage; die Tools bleiben dann wie bisher.
+ * Kann die App nicht gefragt werden, wird abgebrochen (fail closed).
+ */
+
+export interface ConfirmRequest {
+  tool: string;
+  title: string;
+  details: string[];
+}
+
+export type Decision = "allow" | "deny" | "timeout" | "unavailable";
+
+type Args = Record<string, unknown>;
+
+const str = (v: unknown) => (v === undefined || v === null ? "" : String(v));
+const list = (v: unknown) => (Array.isArray(v) ? v.map(String).join(", ") : str(v));
+
+/** Kürzt Text für die Vorschau im Dialog. */
+export function preview(text: unknown, max = 400): string {
+  const t = str(text).replace(/\s+/g, " ").trim();
+  return t.length > max ? `${t.slice(0, max)} …` : t;
+}
+
+async function lookup<T>(p: Promise<T>): Promise<T | null> {
+  try {
+    return await p;
+  } catch {
+    return null;
+  }
+}
+
+async function mailLabel(ref: unknown): Promise<string[]> {
+  const m = await lookup(runJxa<{ subject?: string; from?: string }>("mail", "read", { ref, max_chars: 200 }, 30_000));
+  return m ? [`Betreff: ${m.subject ?? ""}`, `Von: ${m.from ?? ""}`] : [`Mail: ${str(ref)}`];
+}
+
+/**
+ * Beschreibt eine destruktive Aktion für den Dialog. null = keine Rückfrage nötig
+ * (z. B. Antwort nur öffnen statt senden, Datei anhängen statt überschreiben).
+ */
+export async function describeAction(tool: string, a: Args): Promise<ConfirmRequest | null> {
+  const req = (title: string, details: string[]) => ({ tool, title, details: details.filter((d) => d && !/:\s*$/.test(d)) });
+  switch (tool) {
+    case "send_email":
+      return req("Mail senden", [
+        `An: ${list(a.to)}`, `Cc: ${list(a.cc)}`, `Bcc: ${list(a.bcc)}`, `Von: ${str(a.from)}`,
+        `Betreff: ${str(a.subject)}`, `Anhänge: ${list(a.attachments)}`, `Text: ${preview(a.body)}`,
+      ]);
+    case "reply_email":
+      if (!a.send) return null;
+      return req(a.reply_all ? "Antwort an alle senden" : "Antwort senden", [...(await mailLabel(a.ref)), `Text: ${preview(a.body)}`]);
+    case "forward_email":
+      if (!a.send) return null;
+      return req("Mail weiterleiten und senden", [`An: ${list(a.to)}`, `Cc: ${list(a.cc)}`, ...(await mailLabel(a.ref)), `Text: ${preview(a.body)}`]);
+    case "delete_email":
+      return req("Mail in den Papierkorb legen", await mailLabel(a.ref));
+    case "send_message":
+      return req(`${str(a.service) || "iMessage"} senden`, [`An: ${str(a.to) || str(a.chat)}`, `Text: ${preview(a.text)}`]);
+    case "delete_calendar_event": {
+      const e = await lookup(runHelper<{ title: string; start: string; calendar: string; recurring: boolean }>(
+        "calendar.get", { id: a.id, occurrence_start: a.occurrence_start },
+      ));
+      return req(a.span === "future" ? "Termin und alle folgenden löschen" : "Termin löschen",
+        e ? [`Titel: ${e.title}`, `Beginn: ${e.start}`, `Kalender: ${e.calendar}`] : [`Termin: ${str(a.id)}`]);
+    }
+    case "delete_reminder": {
+      const r = await lookup(runHelper<{ name: string; list: string }>("reminders.get", { id: a.id }));
+      return req("Erinnerung löschen", r ? [`Erinnerung: ${r.name}`, `Liste: ${r.list}`] : [`Erinnerung: ${str(a.id)}`]);
+    }
+    case "delete_note":
+    case "update_note": {
+      if (tool === "update_note" && a.mode !== "replace") return null;
+      const n = await lookup(runJxa<{ name: string; folder: string }>("notes", "read", { id: a.id, max_chars: 1 }, 30_000));
+      const label = n ? [`Notiz: ${n.name}`, `Ordner: ${n.folder}`] : [`Notiz: ${str(a.id)}`];
+      return tool === "delete_note"
+        ? req("Notiz löschen", label)
+        : req("Notiz-Inhalt ersetzen", [...label, `Neuer Text: ${preview(a.body)}`]);
+    }
+    case "file_write":
+      if (!a.overwrite || a.mode === "append") return null;
+      return req("Datei überschreiben", [`Datei: ${str(a.path)}`, `Neuer Inhalt: ${preview(a.content, 200)}`]);
+    case "file_trash":
+      return req("In den Papierkorb legen", [`Pfad: ${str(a.path)}`]);
+    case "shortcuts_run":
+      return req("Kurzbefehl ausführen", [`Kurzbefehl: ${str(a.name)}`, `Eingabe: ${preview(a.input, 200)}`]);
+    default:
+      return req(`Aktion „${tool}“ ausführen`, Object.entries(a).map(([k, v]) => `${k}: ${preview(typeof v === "string" ? v : JSON.stringify(v), 200)}`));
+  }
+}
+
+/** Fragt die App über den Bestätigungs-Socket (eine JSON-Zeile hin, eine zurück). */
+export function askConfirmation(socketPath: string, req: ConfirmRequest, timeoutMs = 150_000): Promise<Decision> {
+  return new Promise((resolve) => {
+    let buf = "";
+    let done = false;
+    const finish = (d: Decision) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      sock.destroy();
+      resolve(d);
+    };
+    const timer = setTimeout(() => finish("timeout"), timeoutMs);
+    const sock = net.createConnection(socketPath);
+    sock.setEncoding("utf8");
+    sock.on("connect", () => sock.write(`${JSON.stringify(req)}\n`));
+    sock.on("data", (chunk: string) => {
+      buf += chunk;
+      const nl = buf.indexOf("\n");
+      if (nl < 0) return;
+      try {
+        const d = JSON.parse(buf.slice(0, nl)).decision;
+        finish(d === "allow" ? "allow" : d === "timeout" ? "timeout" : "deny");
+      } catch {
+        finish("unavailable");
+      }
+    });
+    sock.on("error", () => finish("unavailable"));
+    sock.on("close", () => finish("unavailable"));
+  });
+}
+
+export const DECISION_ERRORS: Record<Exclude<Decision, "allow">, string> = {
+  deny: "Vom Nutzer im Bestätigungsdialog abgelehnt. Nicht erneut versuchen, sondern den Nutzer fragen, was stattdessen passieren soll.",
+  timeout: "Keine Bestätigung im Dialog (Zeit abgelaufen). Die Aktion wurde nicht ausgeführt.",
+  unavailable:
+    "Bestätigung nicht möglich, weil Mac MCP nicht antwortet. Aus Sicherheitsgründen nicht ausgeführt. Bitte die Mac-MCP-App prüfen.",
+};

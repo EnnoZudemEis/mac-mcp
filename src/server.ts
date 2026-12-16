@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { ToolContext } from "./lib/tool.js";
+import { registerPrompts, registerResources } from "./prompts.js";
 import { VERSION } from "./version.js";
 import { registerBrief } from "./tools/brief.js";
 import { registerCalendar } from "./tools/calendar.js";
@@ -9,6 +10,7 @@ import { registerMail } from "./tools/mail.js";
 import { registerMessages } from "./tools/messages.js";
 import { registerNotes } from "./tools/notes.js";
 import { registerOffice } from "./tools/office.js";
+import { registerPhotos } from "./tools/photos.js";
 import { registerReminders } from "./tools/reminders.js";
 import { registerScreen } from "./tools/screen.js";
 import { registerSystem } from "./tools/system.js";
@@ -23,6 +25,7 @@ const MODULES = {
   contacts: registerContacts,
   files: registerFiles,
   office: registerOffice,
+  photos: registerPhotos,
   screen: registerScreen,
   system: registerSystem,
 } as const;
@@ -33,17 +36,25 @@ export function createServer(env: NodeJS.ProcessEnv = process.env): McpServer {
     {
       instructions:
         "Zugriff auf Apple Mail, iMessage, Erinnerungen, Notizen, Kalender, Kontakte, Dateien (inkl. Word/Excel/PDF), " +
-        "Screenshots, Kurzbefehle und Musik dieses Macs. " +
+        "Fotos, Screenshots, Kurzbefehle und Musik dieses Macs. " +
         "Für Überblicksfragen ('Was steht heute an?', 'Was habe ich verpasst?') zuerst daily_brief aufrufen. " +
         "Für relative Zeitangaben ('heute', 'morgen') get_datetime aufrufen. " +
         "Mails und Nachrichten nur nach ausdrücklicher Bestätigung senden; bei Mails sonst create_draft verwenden. " +
-        "Dateien nie endgültig löschen, nur mit file_trash in den Papierkorb legen.",
+        "Dateien nie endgültig löschen, nur mit file_trash in den Papierkorb legen. " +
+        "Für Terminvorschläge find_free_time verwenden, für Mail-Verläufe get_email_thread.",
     },
   );
-  const ctx: ToolContext = { server, readonly: env.MAC_MCP_READONLY === "1" };
+  const ctx: ToolContext = {
+    server,
+    readonly: env.MAC_MCP_READONLY === "1",
+    confirmSocket: env.MAC_MCP_CONFIRM_SOCKET || undefined,
+  };
   const enabled = env.MAC_MCP_MODULES?.split(",").map((s) => s.trim()).filter(Boolean);
+  const isEnabled = (name: string) => !enabled || enabled.includes(name);
   for (const [name, register] of Object.entries(MODULES)) {
-    if (!enabled || enabled.includes(name)) register(ctx);
+    if (isEnabled(name)) register(ctx);
   }
+  registerPrompts(server, isEnabled);
+  registerResources(server, isEnabled);
   return server;
 }

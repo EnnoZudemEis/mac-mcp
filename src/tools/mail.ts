@@ -8,6 +8,49 @@ import { defineTool, type ToolContext } from "../lib/tool.js";
 const REF = "Mail-Referenz (ref) aus list_emails oder search_emails";
 const addresses = z.array(z.string().min(3));
 
+const PREFIX = /^\s*((re|aw|wg|fwd?|fw|antw|sv|vs|tr|rif|r)(\[\d+\])?\s*:\s*)/i;
+
+/** Betreffkern ohne Re:/AW:/Fwd:/WG:-Präfixe, für den Vergleich klein geschrieben und mit einfachen Leerzeichen. */
+export function normalizeSubject(subject: string): string {
+  let s = subject ?? "";
+  for (let i = 0; i < 10; i++) {
+    const next = s.replace(PREFIX, "");
+    if (next === s) break;
+    s = next;
+  }
+  return s.replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+export interface ThreadCandidate {
+  ref: string;
+  subject: string;
+  date: string;
+  message_id?: string;
+  folder?: string;
+  [k: string]: unknown;
+}
+
+/** Wählt aus den Kandidaten die Mails mit gleichem Betreffkern, entfernt Doppel (gleiche Message-ID) und sortiert chronologisch. */
+export function composeThread(subject: string, candidates: ThreadCandidate[], limit = 20) {
+  const core = normalizeSubject(subject);
+  const seen = new Set<string>();
+  const messages = candidates
+    .filter((c) => normalizeSubject(c.subject) === core)
+    .filter((c) => {
+      const key = c.message_id || c.ref;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  return {
+    subject: core,
+    count: messages.length,
+    messages: messages.slice(-limit),  // die neuesten, chronologisch
+    ...(messages.length > limit ? { note: `Nur die letzten ${limit} von ${messages.length} Mails.` } : {}),
+  };
+}
+
 export function registerMail(ctx: ToolContext): void {
   defineTool(ctx, {
     name: "list_email_accounts",
@@ -112,6 +155,43 @@ export function registerMail(ctx: ToolContext): void {
       send: z.boolean().optional().describe("Sofort senden (nur nach Bestätigung)"),
     },
     handler: (a) => runJxa("mail", "reply", a),
+  });
+
+  defineTool(ctx, {
+    name: "forward_email",
+    description:
+      "Leitet eine Mail mit Anhängen weiter. Standard: Weiterleitung wird in Mail geöffnet; mit send=true sofort gesendet (nur nach Bestätigung).",
+    kind: "destructive",
+    input: {
+      ref: z.string().describe(REF),
+      to: addresses.min(1).describe("Empfänger"),
+      cc: addresses.optional(),
+      body: z.string().optional().describe("Text über der weitergeleiteten Mail"),
+      send: z.boolean().optional().describe("Sofort senden (nur nach Bestätigung)"),
+    },
+    handler: (a) => runJxa("mail", "forward", a),
+  });
+
+  defineTool(ctx, {
+    name: "get_email_thread",
+    description:
+      "Zeigt den Verlauf (Konversation) zu einer Mail: alle Mails mit gleichem Betreff (ohne Re:/AW:/Fwd:) aus Posteingang, " +
+      "Gesendet und dem Ordner der Mail, chronologisch. Mit all_folders alle Ordner des Kontos (langsamer).",
+    kind: "read",
+    input: {
+      ref: z.string().describe(REF),
+      include_body: z.boolean().optional().describe("Text jeder Mail mitliefern (gekürzt auf max_chars)"),
+      max_chars: z.number().int().min(200).max(20000).optional().describe("Pro Mail, Standard 2000"),
+      all_folders: z.boolean().optional().describe("Alle Ordner des Kontos außer Papierkorb und Werbung durchsuchen"),
+      limit: z.number().int().min(1).max(100).optional().describe("Höchstens so viele Mails (die neuesten), Standard 20"),
+    },
+    untrusted: true,
+    handler: async (a) => {
+      const r = await runJxa<{ subject: string; folders: string[]; candidates: ThreadCandidate[] }>(
+        "mail", "thread", { ...a, scan_limit: 50 }, 180_000,
+      );
+      return { ...composeThread(r.subject, r.candidates, a.limit ?? 20), folders: r.folders };
+    },
   });
 
   defineTool(ctx, {

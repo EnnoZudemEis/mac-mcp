@@ -72,6 +72,11 @@ struct MenuContent: View {
     Divider()
     Toggle("Nur lesen (keine Änderungen, kein Senden)", isOn: Binding(
       get: { state.readOnly }, set: { state.setReadOnly($0) }))
+    Toggle("Vor Senden und Löschen nachfragen", isOn: Binding(
+      get: { state.confirmDestructive }, set: { state.setConfirmDestructive($0) }))
+    if state.alwaysAllowedCount > 0 {
+      Button("„Immer erlauben“ zurücksetzen (\(state.alwaysAllowedCount))") { state.resetAlwaysAllowed() }
+    }
     Toggle("Mail, Notizen, Kontakte bei Bedarf starten", isOn: Binding(
       get: { state.autoLaunch }, set: { state.setAutoLaunch($0) }))
     Toggle("Bei Anmeldung starten", isOn: Binding(

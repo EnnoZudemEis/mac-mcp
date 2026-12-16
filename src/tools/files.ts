@@ -10,6 +10,7 @@ import { xlsxToText } from "./office.js";
 
 const exec = promisify(execFile);
 const TEXTUTIL_EXT = new Set([".docx", ".doc", ".rtf", ".rtfd", ".odt", ".html", ".htm", ".webarchive", ".pages"]);
+const IMAGE_EXT = new Set([".png", ".jpg", ".jpeg", ".heic", ".heif", ".tif", ".tiff", ".gif", ".bmp", ".webp"]);
 
 function looksBinary(buf: Buffer): boolean {
   const n = Math.min(buf.length, 8000);
@@ -52,23 +53,43 @@ export function registerFiles(ctx: ToolContext): void {
   defineTool(ctx, {
     name: "file_read",
     description:
-      "Liest eine Datei als Text. Unterstützt Textdateien, PDF, Word (.docx/.doc), Excel (.xlsx), RTF, Pages, HTML. Lange Inhalte werden abgeschnitten (offset für Folgeteile).",
+      "Liest eine Datei als Text. Unterstützt Textdateien, PDF (auch gescannte, per Texterkennung), Bilder (Texterkennung), " +
+      "Word (.docx/.doc), Excel (.xlsx), RTF, Pages, HTML. Lange Inhalte werden abgeschnitten (offset für Folgeteile).",
     kind: "read",
     input: {
       path: z.string(),
       offset: z.number().int().min(0).optional().describe("Startzeichen, Standard 0"),
       max_chars: z.number().int().min(100).max(1_000_000).optional().describe("Standard 100000"),
+      first_page: z.number().int().min(1).optional().describe("PDF: erste Seite"),
+      last_page: z.number().int().min(1).optional().describe("PDF: letzte Seite"),
+      ocr: z
+        .enum(["auto", "always", "never"])
+        .optional()
+        .describe("PDF: Texterkennung für Seiten ohne Textebene (auto, Standard), für alle Seiten (always) oder nie (never)"),
     },
     untrusted: true,
     handler: async (a) => {
       const file = resolveAllowed(a.path);
       const ext = path.extname(file).toLowerCase();
       let text: string;
-      let pages: number | undefined;
+      let extra: Record<string, unknown> = {};
       if (ext === ".pdf") {
-        const r = await runHelper<{ text: string; pages: number }>("files.pdf_text", { path: file }, 120_000);
+        const r = await runHelper<{ text: string; pages: number; first_page: number; last_page: number; ocr_pages: number[]; ocr_skipped_pages?: number[] }>(
+          "files.pdf_text",
+          { path: file, first_page: a.first_page, last_page: a.last_page, ocr: a.ocr ?? "auto" },
+          300_000,
+        );
         text = r.text;
-        pages = r.pages;
+        extra = {
+          pages: r.pages,
+          page_range: [r.first_page, r.last_page],
+          ...(r.ocr_pages.length ? { ocr_pages: r.ocr_pages } : {}),
+          ...(r.ocr_skipped_pages ? { note: `Seiten ohne Text nicht erkannt (Grenze 30 pro Aufruf): ${r.ocr_skipped_pages.join(", ")}. Mit first_page/last_page weiterlesen.` } : {}),
+        };
+      } else if (IMAGE_EXT.has(ext)) {
+        const r = await runHelper<{ text: string; width: number; height: number }>("files.ocr_image", { path: file }, 120_000);
+        text = r.text;
+        extra = { ocr: true, size: `${r.width}×${r.height}` };
       } else if (ext === ".xlsx") {
         text = await xlsxToText(file);
       } else if (TEXTUTIL_EXT.has(ext)) {
@@ -84,7 +105,7 @@ export function registerFiles(ctx: ToolContext): void {
       const part = text.slice(offset, offset + max);
       return {
         path: file,
-        ...(pages !== undefined ? { pages } : {}),
+        ...extra,
         total_chars: text.length,
         offset,
         next_offset: offset + part.length < text.length ? offset + part.length : null,

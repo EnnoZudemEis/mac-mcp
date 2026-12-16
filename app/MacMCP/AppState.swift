@@ -14,10 +14,13 @@ final class AppState: ObservableObject {
   @Published var launchAtLogin = SMAppService.mainApp.status == .enabled
   @Published var readOnly = Settings.readOnly
   @Published var autoLaunch = Settings.autoLaunch
+  @Published var confirmDestructive = Settings.confirmDestructive
+  @Published var alwaysAllowedCount = Settings.alwaysAllowed.count
   @Published var clientMessage: String?
 
   let permissions = Permissions()
   let server = ServerHost()
+  let confirm = ConfirmServer()
   let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
 
   var needsSetup: Bool {
@@ -32,6 +35,13 @@ final class AppState: ObservableObject {
     } catch {
       serverError = error.localizedDescription
     }
+    confirm.log = { [weak self] msg in self?.server.log(msg) }
+    do {
+      try confirm.start()
+    } catch {
+      // Ohne Bestätigungs-Socket lehnt der Server destruktive Aktionen ab (fail closed).
+      server.log("Bestätigungsdialog nicht verfügbar: \(error.localizedDescription)")
+    }
     permissions.refresh()
     refreshClients()
     if !Settings.onboardingDone {
@@ -40,7 +50,10 @@ final class AppState: ObservableObject {
     }
   }
 
-  func shutdown() { server.stop() }
+  func shutdown() {
+    confirm.stop()
+    server.stop()
+  }
 
   func refreshClients() { clients = ClientSetup.detect() }
 
@@ -77,6 +90,16 @@ final class AppState: ObservableObject {
   func setAutoLaunch(_ on: Bool) {
     Settings.autoLaunch = on
     autoLaunch = on
+  }
+
+  func setConfirmDestructive(_ on: Bool) {
+    Settings.confirmDestructive = on
+    confirmDestructive = on
+  }
+
+  func resetAlwaysAllowed() {
+    Settings.alwaysAllowed = []
+    alwaysAllowedCount = 0
   }
 
   func openAuditLog() {

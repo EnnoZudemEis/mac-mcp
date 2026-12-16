@@ -196,6 +196,65 @@ function run(argv) {
       return { sent: false, note: "Antwort ist in Mail geöffnet, aber nicht gesendet.", ref: a.ref };
     },
 
+    forward(a) {
+      const m = byRef(a.ref);
+      const send = !!a.send;
+      if (!a.to || !a.to.length) throw new Error("Mindestens ein Empfänger (to) ist nötig.");
+      const f = m.forward({ openingWindow: !send });
+      addRecipients(f, "to", a.to);
+      addRecipients(f, "cc", a.cc);
+      let quoted = "";
+      try { quoted = f.content() || ""; } catch (e) {}
+      if (a.body) f.content = a.body + (quoted ? "\n\n" + quoted : "");
+      if (send) { f.send(); return { sent: true, ref: a.ref, to: a.to }; }
+      try { f.save(); } catch (e) {}
+      return { sent: false, note: "Weiterleitung ist in Mail geöffnet, aber nicht gesendet.", ref: a.ref, to: a.to };
+    },
+
+    /** Kandidaten für einen Mail-Verlauf: gleicher Betreffkern in Ordner der Mail, Posteingang und Gesendet. */
+    thread(a) {
+      const m = byRef(a.ref);
+      const subject = m.subject() || "";
+      let core = subject;
+      for (let i = 0; i < 10; i++) {
+        const next = core.replace(/^\s*((re|aw|wg|fwd?|fw|antw|sv|vs|tr|rif|r)(\[\d+\])?\s*:\s*)/i, "");
+        if (next === core) break;
+        core = next;
+      }
+      core = core.trim();
+      const acc = m.mailbox().account();
+      const own = m.mailbox();
+      let boxes = [own];
+      acc.mailboxes().forEach(function (b) {
+        const n = b.name();
+        if (a.all_folders ? !/^(trash|papierkorb|deleted|gelöscht|junk|spam|werbung)/i.test(n)
+          : /^(inbox|posteingang|sent|gesendet)/i.test(n)) boxes.push(b);
+      });
+      const seen = {};
+      boxes = boxes.filter(function (b) { const k = b.name(); if (seen[k]) return false; seen[k] = 1; return true; });
+      const per = a.scan_limit || 50;
+      const out = [];
+      boxes.forEach(function (b) {
+        const coll = core ? b.messages.whose({ subject: { _contains: core } }) : b.messages.whose({ subject: "" });
+        const n = Math.min(per, coll.length);
+        for (let i = 0; i < n; i++) {
+          const x = coll[i];
+          const h = header(x);
+          h.folder = b.name();
+          h.message_id = x.messageId();
+          h.to = x.toRecipients.address();
+          if (a.include_body) {
+            const body = x.content() || "";
+            const max = a.max_chars || 2000;
+            h.body = body.length > max ? body.slice(0, max) : body;
+            h.truncated = body.length > max;
+          }
+          out.push(h);
+        }
+      });
+      return { ref: a.ref, subject: subject, core: core, folders: boxes.map(function (b) { return b.name(); }), candidates: out };
+    },
+
     move(a) {
       const m = byRef(a.ref);
       const source = m.mailbox().account().name();
@@ -273,7 +332,7 @@ function run(argv) {
   };
 
   if (!H[action]) throw new Error("Unbekannte Aktion: " + action);
-  const READ = { accounts: 1, folders: 1, list: 1, read: 1, search: 1, attachments: 1, unread_summary: 1 };
+  const READ = { accounts: 1, folders: 1, list: 1, read: 1, search: 1, attachments: 1, unread_summary: 1, thread: 1 };
   if (READ[action] && args && args._launch === false && !app.running()) {
     throw new Error("Mail ist nicht geöffnet. Bitte Mail starten (oder in Mac MCP „Apps bei Bedarf starten“ einschalten).");
   }

@@ -15,6 +15,7 @@ Ein Klick auf „Erlauben“ löst den macOS-Dialog aus. Bei bereits abgelehnten
 | Dateien | Dateisystem | macOS fragt beim ersten Zugriff auf Schreibtisch, Dokumente, Downloads |
 | iMessage lesen (optional) | SQLite, nur lesend | Datenschutz & Sicherheit › Festplattenvollzugriff › Mac MCP, danach App neu starten |
 | iMessage senden (optional) | Apple Events | Automation › Mac MCP › Nachrichten |
+| Fotos (optional) | PhotoKit, nur lesend (Export kopiert Originale) | Datenschutz & Sicherheit › Fotos › Mac MCP: Voller Zugriff |
 | Screenshots, Fenstertitel (optional) | CoreGraphics | Datenschutz & Sicherheit › Bildschirm- & Systemaudioaufnahme › Mac MCP, danach App neu starten |
 
 Für die Automation-Abfrage muss die Ziel-App laufen. Der Assistent startet sie dafür unsichtbar.
@@ -34,6 +35,7 @@ oder die Entscheidung zurücksetzen:
 tccutil reset Calendar io.github.ennozudemeis.macmcp
 tccutil reset Reminders io.github.ennozudemeis.macmcp
 tccutil reset AddressBook io.github.ennozudemeis.macmcp
+tccutil reset Photos io.github.ennozudemeis.macmcp
 tccutil reset AppleEvents io.github.ennozudemeis.macmcp
 ```
 

@@ -99,16 +99,19 @@ export function registerBrief(ctx: ToolContext): void {
       date: z.string().optional().describe("Tag als YYYY-MM-DD; Standard heute"),
       mail_limit: z.number().int().min(0).max(20).optional().describe("Neueste ungelesene Mails pro Konto (Standard 5)"),
     },
-    handler: async (a) => {
-      const range = dayRange(a.date);
-      const endIso = toLocalIso(range.end);
-      const [events, reminders, mail, messages] = await Promise.all([
-        section(runHelper<{ events: EventItem[] }>("calendar.events", { start: range.day, end: range.day, limit: 100 })),
-        section(runHelper<{ reminders: Reminder[] }>("reminders.list", { due_before: endIso, limit: 100 })),
-        section(runJxa<{ account: string; unread?: number; latest?: unknown[] }[]>("mail", "unread_summary", { limit: a.mail_limit ?? 5 })),
-        section(runHelper<{ total: number; chats: unknown[] }>("messages.unread", { limit: 10 })),
-      ]);
-      return composeBrief(range, events, reminders, mail, messages);
-    },
+    handler: (a) => buildBrief(a.date, a.mail_limit),
   });
+}
+
+/** Sammelt die Daten für den Tagesüberblick (auch für die Resource mac://today). */
+export async function buildBrief(date?: string, mailLimit = 5) {
+  const range = dayRange(date);
+  const endIso = toLocalIso(range.end);
+  const [events, reminders, mail, messages] = await Promise.all([
+    section(runHelper<{ events: EventItem[] }>("calendar.events", { start: range.day, end: range.day, limit: 100 })),
+    section(runHelper<{ reminders: Reminder[] }>("reminders.list", { due_before: endIso, limit: 100 })),
+    section(runJxa<{ account: string; unread?: number; latest?: unknown[] }[]>("mail", "unread_summary", { limit: mailLimit })),
+    section(runHelper<{ total: number; chats: unknown[] }>("messages.unread", { limit: 10 })),
+  ]);
+  return composeBrief(range, events, reminders, mail, messages);
 }

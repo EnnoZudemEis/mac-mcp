@@ -1,7 +1,7 @@
 # Mac MCP
 
 Lokaler MCP-Server für macOS als Menüleisten-App. Gibt Claude (Claude Code, Claude Desktop oder andere MCP-Clients)
-Zugriff auf Apple Mail, Erinnerungen, Notizen, Kalender, Kontakte, Dateien, Kurzbefehle und Musik.
+Zugriff auf Apple Mail, Erinnerungen, Notizen, Kalender, Kontakte, Fotos, Dateien, Kurzbefehle und Musik.
 Alles läuft lokal, ohne Cloud-Dienst dazwischen.
 
 ## Installation
@@ -29,7 +29,7 @@ Beim ersten Start öffnet sich die Einrichtung: Freigaben erteilen, dann „In C
 | Bereich | Technik |
 |---|---|
 | Menüleisten-App, Bridge | Swift/SwiftUI (`app/`), Sparkle für Updates |
-| Erinnerungen, Kalender, Kontakte, iMessage, PDF, Fenster | Swift-Helfer (`app/Helper`): EventKit, Contacts, SQLite (nur lesend), PDFKit, CoreGraphics – bis 100-mal schneller als AppleScript |
+| Erinnerungen, Kalender, Kontakte, Fotos, iMessage, PDF, Texterkennung, Fenster | Swift-Helfer (`app/Helper`): EventKit, Contacts, PhotoKit, SQLite (nur lesend), PDFKit, Vision (Texterkennung), CoreGraphics – bis 100-mal schneller als AppleScript |
 | Mail, Notizen, Kontaktdetails, iMessage senden, Musik | JXA-Skripte (`src/jxa/*.js`) über `osascript` |
 | Dateien, Office, Screenshots, Kurzbefehle | Node (`fs`, Spotlight, `textutil`, `docx`, `read/write-excel-file`, `screencapture`, `shortcuts`) |
 | MCP-Server | TypeScript (`src/`), gebündelt mit esbuild, eingebettete Node-Laufzeit |
@@ -52,27 +52,43 @@ In der App: „Nur lesen“ im Menü. Im Entwicklungsmodus per Umgebungsvariable
 | Variable | Wirkung |
 |---|---|
 | `MAC_MCP_READONLY=1` | Nur lesende Tools registrieren |
-| `MAC_MCP_MODULES=mail,notes` | Nur diese Module laden (`brief, mail, messages, reminders, notes, calendar, contacts, files, office, screen, system`) |
+| `MAC_MCP_MODULES=mail,notes` | Nur diese Module laden (`brief, mail, messages, reminders, notes, calendar, contacts, files, office, photos, screen, system`) |
 | `MAC_MCP_ROOTS=~/Documents:~/Desktop` | Erlaubte Verzeichnisse für Datei-Tools (Standard: Home). `.ssh`, `.gnupg`, `.aws`, Schlüsselbund und Cookies sind immer gesperrt |
 | `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR` | Pfade zu Helfer und JXA-Skripten (setzt die App) |
 
 
-## Tools (69)
+## Tools (81)
 
 - **Überblick:** daily_brief (Termine, fällige/überfällige Erinnerungen, ungelesene Mails und iMessages in einem Aufruf)
-- **Mail:** list_email_accounts, list_email_folders, list_emails, read_email, search_emails, save_attachment, create_draft, send_email, reply_email, move_email, delete_email, create_email_folder, mark_email_read, flag_email
+- **Mail:** list_email_accounts, list_email_folders, list_emails, read_email, search_emails, get_email_thread, save_attachment, create_draft, send_email, reply_email, forward_email, move_email, delete_email, create_email_folder, mark_email_read, flag_email
 - **iMessage/SMS:** list_message_chats, read_messages, search_messages, send_message
 - **Erinnerungen:** list_reminder_lists, list_reminders, create_reminder, update_reminder, complete_reminder, delete_reminder, create_reminder_list (Wiederholungen über `repeat`)
 - **Notizen:** list_note_folders, list_notes, read_note, search_notes, create_note, update_note, delete_note, create_note_folder, move_note
-- **Kalender:** list_calendars, list_calendar_events, get_calendar_event, create_calendar_event, update_calendar_event, delete_calendar_event (Serientermine über `repeat`)
+- **Kalender:** list_calendars, list_calendar_events, get_calendar_event, find_free_time (freie Zeitfenster), create_calendar_event, update_calendar_event, delete_calendar_event (Serientermine über `repeat`)
 - **Kontakte:** search_contacts, get_contact, create_contact, update_contact, list_contact_groups, create_contact_group, add_contact_to_group
-- **Dateien:** file_list, file_read (Text, PDF, Word, Excel, RTF, Pages, HTML), file_search, file_write, file_info, file_create_folder, file_move, file_copy, file_trash, file_open
+- **Dateien:** file_list, file_read (Text, PDF mit Seitenbereich, Word, Excel, RTF, Pages, HTML; Texterkennung für Bilder und gescannte PDFs, auf dem Gerät), file_search, file_write, file_info, file_create_folder, file_move, file_copy, file_trash, file_open
 - **Office:** word_create, excel_create, excel_read
+- **Fotos:** list_photo_albums, search_photos (Zeitraum, Album, Favoriten, Typ, Ort), get_photo (Bild geht direkt an Claude), export_photo
 - **Bildschirm:** list_windows, screenshot_capture (Bild geht direkt an Claude)
-- **System:** get_datetime, get_audit_log, shortcuts_list, shortcuts_run, music_now_playing, music_control
+- **System:** get_datetime, get_system_status (Akku, WLAN, Lautstärke, Dunkelmodus, Speicher), system_set, show_notification, clipboard_read, clipboard_write, get_audit_log, shortcuts_list, shortcuts_run, music_now_playing, music_control
+
+Vor Senden, Löschen, Überschreiben und Kurzbefehlen fragt Mac MCP in einem eigenen Dialog nach (abschaltbar im Menü, siehe docs/security.md).
 
 Mails werden über eine Referenz `Konto/Ordner/ID` angesprochen, die list_emails und search_emails liefern.
 `list_emails` und `search_emails` filtern mit `since`/`before` nach Datum. Alle Zeitangaben kommen in lokaler Zeit mit Offset.
+
+## Prompts und Resources
+
+Vorgefertigte Abläufe, die MCP-Clients als Befehle anbieten (in Claude Code z. B. `/mcp__mac-mcp__morning_briefing`).
+Sie beschreiben nur den Ablauf; gesendet oder gelöscht wird weiterhin nur nach Bestätigung.
+
+- **morning_briefing:** Tagesstart mit Prioritäten und freien Zeitfenstern
+- **triage_inbox:** ungelesene Mails einordnen, Antworten vorschlagen
+- **schedule_meeting:** freie Termine finden, Terminanfrage als Entwurf
+- **summarize_thread:** Mail-Verlauf zusammenfassen, offene Punkte
+- **weekly_review:** Wochenrückblick und Ausblick
+
+Resources zum Anhängen: `mac://today` (Tagesüberblick), `mac://audit-log` (letzte Änderungen).
 
 ## Grenzen
 

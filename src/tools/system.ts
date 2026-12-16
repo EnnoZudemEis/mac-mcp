@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -10,7 +10,137 @@ import { defineTool, type ToolContext } from "../lib/tool.js";
 
 const exec = promisify(execFile);
 
+/** Akkustand aus `pmset -g batt`; null bei Macs ohne Akku. */
+export function parseBattery(out: string) {
+  const source = out.match(/drawing from '([^']+)'/)?.[1] ?? null;
+  const m = out.match(/(\d+)%;\s*([^;]+);\s*(?:(\d+:\d+) remaining)?/);
+  if (!m) return { present: false, power_source: source };
+  const time = m[3] && m[3] !== "0:00" ? m[3] : null;
+  return { present: true, percent: Number(m[1]), state: m[2].trim(), time_remaining: time, power_source: source };
+}
+
+/** Lautstärke aus `get volume settings`. */
+export function parseVolume(out: string) {
+  const num = (k: string) => {
+    const v = out.match(new RegExp(`${k}:(\\d+|missing value)`))?.[1];
+    return v && v !== "missing value" ? Number(v) : null;
+  };
+  return { output: num("output volume"), input: num("input volume"), muted: /output muted:true/.test(out) };
+}
+
+/** AppleScript mit festem Code; Werte nur über argv (kein Einsetzen in Skriptcode). */
+async function osa(script: string, args: string[] = []): Promise<string> {
+  const { stdout } = await exec("osascript", ["-e", script, ...args], { timeout: 15_000 });
+  return stdout.trim();
+}
+
+const settle = <T>(p: Promise<T>) => p.catch((e: Error) => ({ error: e.message.split("\n")[0] }));
+
 export function registerSystem(ctx: ToolContext): void {
+  defineTool(ctx, {
+    name: "clipboard_read",
+    description: "Liest den Text in der Zwischenablage.",
+    kind: "read",
+    input: { max_chars: z.number().int().min(100).max(1_000_000).optional().describe("Standard 100000") },
+    untrusted: true,
+    handler: async (a) => {
+      const { stdout } = await exec("pbpaste", [], { maxBuffer: 64 * 1024 * 1024 });
+      if (!stdout) return { text: "", note: "Die Zwischenablage enthält keinen Text (evtl. ein Bild oder Dateien)." };
+      const max = a.max_chars ?? 100_000;
+      return { text: stdout.slice(0, max), total_chars: stdout.length, truncated: stdout.length > max };
+    },
+  });
+
+  defineTool(ctx, {
+    name: "clipboard_write",
+    description: "Legt Text in die Zwischenablage (ersetzt den bisherigen Inhalt).",
+    kind: "write",
+    input: { text: z.string() },
+    handler: (a) =>
+      new Promise((resolve, reject) => {
+        const p = spawn("pbcopy", [], { env: { ...process.env, LANG: "en_US.UTF-8" } });
+        p.on("error", reject);
+        p.on("close", (code) => (code === 0 ? resolve({ copied: true, chars: a.text.length }) : reject(new Error(`pbcopy endete mit ${code}`))));
+        p.stdin.end(a.text, "utf8");
+      }),
+  });
+
+  defineTool(ctx, {
+    name: "get_system_status",
+    description: "Systemzustand dieses Macs: Akku, WLAN, Lautstärke, Dunkelmodus, freier Speicherplatz, macOS-Version, Laufzeit.",
+    kind: "read",
+    handler: async () => {
+      const [battery, volume, dark, version, wifi, disk] = await Promise.all([
+        settle(exec("pmset", ["-g", "batt"]).then((r) => parseBattery(r.stdout))),
+        settle(osa("get volume settings").then(parseVolume)),
+        exec("defaults", ["read", "-g", "AppleInterfaceStyle"]).then((r) => r.stdout.trim() === "Dark", () => false),
+        settle(exec("sw_vers", ["-productVersion"]).then((r) => r.stdout.trim())),
+        settle(
+          exec("ipconfig", ["getsummary", "en0"]).then((r) => {
+            const ssid = r.stdout.match(/^\s+SSID : (.+)$/m)?.[1]?.trim() ?? null;
+            if (ssid === "<redacted>") return { connected: true, ssid: null, note: "Netzwerkname nur mit Ortungsdienste-Freigabe sichtbar." };
+            return { connected: ssid !== null, ssid };
+          }),
+        ),
+        settle(
+          fs.statfs(os.homedir()).then((st) => ({
+            free_gb: Math.round((st.bavail * st.bsize) / 1e9),
+            total_gb: Math.round((st.blocks * st.bsize) / 1e9),
+          })),
+        ),
+      ]);
+      return {
+        macos: version,
+        computer: os.hostname(),
+        uptime_hours: Math.round(os.uptime() / 360) / 10,
+        battery,
+        wifi,
+        volume,
+        dark_mode: dark,
+        disk,
+      };
+    },
+  });
+
+  defineTool(ctx, {
+    name: "system_set",
+    description: "Ändert Lautstärke (0–100), Stummschaltung oder Dunkelmodus. Nur angegebene Werte werden geändert.",
+    kind: "write",
+    input: {
+      volume: z.number().int().min(0).max(100).optional(),
+      muted: z.boolean().optional(),
+      dark_mode: z.boolean().optional().describe("Braucht die Freigabe „Automation › System Events“"),
+    },
+    handler: async (a) => {
+      if (a.volume === undefined && a.muted === undefined && a.dark_mode === undefined) {
+        throw new Error("Bitte mindestens volume, muted oder dark_mode angeben.");
+      }
+      if (a.volume !== undefined) await osa("on run argv\nset volume output volume ((item 1 of argv) as integer)\nend run", [String(a.volume)]);
+      if (a.muted !== undefined) await osa("on run argv\nset volume output muted ((item 1 of argv) is \"true\")\nend run", [String(a.muted)]);
+      if (a.dark_mode !== undefined) {
+        await osa(
+          "on run argv\ntell application \"System Events\" to tell appearance preferences to set dark mode to ((item 1 of argv) is \"true\")\nend run",
+          [String(a.dark_mode)],
+        );
+      }
+      return { volume: parseVolume(await osa("get volume settings")), ...(a.dark_mode !== undefined ? { dark_mode: a.dark_mode } : {}) };
+    },
+  });
+
+  defineTool(ctx, {
+    name: "show_notification",
+    description: "Zeigt eine Mitteilung in der Mitteilungszentrale an, z. B. wenn eine längere Aufgabe fertig ist.",
+    kind: "write",
+    input: { message: z.string().min(1).max(500), title: z.string().max(100).optional(), sound: z.boolean().optional() },
+    handler: async (a) => {
+      const script = a.sound
+        ? "on run argv\ndisplay notification (item 1 of argv) with title (item 2 of argv) sound name \"default\"\nend run"
+        : "on run argv\ndisplay notification (item 1 of argv) with title (item 2 of argv)\nend run";
+      await osa(script, [a.message, a.title ?? "Mac MCP"]);
+      return { shown: true };
+    },
+  });
+
   defineTool(ctx, {
     name: "get_datetime",
     description: "Aktuelles Datum, Uhrzeit, Wochentag und Zeitzone dieses Macs.",

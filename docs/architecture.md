@@ -40,9 +40,10 @@ Node-Prozess erhält über den EventKit-Helfer Kalenderzugriff, obwohl das Termi
 | `MacMCPApp.swift` | `MenuBarExtra` (Menü), Einrichtungsfenster, automatisches Öffnen beim ersten Start |
 | `AppState.swift` | zentraler Zustand, Start/Stopp, Login-Item (`SMAppService`), Deinstallation, Sparkle-Controller |
 | `ServerHost.swift` | Socket annehmen, Node-Prozess pro Verbindung, Bytes durchreichen, Protokoll `~/Library/Logs/MacMCP/server.log` (Rotation bei 5 MB) |
+| `ConfirmServer.swift` | Bestätigungs-Socket `confirm.sock`: Dialog vor destruktiven Aktionen (Erlauben / Ablehnen / Immer erlauben, 2 Minuten Zeitlimit, ein Dialog gleichzeitig) |
 | `Permissions.swift` | Status und Abfrage: EventKit, `CNContactStore`, Automation über `AEDeterminePermissionToAutomateTarget` |
 | `ClientSetup.swift` | Eintrag in `~/.claude.json` (über das `claude`-CLI, sonst direkt) und `claude_desktop_config.json`, mit Tagessicherung |
-| `Settings.swift` | Nur-Lese-Modus → `MAC_MCP_READONLY=1` für neue Sitzungen |
+| `Settings.swift` | Nur-Lese-Modus → `MAC_MCP_READONLY=1` für neue Sitzungen; Nachfragen vor destruktiven Aktionen, „Immer erlauben“-Liste |
 | `SetupView.swift` | Einrichtungsfenster |
 
 ## Server-Aufrufprotokolle
@@ -52,11 +53,17 @@ Jedes Skript hat `function run(argv)` mit einem Handler-Objekt `H`. Ergebnis als
 `mapOsascriptError()` übersetzt bekannte Codes (z. B. -1743 = Automation-Freigabe fehlt).
 
 **Helfer:** `mac-mcp-helper <bereich.aktion> '<json>'` → JSON auf stdout. Bei Fehlern `{"error":"…"}` auf stderr und Exit-Code 1.
-Bereiche: `reminders.*`, `calendar.*` (inkl. Wiederholungen), `contacts.*`, `messages.*` (chat.db nur lesend), `files.pdf_text`/`files.trash`, `system.windows`/`system.screen_access`.
+Bereiche: `reminders.*`, `calendar.*` (inkl. Wiederholungen), `contacts.*`, `messages.*` (chat.db nur lesend), `photos.*` (PhotoKit),
+`files.pdf_text` (mit Texterkennung über Vision)/`files.ocr_image`/`files.trash`, `system.windows`/`system.screen_access`.
 
-**Umgebungsvariablen, die die App setzt:** `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR`, `PATH`, ggf. `MAC_MCP_READONLY` und `MAC_MCP_AUTOLAUNCH=0`.
+**Bestätigung:** Vor `destructive`-Tools beschreibt `describeAction()` (`src/lib/confirm.ts`) die Aktion (Empfänger, Betreff, Textvorschau,
+bei Löschungen der nachgeschlagene Titel) und schickt sie als JSON-Zeile `{tool, title, details}` an `MAC_MCP_CONFIRM_SOCKET`.
+Antwort: `{decision: allow | deny | timeout}`. Ist der Socket nicht erreichbar, wird abgelehnt. Ohne die Variable
+(Entwicklung) gibt es keine Rückfrage. Harmlose Varianten fragen nicht (Antwort nur öffnen, Datei anhängen, Notiz ergänzen).
 
-**Querschnitt in `defineTool`:** Nur-Lese-Filter, Fehler → `isError`, Änderungsprotokoll für `write`/`destructive`,
+**Umgebungsvariablen, die die App setzt:** `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR`, `PATH`, `MAC_MCP_CONFIRM_SOCKET`, ggf. `MAC_MCP_READONLY` und `MAC_MCP_AUTOLAUNCH=0`.
+
+**Querschnitt in `defineTool`:** Nur-Lese-Filter, Bestätigungsdialog für `destructive`, Fehler → `isError`, Änderungsprotokoll für `write`/`destructive`,
 Rahmung `<untrusted_content>` für Tools mit `untrusted: true`. `runJxa` ergänzt `_launch` und rechnet Zeitstempel in lokale Zeit um.
 
 Direktes Lesen von App-Datenbanken (SQLite) ist bewusst ausgeschlossen, außer künftig iMessage (siehe roadmap.md).

@@ -1,10 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { z } from "zod";
 import { writeAudit } from "./audit.js";
+import { askConfirmation, DECISION_ERRORS, describeAction } from "./confirm.js";
 
 export interface ToolContext {
   server: McpServer;
   readonly: boolean;
+  /** Socket der Menüleisten-App für Bestätigungsdialoge vor destruktiven Aktionen (fehlt = keine Rückfrage). */
+  confirmSocket?: string;
 }
 
 type Shape = Record<string, z.ZodType>;
@@ -66,6 +69,13 @@ export function defineTool<S extends Shape>(ctx: ToolContext, def: ToolDef<S>): 
     (async (args: any) => {
       const audited = def.kind !== "read";
       try {
+        if (def.kind === "destructive" && ctx.confirmSocket) {
+          const req = await describeAction(def.name, args ?? {});
+          if (req) {
+            const decision = await askConfirmation(ctx.confirmSocket, req);
+            if (decision !== "allow") throw new Error(DECISION_ERRORS[decision]);
+          }
+        }
         const result = await def.handler(args ?? {});
         if (audited) writeAudit({ tool: def.name, kind: def.kind, ok: true, args });
         if (result instanceof ToolContent) {

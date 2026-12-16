@@ -12,6 +12,10 @@ Diese Regeln gelten für jede Änderung.
   sodass keine Datei von außerhalb des erlaubten Bereichs per Mail verschickt werden kann.
 - **Gefährliche Aktionen markiert:** `destructiveHint` für Senden, Löschen, Überschreiben und Kurzbefehle ausführen.
   Clients wie Claude Code fragen dann nach. `MAC_MCP_READONLY=1` entfernt alle schreibenden Tools.
+- **Bestätigungsdialog in der App:** Vor Senden, Löschen, Überschreiben und Kurzbefehlen zeigt Mac MCP einen eigenen Dialog
+  mit Empfängern, Betreff, Textvorschau bzw. dem Titel des betroffenen Eintrags. Eine Anweisung in einer Mail kann diesen Dialog
+  nicht bestätigen. Ohne Antwort wird nach 2 Minuten abgelehnt; ist die App nicht erreichbar, ebenfalls (fail closed).
+  „Immer erlauben“ gilt pro Tool und lässt sich im Menü zurücksetzen. Abschaltbar im Menü („Vor Senden und Löschen nachfragen“).
 - **Entwurf vor Senden:** Die Tool-Beschreibungen und die Server-Instructions lenken auf `create_draft`.
   `reply_email` öffnet standardmäßig nur das Antwortfenster.
 - **Nichts verlässt den Mac:** keine Netzwerkzugriffe, keine Telemetrie.
@@ -29,7 +33,10 @@ Diese Regeln gelten für jede Änderung.
 
 ## Offene Risiken
 
-- Prompt-Injection lässt sich durch Kennzeichnung nur abschwächen. Der Nutzer sollte Sende- und Löschdialoge im Client lesen.
+- Prompt-Injection lässt sich durch Kennzeichnung nur abschwächen. Der Bestätigungsdialog fängt Senden und Löschen ab, aber nur,
+  wenn der Nutzer ihn liest. „Immer erlauben“ für `send_email` oder `send_message` hebt diesen Schutz auf.
+- Schreibende, nicht destruktive Aktionen (Entwurf, Termin anlegen, Datei verschieben) laufen ohne Dialog.
+- Entwicklungsstart ohne App (`node dist/index.js`) fragt nicht nach.
 - Jeder lokale Prozess desselben Nutzers kann sich mit dem Socket der App verbinden (wie mit jedem anderen Nutzerprozess auch).
 
 ## Regeln für neue Tools

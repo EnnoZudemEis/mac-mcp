@@ -39,13 +39,13 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 
 | # | Feature | Umsetzung |
 |---|---|---|
-| 3.1 | **Freie Zeitfenster finden** (`find_free_time`, „Wann habe ich nächste Woche 2 Stunden frei?“) | Helfer: EventKit-Termine im Zeitraum, Lücken in TypeScript berechnen (testbar) |
-| 3.2 | **Mail-Verläufe und Weiterleiten** (`get_email_thread`, `forward_email`) | JXA `mail.js`: Betreff, `message id`, `in-reply-to` |
-| 3.3 | **PDF mit Seitenbereich, OCR** für Bilder und Scans | Helfer: PDFKit, Vision `VNRecognizeTextRequest` |
-| 3.4 | **Fotos** (`search_photos` nach Datum, Ort, Album, Person; `export_photo`; Bild an Claude) | PhotoKit im Helfer, neue Freigabe „Fotos“ |
-| 3.5 | **Zwischenablage und Systemstatus** (`clipboard_read/write`, Batterie, WLAN, Lautstärke, Dunkelmodus, Mitteilung anzeigen) | `pbpaste`/`pbcopy`, `pmset`, JXA |
-| 3.6 | **Bestätigungsdialog** in der App vor Senden und Löschen (Timeout, „immer erlauben“ pro Tool) | Menüleisten-App über den Socket; stärkster Schutz gegen Prompt-Injection aus Mails |
-| 3.7 | **MCP-Prompts und -Resources** (z. B. Prompt „Posteingang triagieren“, Resource „heute“) | `server.ts`, bisher keine registriert |
+| ~~3.1~~ ✓ | **Freie Zeitfenster finden** (`find_free_time`, „Wann habe ich nächste Woche 2 Stunden frei?“) | Helfer: EventKit-Termine im Zeitraum, Lücken in TypeScript berechnen (testbar) |
+| ~~3.2~~ ✓ | **Mail-Verläufe und Weiterleiten** (`get_email_thread`, `forward_email`) | JXA `mail.js`: Betreff, `message id`, `in-reply-to` |
+| ~~3.3~~ ✓ | **PDF mit Seitenbereich, OCR** für Bilder und Scans | Helfer: PDFKit, Vision `VNRecognizeTextRequest` |
+| ~~3.4~~ ✓ | **Fotos** (`search_photos` nach Datum, Ort, Album, Person; `export_photo`; Bild an Claude) | PhotoKit im Helfer, neue Freigabe „Fotos“ |
+| ~~3.5~~ ✓ | **Zwischenablage und Systemstatus** (`clipboard_read/write`, Batterie, WLAN, Lautstärke, Dunkelmodus, Mitteilung anzeigen) | `pbpaste`/`pbcopy`, `pmset`, JXA |
+| ~~3.6~~ ✓ | **Bestätigungsdialog** in der App vor Senden und Löschen (Timeout, „immer erlauben“ pro Tool) | Menüleisten-App über den Socket; stärkster Schutz gegen Prompt-Injection aus Mails |
+| ~~3.7~~ ✓ | **MCP-Prompts und -Resources** (z. B. Prompt „Posteingang triagieren“, Resource „heute“) | `server.ts`, bisher keine registriert |
 
 ## Stufe 4: geplant für 0.6.0
 
