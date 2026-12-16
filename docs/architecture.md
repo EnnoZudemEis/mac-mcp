@@ -64,7 +64,7 @@ Antwort: `{decision: allow | deny | timeout}`. Ist der Socket nicht erreichbar, 
 
 **Umgebungsvariablen, die die App setzt:** `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR`, `PATH`, `MAC_MCP_CONFIRM_SOCKET`, ggf. `MAC_MCP_READONLY`, `MAC_MCP_READONLY_MODULES`, `MAC_MCP_WRITE_CALENDARS`, `MAC_MCP_WRITE_REMINDER_LISTS` und `MAC_MCP_AUTOLAUNCH=0`.
 
-**Querschnitt in `defineTool`:** Nur-Lese-Filter (global und pro Modul), Parameter `preview` und Bestätigungsdialog für `destructive`, Fehler → `isError`, Änderungsprotokoll für `write`/`destructive`,
+**Querschnitt in `defineTool`:** Nur-Lese-Filter (global und pro Modul), Parameter `preview` und Bestätigungsdialog für `destructive`, Umkehr-Anweisung (`undoFor`, Ergebnisfeld `undo_id`), Fehler → `isError`, Änderungsprotokoll für `write`/`destructive`,
 Rahmung `<untrusted_content>` für Tools mit `untrusted: true`. `runJxa` ergänzt `_launch` und rechnet Zeitstempel in lokale Zeit um.
 
 Direktes Lesen von App-Datenbanken (SQLite) ist bewusst ausgeschlossen, außer künftig iMessage (siehe roadmap.md).

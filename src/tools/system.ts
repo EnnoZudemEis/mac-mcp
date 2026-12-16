@@ -5,6 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { z } from "zod";
 import { auditPath, readAudit } from "../lib/audit.js";
+import { findUndoable, presentAudit, runUndo, UNDO_MODULE } from "../lib/undo.js";
 import { runJxa } from "../lib/jxa.js";
 import { defineTool, type ToolContext } from "../lib/tool.js";
 
@@ -174,7 +175,30 @@ export function registerSystem(ctx: ToolContext): void {
       limit: z.number().int().min(1).max(500).optional().describe("Standard 50"),
       tool: z.string().optional().describe("Nur Einträge dieses Tools, z. B. send_email"),
     },
-    handler: async (a) => ({ file: auditPath(), entries: readAudit(a.limit ?? 50, a.tool) }),
+    handler: async (a) => ({
+      file: auditPath(),
+      entries: presentAudit(readAudit(a.limit ?? 50, a.tool), readAudit(5000)),
+      hint: "Einträge mit „undo“ lassen sich mit undo_action (id) zurücknehmen.",
+    }),
+  });
+
+  defineTool(ctx, {
+    name: "undo_action",
+    description:
+      "Macht eine frühere Änderung über Mac MCP rückgängig: verschobene Dateien/Mails/Notizen zurückverschieben, Datei aus dem Papierkorb zurücklegen, " +
+      "gelesen/Fähnchen/erledigt zurücksetzen, gerade angelegte Termine/Erinnerungen/Notizen wieder löschen. " +
+      "Ohne id: die neueste noch nicht zurückgenommene Aktion. Welche Einträge umkehrbar sind, zeigt get_audit_log (undo); Tools geben dafür auch undo_id zurück.",
+    kind: "destructive",
+    input: { id: z.string().optional().describe("ID aus get_audit_log bzw. undo_id aus dem Tool-Ergebnis") },
+    handler: async (a) => {
+      const entry = findUndoable(a.id);
+      const module = UNDO_MODULE[entry.undo.action];
+      if (ctx.readonlyModules?.includes(module)) {
+        throw new Error(`Der Bereich „${module}“ ist in Mac MCP auf „nur lesen“ gestellt; rückgängig machen ist dort nicht erlaubt.`);
+      }
+      const result = await runUndo(entry.undo);
+      return { undone: entry.undo.label, undo_of: entry.id, original: { tool: entry.tool, time: entry.time }, result };
+    },
   });
 
   defineTool(ctx, {

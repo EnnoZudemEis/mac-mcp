@@ -278,9 +278,12 @@ func remindersAction(_ action: String, _ a: Obj) throws -> Any {
   case "complete":
     let r = try findReminder(a.str("id"))
     try checkWritable(r.calendar)
+    let was = r.isCompleted
     r.isCompleted = a.bool("completed") ?? true
     try store.save(r, commit: true)
-    return describe(r)
+    var o = describe(r)
+    o["previous_completed"] = was
+    return o
 
   case "delete":
     let r = try findReminder(a.str("id"))

@@ -32,6 +32,9 @@ Diese Regeln gelten für jede Änderung.
 - **Änderungsprotokoll:** Jede schreibende Aktion (auch fehlgeschlagene) wird als JSON-Zeile in
   `~/Library/Logs/MacMCP/audit.log` (0600) geschrieben. Inhalte wie Mail-Texte stehen dort nur als Länge.
   Abrufbar per `get_audit_log` oder Menü › „Änderungsprotokoll öffnen“. Abschalten: `MAC_MCP_AUDIT=0`.
+- **Rückgängig:** Umkehrbare Aktionen speichern im Protokoll eine Umkehr-Anweisung (nur IDs, Referenzen, Pfade). `undo_action` ist
+  `destructive`, läuft also durch den Bestätigungsdialog, überschreibt beim Zurückverschieben nichts und hält sich an gesperrte Bereiche.
+  Ohne Protokoll (`MAC_MCP_AUDIT=0`) gibt es kein Rückgängig.
 - **iMessage nur lesend:** Die Datenbank `chat.db` wird ausschließlich lesend geöffnet (`mode=ro`). Senden läuft über die Nachrichten-App und ist `destructive`.
 - **Screenshots** werden nur auf Anfrage gemacht, in einem temporären Ordner erzeugt und danach gelöscht (außer bei `save_to`).
 - **Kein endgültiges Löschen von Dateien:** `file_trash` legt in den Papierkorb, `file_move`/`file_copy` mit `overwrite` ebenso.

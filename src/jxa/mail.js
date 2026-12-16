@@ -320,14 +320,16 @@ function run(argv) {
 
     mark_read(a) {
       const m = byRef(a.ref);
+      const was = m.readStatus();
       m.readStatus = a.read === undefined ? true : a.read;
-      return header(m);
+      return Object.assign(header(m), { previous_read: was });
     },
 
     flag(a) {
       const m = byRef(a.ref);
+      const was = m.flaggedStatus();
       m.flaggedStatus = a.flagged === undefined ? true : a.flagged;
-      return header(m);
+      return Object.assign(header(m), { previous_flagged: was });
     },
   };
 

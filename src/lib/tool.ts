@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { writeAudit } from "./audit.js";
 import { askConfirmation, DECISION_ERRORS, describeAction, genericAction } from "./confirm.js";
+import { undoFor } from "./undo.js";
 
 export interface ToolContext {
   server: McpServer;
@@ -98,7 +99,15 @@ export function defineTool<S extends Shape>(ctx: ToolContext, def: ToolDef<S>): 
           }
         }
         const result = await def.handler(args as never);
-        if (audited) writeAudit({ tool: def.name, kind: def.kind, ok: true, args });
+        if (audited) {
+          const undo = undoFor(def.name, args, result);
+          const undoOf = (result as { undo_of?: unknown } | null)?.undo_of;
+          const id = writeAudit({ tool: def.name, kind: def.kind, ok: true, args, ...(undo ? { undo } : {}), ...(typeof undoOf === "string" ? { undo_of: undoOf } : {}) });
+          // Dem Agenten sagen, dass und wie sich die Aktion zurücknehmen lässt.
+          if (undo && id && result && typeof result === "object" && !(result instanceof ToolContent) && !Array.isArray(result)) {
+            Object.assign(result as object, { undo_id: id });
+          }
+        }
         if (result instanceof ToolContent) {
           const content = result.parts.map((p) =>
             p.type === "text" && def.untrusted ? { ...p, text: wrapUntrusted(def.name, p.text) } : p,

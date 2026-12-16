@@ -1,6 +1,7 @@
 import net from "node:net";
 import { runHelper } from "./helper.js";
 import { runJxa } from "./jxa.js";
+import { findUndoable } from "./undo.js";
 
 /**
  * Bestätigung durch den Nutzer vor destruktiven Aktionen (Senden, Löschen, Überschreiben, Ausführen).
@@ -91,6 +92,10 @@ export async function describeAction(tool: string, a: Args): Promise<ConfirmRequ
       const shown = cells.slice(0, 8).map((c) => `${str(c.cell)} = ${c.formula !== undefined ? str(c.formula) : preview(c.value ?? "(leer)", 60)}`);
       if (cells.length > 8) shown.push(`… und ${cells.length - 8} weitere Zellen`);
       return req("Excel-Zellen überschreiben", [`Datei: ${str(a.path)}`, `Blatt: ${str(a.sheet)}`, ...shown]);
+    }
+    case "undo_action": {
+      const e = findUndoable(a.id === undefined ? undefined : str(a.id));
+      return req("Rückgängig machen", [e.undo.label, `Ursprüngliche Aktion: ${e.tool} am ${new Date(e.time).toLocaleString("de-DE")}`]);
     }
     case "file_trash":
       return req("In den Papierkorb legen", [`Pfad: ${str(a.path)}`]);

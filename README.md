@@ -61,7 +61,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 | `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR` | Pfade zu Helfer und JXA-Skripten (setzt die App) |
 
 
-## Tools (89)
+## Tools (90)
 
 - **Überblick:** daily_brief (Termine, fällige/überfällige Erinnerungen, ungelesene Mails und iMessages in einem Aufruf)
 - **Mail:** list_email_accounts, list_email_folders, list_emails, read_email, search_emails, get_email_thread, save_attachment, create_draft, send_email, reply_email, forward_email, move_email, delete_email, create_email_folder, mark_email_read, flag_email
@@ -75,10 +75,11 @@ Im Entwicklungsmodus per Umgebungsvariable:
 - **Safari (nur lesend):** safari_list_tabs, safari_history, safari_bookmarks, safari_reading_list
 - **Fotos:** list_photo_albums, search_photos (Zeitraum, Album, Favoriten, Typ, Ort), get_photo (Bild geht direkt an Claude), export_photo
 - **Bildschirm:** list_windows, screenshot_capture (Bild geht direkt an Claude)
-- **System:** get_datetime, get_system_status (Akku, WLAN, Lautstärke, Dunkelmodus, Speicher), system_set, show_notification, clipboard_read, clipboard_write, get_audit_log, shortcuts_list, shortcuts_run, music_now_playing, music_control
+- **System:** get_datetime, get_system_status (Akku, WLAN, Lautstärke, Dunkelmodus, Speicher), system_set, show_notification, clipboard_read, clipboard_write, get_audit_log, undo_action, shortcuts_list, shortcuts_run, music_now_playing, music_control
 
 Vor Senden, Löschen, Überschreiben und Kurzbefehlen fragt Mac MCP in einem eigenen Dialog nach (abschaltbar im Menü, siehe docs/security.md).
-Jedes dieser Tools kennt `preview: true`: Dann beschreibt es nur, was passieren würde (Empfänger, Ziel, Inhalt), und führt nichts aus.
+Viele Änderungen lassen sich mit `undo_action` zurücknehmen (verschobene Dateien, Mails und Notizen, Papierkorb, gelesen/Fähnchen/erledigt, gerade angelegte Termine, Erinnerungen und Notizen).
+Jedes destruktive Tool kennt `preview: true`: Dann beschreibt es nur, was passieren würde (Empfänger, Ziel, Inhalt), und führt nichts aus.
 
 Mails werden über eine Referenz `Konto/Ordner/ID` angesprochen, die list_emails und search_emails liefern.
 `list_emails` und `search_emails` filtern mit `since`/`before` nach Datum. Alle Zeitangaben kommen in lokaler Zeit mit Offset.

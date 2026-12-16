@@ -111,8 +111,9 @@ function run(argv) {
     move(a) {
       const n = findNote(a.id);
       const target = findFolder(a.folder);
+      const from = n.container().name();
       app.move(n, { to: target });
-      return { moved: true, id: a.id, name: n.name(), folder: target.name() };
+      return { moved: true, id: a.id, name: n.name(), folder: target.name(), from_folder: from };
     },
 
     delete(a) {

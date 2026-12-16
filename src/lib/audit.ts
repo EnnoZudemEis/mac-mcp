@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import type { UndoSpec } from "./undo.js";
 
 /** Protokoll aller schreibenden Aktionen: eine JSON-Zeile pro Aufruf. */
 export function auditPath(env: NodeJS.ProcessEnv = process.env): string {
@@ -27,16 +29,23 @@ export function redact(value: unknown, key = ""): unknown {
 }
 
 export interface AuditEntry {
+  /** Kurze ID, z. B. für undo_action. */
+  id?: string;
   time: string;
   tool: string;
   kind: string;
   ok: boolean;
   args: unknown;
   error?: string;
+  /** Umkehr-Anweisung (nur IDs, Referenzen, Pfade; keine Inhalte). */
+  undo?: UndoSpec;
+  /** Bei undo_action: ID des rückgängig gemachten Eintrags. */
+  undo_of?: string;
 }
 
-export function writeAudit(entry: Omit<AuditEntry, "time" | "args"> & { args: unknown }, env = process.env): void {
-  if (env.MAC_MCP_AUDIT === "0") return;
+export function writeAudit(entry: Omit<AuditEntry, "time" | "args" | "id"> & { args: unknown }, env = process.env): string | undefined {
+  if (env.MAC_MCP_AUDIT === "0") return undefined;
+  const id = randomUUID().slice(0, 8);
   const file = auditPath(env);
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
@@ -45,10 +54,12 @@ export function writeAudit(entry: Omit<AuditEntry, "time" | "args"> & { args: un
     } catch {
       /* Datei existiert noch nicht */
     }
-    const line: AuditEntry = { time: new Date().toISOString(), ...entry, args: redact(entry.args) };
+    const line: AuditEntry = { id, time: new Date().toISOString(), ...entry, args: redact(entry.args) };
     fs.appendFileSync(file, JSON.stringify(line) + "\n", { mode: 0o600 });
+    return id;
   } catch {
     /* Protokollfehler dürfen die Aktion nie verhindern */
+    return undefined;
   }
 }
 
