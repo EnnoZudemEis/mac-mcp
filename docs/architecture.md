@@ -54,7 +54,7 @@ Jedes Skript hat `function run(argv)` mit einem Handler-Objekt `H`. Ergebnis als
 `mapOsascriptError()` übersetzt bekannte Codes (z. B. -1743 = Automation-Freigabe fehlt).
 
 **Helfer:** `mac-mcp-helper <bereich.aktion> '<json>'` → JSON auf stdout. Bei Fehlern `{"error":"…"}` auf stderr und Exit-Code 1.
-Bereiche: `reminders.*`, `calendar.*` (inkl. Wiederholungen), `contacts.*`, `messages.*` (chat.db nur lesend), `photos.*` (PhotoKit), `safari.*` (History.db, Bookmarks.plist, nur lesend),
+Bereiche: `reminders.*`, `calendar.*` (inkl. Wiederholungen), `contacts.*`, `messages.*` (chat.db nur lesend), `photos.*` (PhotoKit), `safari.*` (History.db, Bookmarks.plist, nur lesend), `voicememos.*`/`speech.*` (Sprachmemos, Transkription auf dem Gerät),
 `files.pdf_text` (mit Texterkennung über Vision)/`files.ocr_image`/`files.trash`, `system.windows`/`system.screen_access`.
 
 **Bestätigung:** Vor `destructive`-Tools beschreibt `describeAction()` (`src/lib/confirm.ts`) die Aktion (Empfänger, Betreff, Textvorschau,

@@ -9,6 +9,7 @@ import Foundation
 import ImageIO
 import PDFKit
 import Photos
+import Speech
 import SQLite3
 import Vision
 
@@ -1261,6 +1262,132 @@ func safariAction(_ action: String, _ a: Obj) throws -> Any {
   }
 }
 
+// MARK: - Sprachmemos und Transkription (Speech, nur auf dem Gerät)
+
+let voiceMemoDirs = [
+  homeDir + "/Library/Group Containers/group.com.apple.VoiceMemos.shared/Recordings",
+  homeDir + "/Library/Application Support/com.apple.voicememos/Recordings",
+]
+
+struct VoiceMemo {
+  let id: String
+  let title: String
+  let date: Date?
+  let duration: Double
+  let path: String
+  var obj: Obj {
+    ["id": id, "title": title, "date": out(date), "duration_seconds": (duration * 10).rounded() / 10,
+     "file": (path as NSString).lastPathComponent]
+  }
+}
+
+func voiceMemos() throws -> [VoiceMemo] {
+  guard let dir = voiceMemoDirs.first(where: { FileManager.default.fileExists(atPath: $0) }) else {
+    throw HelperError("Keine Sprachmemos gefunden. Ist die App Sprachmemos eingerichtet? Sonst fehlt der Festplattenvollzugriff für „Mac MCP“.")
+  }
+  let denied = fullDiskMessage("die Sprachmemos")
+  let dbPath = dir + "/CloudRecordings.db"
+  if FileManager.default.fileExists(atPath: dbPath) {
+    let db = try SQLiteDB(path: dbPath, probeTable: "ZCLOUDRECORDING", denied: denied)
+    var cols = Set<String>()
+    try db.query("PRAGMA table_info(ZCLOUDRECORDING)") { st in if let n = colText(st, 1) { cols.insert(n) } }
+    guard cols.contains("ZPATH") else { throw HelperError("Unbekanntes Format der Sprachmemos-Datenbank.") }
+    let titleParts = ["ZCUSTOMLABEL", "ZENCRYPTEDTITLE"].filter(cols.contains).map { "NULLIF(\($0), '')" }
+    let title = titleParts.isEmpty ? "''" : "COALESCE(\(titleParts.joined(separator: ", ")), '')"
+    let id = cols.contains("ZUNIQUEID") ? "COALESCE(ZUNIQUEID, CAST(Z_PK AS TEXT))" : "CAST(Z_PK AS TEXT)"
+    let date = cols.contains("ZDATE") ? "ZDATE" : "NULL"
+    let dur = cols.contains("ZDURATION") ? "ZDURATION" : "0"
+    let notDeleted = cols.contains("ZEVICTIONDATE") ? "WHERE ZEVICTIONDATE IS NULL" : ""
+    var memos: [VoiceMemo] = []
+    try db.query("SELECT \(id), \(title), \(date), \(dur), ZPATH FROM ZCLOUDRECORDING \(notDeleted) ORDER BY \(date) DESC") { st in
+      guard let p = colText(st, 4), !p.isEmpty else { return }
+      let full = p.hasPrefix("/") ? p : dir + "/" + p
+      let d = sqlite3_column_type(st, 2) == SQLITE_NULL ? nil : Date(timeIntervalSinceReferenceDate: sqlite3_column_double(st, 2))
+      memos.append(VoiceMemo(id: colText(st, 0) ?? "", title: colText(st, 1) ?? "", date: d,
+                             duration: sqlite3_column_double(st, 3), path: full))
+    }
+    return memos
+  }
+  // Ältere Ablage ohne Datenbank: Audiodateien direkt.
+  guard let files = try? FileManager.default.contentsOfDirectory(atPath: dir) else { throw HelperError(denied) }
+  return files.filter { $0.hasSuffix(".m4a") || $0.hasSuffix(".qta") }.map { f in
+    let full = dir + "/" + f
+    let attrs = try? FileManager.default.attributesOfItem(atPath: full)
+    return VoiceMemo(id: f, title: (f as NSString).deletingPathExtension, date: attrs?[.creationDate] as? Date,
+                     duration: 0, path: full)
+  }.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+}
+
+func transcribe(_ url: URL, language: String?) throws -> Obj {
+  guard FileManager.default.isReadableFile(atPath: url.path) else { throw HelperError("Audiodatei nicht lesbar: \(url.path)") }
+  var status = SFSpeechRecognizer.authorizationStatus()
+  if status == .notDetermined {
+    let sem = DispatchSemaphore(value: 0)
+    SFSpeechRecognizer.requestAuthorization { s in status = s; sem.signal() }
+    sem.wait()
+  }
+  guard status == .authorized else {
+    throw HelperError("Keine Freigabe für Spracherkennung. Bitte in Systemeinstellungen › Datenschutz & Sicherheit › Spracherkennung „Mac MCP“ aktivieren.")
+  }
+  let lang = language ?? "de-DE"
+  guard let rec = SFSpeechRecognizer(locale: Locale(identifier: lang)) else {
+    throw HelperError("Sprache wird von der Spracherkennung nicht unterstützt: \(lang)")
+  }
+  guard rec.supportsOnDeviceRecognition else {
+    throw HelperError("Für \(lang) gibt es keine Spracherkennung auf dem Gerät. In Systemeinstellungen › Tastatur › Diktat die Sprache hinzufügen, damit das Sprachmodell geladen wird.")
+  }
+  rec.queue = OperationQueue()  // Rückrufe nicht auf dem (blockierten) Hauptthread
+  let req = SFSpeechURLRecognitionRequest(url: url)
+  req.requiresOnDeviceRecognition = true
+  req.shouldReportPartialResults = false
+  req.addsPunctuation = true
+  var final: SFSpeechRecognitionResult?
+  var failure: Error?
+  let done = DispatchSemaphore(value: 0)
+  let task = rec.recognitionTask(with: req) { r, e in
+    if let r = r, r.isFinal { final = r; done.signal() } else if let e = e { failure = e; done.signal() }
+  }
+  if done.wait(timeout: .now() + 1500) == .timedOut {
+    task.cancel()
+    throw HelperError("Transkription dauert zu lange (über 25 Minuten) und wurde abgebrochen.")
+  }
+  if let r = final {
+    let segs = r.bestTranscription.segments
+    return ["text": r.bestTranscription.formattedString, "language": lang,
+            "seconds_transcribed": ((segs.last.map { $0.timestamp + $0.duration } ?? 0) * 10).rounded() / 10]
+  }
+  let msg = failure?.localizedDescription ?? "unbekannter Fehler"
+  if msg.lowercased().contains("no speech") { return ["text": "", "language": lang, "note": "Keine Sprache erkannt."] }
+  throw HelperError("Transkription fehlgeschlagen: \(msg)")
+}
+
+func voiceMemoAction(_ action: String, _ a: Obj) throws -> Any {
+  switch action {
+  case "list":
+    var memos = try voiceMemos()
+    if let q = a.str("query")?.lowercased(), !q.isEmpty { memos = memos.filter { $0.title.lowercased().contains(q) } }
+    if let s = a.str("since") { let d = try parseDate(s).0; memos = memos.filter { ($0.date ?? .distantPast) >= d } }
+    let limit = a.int("limit") ?? 30
+    return ["total": memos.count, "memos": memos.prefix(limit).map(\.obj)] as Obj
+  case "transcribe":
+    guard let id = a.str("id") else { throw HelperError("id fehlt") }
+    guard let m = try voiceMemos().first(where: { $0.id == id }) else { throw HelperError("Sprachmemo nicht gefunden: \(id)") }
+    var o = try transcribe(URL(fileURLWithPath: m.path), language: a.str("language"))
+    o["memo"] = m.obj
+    return o
+  default: throw HelperError("Unbekannte Aktion: voicememos.\(action)")
+  }
+}
+
+func speechAction(_ action: String, _ a: Obj) throws -> Any {
+  switch action {
+  case "transcribe":
+    guard let p = a.str("path") else { throw HelperError("path fehlt") }
+    return try transcribe(URL(fileURLWithPath: p), language: a.str("language"))
+  default: throw HelperError("Unbekannte Aktion: speech.\(action)")
+  }
+}
+
 let argv = CommandLine.arguments
 guard argv.count >= 2 else { fail("Aufruf: mac-mcp-helper <bereich.aktion> '<json>'") }
 let parts = argv[1].split(separator: ".", maxSplits: 1).map(String.init)
@@ -1283,6 +1410,8 @@ do {
   case "system": result = try systemAction(parts[1], args)
   case "photos": result = try photosAction(parts[1], args)
   case "safari": result = try safariAction(parts[1], args)
+  case "voicememos": result = try voiceMemoAction(parts[1], args)
+  case "speech": result = try speechAction(parts[1], args)
   default: fail("Unbekannter Bereich: \(parts[0])")
   }
   let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])

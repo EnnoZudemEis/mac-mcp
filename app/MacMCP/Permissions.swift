@@ -3,6 +3,7 @@ import Contacts
 import CoreGraphics
 import CoreServices
 import EventKit
+import Speech
 import Foundation
 import Photos
 
@@ -20,7 +21,7 @@ enum PermissionState: Equatable {
 }
 
 struct PermissionItem: Identifiable {
-  enum Kind { case reminders, calendar, contacts, photos, automation(bundleID: String), fullDisk, screenRecording }
+  enum Kind { case reminders, calendar, contacts, photos, speech, automation(bundleID: String), fullDisk, screenRecording }
   let id: String
   let title: String
   let detail: String
@@ -37,6 +38,7 @@ struct PermissionItem: Identifiable {
     case .calendar: anchor = "Privacy_Calendars"
     case .contacts: anchor = "Privacy_Contacts"
     case .photos: anchor = "Privacy_Photos"
+    case .speech: anchor = "Privacy_SpeechRecognition"
     case .automation: anchor = "Privacy_Automation"
     case .fullDisk: anchor = "Privacy_AllFiles"
     case .screenRecording: anchor = "Privacy_ScreenCapture"
@@ -55,9 +57,10 @@ final class Permissions: ObservableObject {
     .init(id: "mail", title: "Mail", detail: "Apple Mail steuern (Automation)", kind: .automation(bundleID: "com.apple.mail")),
     .init(id: "notes", title: "Notizen", detail: "Notizen steuern (Automation)", kind: .automation(bundleID: "com.apple.Notes")),
     .init(id: "addressbook", title: "Kontakte-App", detail: "Kontakte-App steuern (Automation)", kind: .automation(bundleID: "com.apple.AddressBook")),
-    .init(id: "fulldisk", title: "Festplattenvollzugriff", detail: "iMessage/SMS, Safari-Verlauf und -Lesezeichen lesen", kind: .fullDisk, optional: true),
+    .init(id: "fulldisk", title: "Festplattenvollzugriff", detail: "iMessage/SMS, Safari-Verlauf, Sprachmemos lesen", kind: .fullDisk, optional: true),
     .init(id: "messages", title: "Nachrichten", detail: "iMessage senden (Automation)", kind: .automation(bundleID: "com.apple.MobileSMS"), optional: true),
     .init(id: "photos", title: "Fotos", detail: "Fotos suchen und anzeigen", kind: .photos, optional: true),
+    .init(id: "speech", title: "Spracherkennung", detail: "Sprachmemos und Audio in Text umwandeln", kind: .speech, optional: true),
     .init(id: "screen", title: "Bildschirmaufnahme", detail: "Screenshots und Fenstertitel", kind: .screenRecording, optional: true),
     .init(id: "safari", title: "Safari", detail: "Offene Tabs lesen (Automation)", kind: .automation(bundleID: "com.apple.Safari"), optional: true),
     .init(id: "music", title: "Musik", detail: "Musik steuern", kind: .automation(bundleID: "com.apple.Music"), optional: true),
@@ -93,6 +96,12 @@ final class Permissions: ObservableObject {
     case .photos:
       if PHPhotoLibrary.authorizationStatus(for: .readWrite) == .notDetermined {
         _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+      } else { NSWorkspace.shared.open(item.settingsURL) }
+    case .speech:
+      if SFSpeechRecognizer.authorizationStatus() == .notDetermined {
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+          SFSpeechRecognizer.requestAuthorization { _ in c.resume() }
+        }
       } else { NSWorkspace.shared.open(item.settingsURL) }
     case .automation(let bundleID):
       if currentState(item.kind) == .denied {
@@ -132,6 +141,12 @@ final class Permissions: ObservableObject {
       switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
       case .authorized: return .granted
       case .limited: return .unknown("Nur ausgewählte Fotos")
+      case .notDetermined: return .notDetermined
+      default: return .denied
+      }
+    case .speech:
+      switch SFSpeechRecognizer.authorizationStatus() {
+      case .authorized: return .granted
       case .notDetermined: return .notDetermined
       default: return .denied
       }

@@ -35,6 +35,8 @@
 	<string>Mac MCP liest und erstellt Erinnerungen, wenn Claude dich darum bittet.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Mac MCP liest und erstellt Termine, wenn Claude dich darum bittet.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Mac MCP wandelt Sprachmemos und Audiodateien in Text um, wenn du darum bittest. Die Erkennung läuft auf diesem Mac.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Mac MCP sucht Fotos und zeigt sie Claude, wenn du darum bittest. Fotos werden nicht verändert.</string>
 	<key>NSContactsUsageDescription</key>

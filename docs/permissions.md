@@ -15,6 +15,8 @@ Ein Klick auf „Erlauben“ löst den macOS-Dialog aus. Bei bereits abgelehnten
 | Dateien | Dateisystem | macOS fragt beim ersten Zugriff auf Schreibtisch, Dokumente, Downloads |
 | iMessage lesen (optional) | SQLite, nur lesend | Datenschutz & Sicherheit › Festplattenvollzugriff › Mac MCP, danach App neu starten |
 | Safari-Verlauf, Lesezeichen, Leseliste (optional) | `History.db` (SQLite) und `Bookmarks.plist`, nur lesend | wie iMessage: Festplattenvollzugriff |
+| Sprachmemos (optional) | `CloudRecordings.db`, nur lesend | wie iMessage: Festplattenvollzugriff |
+| Spracherkennung (optional) | Speech-Framework, nur auf dem Gerät | Datenschutz & Sicherheit › Spracherkennung › Mac MCP; Sprache unter Tastatur › Diktat hinzufügen |
 | Safari-Tabs (optional) | Apple Events | Datenschutz & Sicherheit › Automation › Mac MCP › Safari |
 | iMessage senden (optional) | Apple Events | Automation › Mac MCP › Nachrichten |
 | Fotos (optional) | PhotoKit, nur lesend (Export kopiert Originale) | Datenschutz & Sicherheit › Fotos › Mac MCP: Voller Zugriff |
@@ -37,6 +39,7 @@ oder die Entscheidung zurücksetzen:
 tccutil reset Calendar io.github.ennozudemeis.macmcp
 tccutil reset Reminders io.github.ennozudemeis.macmcp
 tccutil reset AddressBook io.github.ennozudemeis.macmcp
+tccutil reset SpeechRecognition io.github.ennozudemeis.macmcp
 tccutil reset Photos io.github.ennozudemeis.macmcp
 tccutil reset AppleEvents io.github.ennozudemeis.macmcp
 ```
