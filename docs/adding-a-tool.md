@@ -57,7 +57,9 @@ Dann das Tool in README.md (Tool-Liste) eintragen und bei Bedarf in `test/server
 ## Checkliste
 
 - [ ] `kind` korrekt (Senden/Löschen/Überschreiben = `destructive`)
-- [ ] Bei `destructive`: in `describeAction()` (`src/lib/confirm.ts`) eine verständliche Beschreibung für den Bestätigungsdialog ergänzen
+- [ ] Bei `destructive`: in `describeAction()` (`src/lib/confirm.ts`) eine verständliche Beschreibung für den Bestätigungsdialog ergänzen.
+  Sie dient auch als Ergebnis des Testlaufs (`preview: true`), den `defineTool` automatisch ergänzt.
+- [ ] Schreibt das Tool in Kalender oder Erinnerungen: im Helfer `checkWritable(calendar)` aufrufen
 - [ ] Keine Werte per String-Verkettung in Skriptcode oder Shell-Befehle
 - [ ] Dateipfade über `resolveAllowed()`
 - [ ] `limit` bei allem, was Listen liefert

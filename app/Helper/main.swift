@@ -149,6 +149,27 @@ func applyRepeat(_ item: EKCalendarItem, _ a: Obj) throws {
   item.addRecurrenceRule(try parseRecurrence(a["repeat"]))
 }
 
+// MARK: - Schreibrechte pro Kalender/Liste
+
+/// Von Mac MCP freigegebene Kalender bzw. Listen (IDs aus den App-Einstellungen). nil = alle.
+func allowedCalendarIDs(_ type: EKEntityType) -> Set<String>? {
+  let key = type == .event ? "MAC_MCP_WRITE_CALENDARS" : "MAC_MCP_WRITE_REMINDER_LISTS"
+  guard let raw = ProcessInfo.processInfo.environment[key], !raw.isEmpty else { return nil }
+  return Set(raw.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) })
+}
+
+func mcpMayWrite(_ cal: EKCalendar) -> Bool {
+  allowedCalendarIDs(cal.allowedEntityTypes.contains(.event) ? .event : .reminder)?.contains(cal.calendarIdentifier) ?? true
+}
+
+/// Bricht ab, wenn Mac MCP in diesem Kalender bzw. dieser Liste nichts ändern darf.
+func checkWritable(_ cal: EKCalendar) throws {
+  guard mcpMayWrite(cal) else {
+    let what = cal.allowedEntityTypes.contains(.event) ? "im Kalender" : "in der Liste"
+    throw HelperError("Mac MCP darf \(what) „\(cal.title)“ nichts ändern. Freigegebene Ziele zeigt list_calendars bzw. list_reminder_lists (writable: true); ändern lässt sich das in Mac MCP › Einstellungen › Schreibrechte.")
+  }
+}
+
 // MARK: - Reminders
 
 func fetchReminders(_ pred: NSPredicate) -> [EKReminder] {
@@ -198,7 +219,7 @@ func remindersAction(_ action: String, _ a: Obj) throws -> Any {
     open.forEach { counts[$0.calendar.calendarIdentifier, default: 0] += 1 }
     return store.calendars(for: .reminder).map {
       ["name": $0.title, "id": $0.calendarIdentifier, "account": $0.source.title,
-       "open": counts[$0.calendarIdentifier] ?? 0, "writable": $0.allowsContentModifications] as Obj
+       "open": counts[$0.calendarIdentifier] ?? 0, "writable": $0.allowsContentModifications && mcpMayWrite($0)] as Obj
     }
 
   case "list":
@@ -225,6 +246,7 @@ func remindersAction(_ action: String, _ a: Obj) throws -> Any {
     if let p = a.int("priority") { r.priority = p }
     guard let cal = try calendars(.reminder, named: a.str("list"))?.first ?? store.defaultCalendarForNewReminders()
     else { throw HelperError("Keine Standardliste für Erinnerungen gefunden.") }
+    try checkWritable(cal)
     r.calendar = cal
     if let due = a.str("due") { try setDue(r, due) }
     if a.has("repeat") && !a.isNull("repeat") && r.dueDateComponents == nil {
@@ -236,12 +258,13 @@ func remindersAction(_ action: String, _ a: Obj) throws -> Any {
 
   case "update":
     let r = try findReminder(a.str("id"))
+    try checkWritable(r.calendar)
     if let v = a.str("name") { r.title = v }
     if a.has("body") { r.notes = a.str("body") }
     if a.isNull("due") { r.dueDateComponents = nil; r.alarms?.forEach { r.removeAlarm($0) } }
     else if let due = a.str("due") { try setDue(r, due) }
     if let p = a.int("priority") { r.priority = p }
-    if let l = try calendars(.reminder, named: a.str("list"))?.first { r.calendar = l }
+    if let l = try calendars(.reminder, named: a.str("list"))?.first { try checkWritable(l); r.calendar = l }
     if a.has("repeat") && !a.isNull("repeat") && r.dueDateComponents == nil {
       throw HelperError("Eine wiederkehrende Erinnerung braucht ein Fälligkeitsdatum (due).")
     }
@@ -254,18 +277,23 @@ func remindersAction(_ action: String, _ a: Obj) throws -> Any {
 
   case "complete":
     let r = try findReminder(a.str("id"))
+    try checkWritable(r.calendar)
     r.isCompleted = a.bool("completed") ?? true
     try store.save(r, commit: true)
     return describe(r)
 
   case "delete":
     let r = try findReminder(a.str("id"))
+    try checkWritable(r.calendar)
     let info = describe(r)
     try store.remove(r, commit: true)
     return ["deleted": true, "reminder": info] as Obj
 
   case "create_list":
     guard let name = a.str("name"), !name.isEmpty else { throw HelperError("name fehlt") }
+    if allowedCalendarIDs(.reminder) != nil {
+      throw HelperError("Neue Listen sind nicht erlaubt, weil Mac MCP nur in ausgewählten Listen schreiben darf (Einstellungen › Schreibrechte).")
+    }
     guard let source = store.defaultCalendarForNewReminders()?.source else { throw HelperError("Kein Konto für Erinnerungen gefunden.") }
     let cal = EKCalendar(for: .reminder, eventStore: store)
     cal.title = name
@@ -342,6 +370,7 @@ func applyEventFields(_ e: EKEvent, _ a: Obj, creating: Bool) throws {
   }
   if let cal = try calendars(.event, named: a.str("calendar"))?.first {
     guard cal.allowsContentModifications else { throw HelperError("Kalender \(cal.title) ist schreibgeschützt.") }
+    try checkWritable(cal)
     e.calendar = cal
   }
   if e.endDate < e.startDate { throw HelperError("Ende liegt vor dem Beginn.") }
@@ -354,7 +383,7 @@ func calendarAction(_ action: String, _ a: Obj) throws -> Any {
   case "calendars":
     return store.calendars(for: .event).map {
       ["name": $0.title, "id": $0.calendarIdentifier, "account": $0.source.title,
-       "writable": $0.allowsContentModifications] as Obj
+       "writable": $0.allowsContentModifications && mcpMayWrite($0)] as Obj
     }
 
   case "events":
@@ -380,17 +409,20 @@ func calendarAction(_ action: String, _ a: Obj) throws -> Any {
     guard let cal = store.defaultCalendarForNewEvents else { throw HelperError("Kein Standardkalender.") }
     e.calendar = cal
     try applyEventFields(e, a, creating: true)
+    try checkWritable(e.calendar)
     try store.save(e, span: .thisEvent, commit: true)
     return describe(e, full: true)
 
   case "update":
     let e = try findEvent(a)
+    try checkWritable(e.calendar)
     try applyEventFields(e, a, creating: false)
     try store.save(e, span: span(a), commit: true)
     return describe(e, full: true)
 
   case "delete":
     let e = try findEvent(a)
+    try checkWritable(e.calendar)
     let info = describe(e)
     try store.remove(e, span: span(a), commit: true)
     return ["deleted": true, "event": info] as Obj

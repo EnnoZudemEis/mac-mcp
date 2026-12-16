@@ -1,14 +1,24 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { z } from "zod";
+import { z } from "zod";
 import { writeAudit } from "./audit.js";
-import { askConfirmation, DECISION_ERRORS, describeAction } from "./confirm.js";
+import { askConfirmation, DECISION_ERRORS, describeAction, genericAction } from "./confirm.js";
 
 export interface ToolContext {
   server: McpServer;
   readonly: boolean;
   /** Socket der Menüleisten-App für Bestätigungsdialoge vor destruktiven Aktionen (fehlt = keine Rückfrage). */
   confirmSocket?: string;
+  /** Bereich, den das Modul gerade registriert (mail, calendar, …). */
+  module?: string;
+  /** Bereiche, in denen nur lesende Tools angeboten werden (MAC_MCP_READONLY_MODULES). */
+  readonlyModules?: string[];
 }
+
+/** Zusätzlicher Parameter jedes destruktiven Tools: zeigt, was passieren würde, ohne es auszuführen. */
+export const PREVIEW_PARAM = z
+  .boolean()
+  .optional()
+  .describe("true = Testlauf: nur beschreiben, was passieren würde (Empfänger, Ziel, Inhalt), nichts ausführen.");
 
 type Shape = Record<string, z.ZodType>;
 
@@ -53,12 +63,14 @@ export function wrapUntrusted(tool: string, text: string): string {
 
 /** Register a tool with uniform annotations, read-only filtering, audit log and error handling. */
 export function defineTool<S extends Shape>(ctx: ToolContext, def: ToolDef<S>): void {
-  if (ctx.readonly && def.kind !== "read") return;
+  const moduleReadonly = !!ctx.module && !!ctx.readonlyModules?.includes(ctx.module);
+  if ((ctx.readonly || moduleReadonly) && def.kind !== "read") return;
+  const destructive = def.kind === "destructive";
   ctx.server.registerTool(
     def.name,
     {
       description: def.description,
-      inputSchema: def.input ?? ({} as S),
+      inputSchema: (destructive ? { ...def.input, preview: PREVIEW_PARAM } : (def.input ?? {})) as S,
       annotations: {
         readOnlyHint: def.kind === "read",
         destructiveHint: def.kind === "destructive",
@@ -66,17 +78,26 @@ export function defineTool<S extends Shape>(ctx: ToolContext, def: ToolDef<S>): 
       },
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (async (args: any) => {
+    (async (rawArgs: any) => {
+      const { preview, ...args } = rawArgs ?? {};
+      if (destructive && preview === true) {
+        try {
+          return { content: [{ type: "text" as const, text: toText(await previewAction(ctx, def.name, args)) }] };
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          return { isError: true, content: [{ type: "text" as const, text: `Fehler in ${def.name}: ${msg}` }] };
+        }
+      }
       const audited = def.kind !== "read";
       try {
-        if (def.kind === "destructive" && ctx.confirmSocket) {
-          const req = await describeAction(def.name, args ?? {});
+        if (destructive && ctx.confirmSocket) {
+          const req = await describeAction(def.name, args);
           if (req) {
             const decision = await askConfirmation(ctx.confirmSocket, req);
             if (decision !== "allow") throw new Error(DECISION_ERRORS[decision]);
           }
         }
-        const result = await def.handler(args ?? {});
+        const result = await def.handler(args as never);
         if (audited) writeAudit({ tool: def.name, kind: def.kind, ok: true, args });
         if (result instanceof ToolContent) {
           const content = result.parts.map((p) =>
@@ -93,4 +114,20 @@ export function defineTool<S extends Shape>(ctx: ToolContext, def: ToolDef<S>): 
       }
     }) as never,
   );
+}
+
+/** Testlauf eines destruktiven Tools: beschreibt die Aktion, führt nichts aus und protokolliert nichts. */
+async function previewAction(ctx: ToolContext, tool: string, args: Record<string, unknown>) {
+  const req = await describeAction(tool, args);
+  const shown = req ?? genericAction(tool, args);
+  return {
+    preview: true,
+    executed: false,
+    action: shown.title,
+    details: shown.details,
+    needs_confirmation: !!req && !!ctx.confirmSocket,
+    note:
+      "Testlauf: Es wurde nichts ausgeführt. Zum Ausführen dasselbe Tool ohne preview aufrufen" +
+      (req && ctx.confirmSocket ? "; der Nutzer muss dann im Dialog von Mac MCP zustimmen." : "."),
+  };
 }

@@ -12,6 +12,12 @@ Diese Regeln gelten für jede Änderung.
   sodass keine Datei von außerhalb des erlaubten Bereichs per Mail verschickt werden kann.
 - **Gefährliche Aktionen markiert:** `destructiveHint` für Senden, Löschen, Überschreiben und Kurzbefehle ausführen.
   Clients wie Claude Code fragen dann nach. `MAC_MCP_READONLY=1` entfernt alle schreibenden Tools.
+- **Schreibrechte pro Bereich:** In der App (Einstellungen › Schreibrechte) lassen sich einzelne Bereiche auf „nur lesen“ stellen
+  (`MAC_MCP_READONLY_MODULES`); deren schreibende Tools werden gar nicht erst angeboten. Für Kalender und Erinnerungen lässt sich
+  zusätzlich eine Auswahl einzelner Kalender bzw. Listen freigeben. Das prüft der Helfer am tatsächlichen Ziel (auch beim Verschieben
+  und beim Standardkalender), nicht anhand der Argumente.
+- **Testlauf:** Destruktive Tools nehmen `preview: true` an und liefern dann nur die Beschreibung aus `describeAction()`,
+  ohne Dialog, Ausführung oder Protokolleintrag.
 - **Bestätigungsdialog in der App:** Vor Senden, Löschen, Überschreiben und Kurzbefehlen zeigt Mac MCP einen eigenen Dialog
   mit Empfängern, Betreff, Textvorschau bzw. dem Titel des betroffenen Eintrags. Eine Anweisung in einer Mail kann diesen Dialog
   nicht bestätigen. Ohne Antwort wird nach 2 Minuten abgelehnt; ist die App nicht erreichbar, ebenfalls (fail closed).

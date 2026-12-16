@@ -16,6 +16,9 @@ final class AppState: ObservableObject {
   @Published var autoLaunch = Settings.autoLaunch
   @Published var confirmDestructive = Settings.confirmDestructive
   @Published var alwaysAllowedCount = Settings.alwaysAllowed.count
+  @Published var readOnlyModules = Set(Settings.readOnlyModules)
+  @Published var writeCalendars = Settings.writeCalendars.map(Set.init)
+  @Published var writeReminderLists = Settings.writeReminderLists.map(Set.init)
   @Published var clientMessage: String?
   @Published var tab = MainTab.setup
 
@@ -105,6 +108,23 @@ final class AppState: ObservableObject {
   func setConfirmDestructive(_ on: Bool) {
     Settings.confirmDestructive = on
     confirmDestructive = on
+  }
+
+  /// Schreibrechte für einen Bereich (gilt ab der nächsten Client-Verbindung).
+  func setModuleWritable(_ module: String, _ on: Bool) {
+    if on { readOnlyModules.remove(module) } else { readOnlyModules.insert(module) }
+    Settings.readOnlyModules = readOnlyModules.sorted()
+  }
+
+  /// nil = alle Kalender bzw. Listen; sonst nur die angegebenen IDs.
+  func setWriteCalendars(_ ids: Set<String>?) {
+    writeCalendars = ids
+    Settings.writeCalendars = ids.map { $0.sorted() }
+  }
+
+  func setWriteReminderLists(_ ids: Set<String>?) {
+    writeReminderLists = ids
+    Settings.writeReminderLists = ids.map { $0.sorted() }
   }
 
   func resetAlwaysAllowed() {

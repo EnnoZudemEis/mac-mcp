@@ -93,4 +93,48 @@ describe("Bestätigung vor destruktiven Aktionen", () => {
     expect(fs.readFileSync(file, "utf8")).toBe("neu");
     expect(seen.length).toBe(n);
   });
+
+  it("Testlauf (preview) führt nichts aus, fragt nicht und beschreibt das Ziel", async () => {
+    const file = path.join(dir, "test.txt");
+    fs.writeFileSync(file, "alt");
+    const client = await connect({ MAC_MCP_MODULES: "files", MAC_MCP_ROOTS: dir, MAC_MCP_CONFIRM_SOCKET: sockPath });
+    const n = seen.length;
+    const res = await client.callTool({ name: "file_write", arguments: { path: file, content: "neu", overwrite: true, preview: true } });
+    const out = JSON.parse((res.content as { text: string }[])[0].text);
+    expect(out).toMatchObject({ preview: true, executed: false, action: "Datei überschreiben", needs_confirmation: true });
+    expect(fs.readFileSync(file, "utf8")).toBe("alt");
+    expect(seen.length).toBe(n);
+
+    const trash = await client.callTool({ name: "file_trash", arguments: { path: file, preview: true } });
+    expect(JSON.parse((trash.content as { text: string }[])[0].text)).toMatchObject({ action: "In den Papierkorb legen", executed: false });
+    expect(fs.existsSync(file)).toBe(true);
+
+    const append = await client.callTool({ name: "file_write", arguments: { path: file, content: "x", mode: "append", preview: true } });
+    expect(JSON.parse((append.content as { text: string }[])[0].text)).toMatchObject({ needs_confirmation: false, executed: false });
+    expect(fs.readFileSync(file, "utf8")).toBe("alt");
+  });
+
+  it("bietet preview nur bei destruktiven Tools an", async () => {
+    const client = await connect({ MAC_MCP_MODULES: "files" });
+    const { tools } = await client.listTools();
+    const props = (name: string) => Object.keys((tools.find((t) => t.name === name)!.inputSchema.properties ?? {}) as object);
+    expect(props("file_trash")).toContain("preview");
+    expect(props("file_write")).toContain("preview");
+    expect(props("file_move")).not.toContain("preview");
+    expect(props("file_read")).not.toContain("preview");
+  });
+});
+
+describe("Schreibrechte pro Bereich", () => {
+  it("blendet in gesperrten Bereichen nur die schreibenden Tools aus", async () => {
+    const client = await connect({ MAC_MCP_MODULES: "mail,files", MAC_MCP_READONLY_MODULES: "mail" });
+    const names = (await client.listTools()).tools.map((t) => t.name);
+    expect(names).toContain("read_email");
+    expect(names).toContain("search_emails");
+    expect(names).not.toContain("send_email");
+    expect(names).not.toContain("create_draft");
+    expect(names).not.toContain("delete_email");
+    expect(names).toContain("file_write");
+    expect(names).toContain("file_trash");
+  });
 });

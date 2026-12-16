@@ -91,8 +91,16 @@ export async function describeAction(tool: string, a: Args): Promise<ConfirmRequ
     case "shortcuts_run":
       return req("Kurzbefehl ausführen", [`Kurzbefehl: ${str(a.name)}`, `Eingabe: ${preview(a.input, 200)}`]);
     default:
-      return req(`Aktion „${tool}“ ausführen`, Object.entries(a).map(([k, v]) => `${k}: ${preview(typeof v === "string" ? v : JSON.stringify(v), 200)}`));
+      return genericAction(tool, a);
   }
+}
+
+/** Allgemeine Beschreibung: Tool-Name und gekürzte Argumente. */
+export function genericAction(tool: string, a: Args): ConfirmRequest {
+  const details = Object.entries(a)
+    .map(([k, v]) => `${k}: ${preview(typeof v === "string" ? v : JSON.stringify(v), 200)}`)
+    .filter((d) => !/:\s*$/.test(d));
+  return { tool, title: `Aktion „${tool}“ ausführen`, details };
 }
 
 /** Fragt die App über den Bestätigungs-Socket (eine JSON-Zeile hin, eine zurück). */

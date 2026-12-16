@@ -30,6 +30,8 @@ const MODULES = {
   system: registerSystem,
 } as const;
 
+const list = (v?: string) => v?.split(",").map((s) => s.trim()).filter(Boolean);
+
 export function createServer(env: NodeJS.ProcessEnv = process.env): McpServer {
   const server = new McpServer(
     { name: "mac-mcp", version: VERSION },
@@ -48,11 +50,12 @@ export function createServer(env: NodeJS.ProcessEnv = process.env): McpServer {
     server,
     readonly: env.MAC_MCP_READONLY === "1",
     confirmSocket: env.MAC_MCP_CONFIRM_SOCKET || undefined,
+    readonlyModules: list(env.MAC_MCP_READONLY_MODULES),
   };
-  const enabled = env.MAC_MCP_MODULES?.split(",").map((s) => s.trim()).filter(Boolean);
+  const enabled = list(env.MAC_MCP_MODULES);
   const isEnabled = (name: string) => !enabled || enabled.includes(name);
   for (const [name, register] of Object.entries(MODULES)) {
-    if (isEnabled(name)) register(ctx);
+    if (isEnabled(name)) register({ ...ctx, module: name });
   }
   registerPrompts(server, isEnabled);
   registerResources(server, isEnabled);

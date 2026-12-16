@@ -58,6 +58,14 @@ struct SettingsView: View {
       }
 
       GroupBox {
+        WriteAccessView()
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(6)
+      } label: {
+        Label("Schreibrechte", systemImage: "pencil.and.outline")
+      }
+
+      GroupBox {
         VStack(alignment: .leading, spacing: 8) {
           MaintenanceItems()
         }

@@ -48,11 +48,14 @@ scripts/release.sh 0.3.0      # Release veröffentlichen (GitHub Actions baut)
 
 ## Konfiguration (Umgebungsvariablen, Entwicklungsmodus)
 
-In der App: „Nur lesen“ im Menü. Im Entwicklungsmodus per Umgebungsvariable:
+In der App: „Nur lesen“ im Menü, Schreibrechte pro Bereich, Kalender und Erinnerungsliste unter Einstellungen › Schreibrechte.
+Im Entwicklungsmodus per Umgebungsvariable:
 
 | Variable | Wirkung |
 |---|---|
 | `MAC_MCP_READONLY=1` | Nur lesende Tools registrieren |
+| `MAC_MCP_READONLY_MODULES=mail,files` | In diesen Modulen nur lesende Tools registrieren |
+| `MAC_MCP_WRITE_CALENDARS`, `MAC_MCP_WRITE_REMINDER_LISTS` | Kommagetrennte Kalender- bzw. Listen-IDs, in denen geschrieben werden darf (fehlt = alle) |
 | `MAC_MCP_MODULES=mail,notes` | Nur diese Module laden (`brief, mail, messages, reminders, notes, calendar, contacts, files, office, photos, screen, system`) |
 | `MAC_MCP_ROOTS=~/Documents:~/Desktop` | Erlaubte Verzeichnisse für Datei-Tools (Standard: Home). `.ssh`, `.gnupg`, `.aws`, Schlüsselbund und Cookies sind immer gesperrt |
 | `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR` | Pfade zu Helfer und JXA-Skripten (setzt die App) |
@@ -74,6 +77,7 @@ In der App: „Nur lesen“ im Menü. Im Entwicklungsmodus per Umgebungsvariable
 - **System:** get_datetime, get_system_status (Akku, WLAN, Lautstärke, Dunkelmodus, Speicher), system_set, show_notification, clipboard_read, clipboard_write, get_audit_log, shortcuts_list, shortcuts_run, music_now_playing, music_control
 
 Vor Senden, Löschen, Überschreiben und Kurzbefehlen fragt Mac MCP in einem eigenen Dialog nach (abschaltbar im Menü, siehe docs/security.md).
+Jedes dieser Tools kennt `preview: true`: Dann beschreibt es nur, was passieren würde (Empfänger, Ziel, Inhalt), und führt nichts aus.
 
 Mails werden über eine Referenz `Konto/Ordner/ID` angesprochen, die list_emails und search_emails liefern.
 `list_emails` und `search_emails` filtern mit `since`/`before` nach Datum. Alle Zeitangaben kommen in lokaler Zeit mit Offset.

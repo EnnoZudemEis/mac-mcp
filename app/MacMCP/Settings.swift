@@ -27,6 +27,24 @@ enum Settings {
     set { d.set(newValue, forKey: "alwaysAllowed") }
   }
 
+  /// Bereiche, in denen nur gelesen werden darf (Server-Modulnamen wie "mail", "files").
+  static var readOnlyModules: [String] {
+    get { d.stringArray(forKey: "readOnlyModules") ?? [] }
+    set { d.set(newValue, forKey: "readOnlyModules") }
+  }
+
+  /// Kalender, in denen Mac MCP schreiben darf (IDs). nil = alle.
+  static var writeCalendars: [String]? {
+    get { d.stringArray(forKey: "writeCalendars") }
+    set { if let v = newValue { d.set(v, forKey: "writeCalendars") } else { d.removeObject(forKey: "writeCalendars") } }
+  }
+
+  /// Erinnerungslisten, in denen Mac MCP schreiben darf (IDs). nil = alle.
+  static var writeReminderLists: [String]? {
+    get { d.stringArray(forKey: "writeReminderLists") }
+    set { if let v = newValue { d.set(v, forKey: "writeReminderLists") } else { d.removeObject(forKey: "writeReminderLists") } }
+  }
+
   static var onboardingDone: Bool {
     get { d.bool(forKey: "onboardingDone") }
     set { d.set(newValue, forKey: "onboardingDone") }
@@ -37,6 +55,10 @@ enum Settings {
     var env: [String: String] = [:]
     if readOnly { env["MAC_MCP_READONLY"] = "1" }
     if !autoLaunch { env["MAC_MCP_AUTOLAUNCH"] = "0" }
+    if !readOnlyModules.isEmpty { env["MAC_MCP_READONLY_MODULES"] = readOnlyModules.joined(separator: ",") }
+    // Leere Auswahl = kein Kalender freigegeben; "none" passt auf keine ID.
+    if let ids = writeCalendars { env["MAC_MCP_WRITE_CALENDARS"] = ids.isEmpty ? "none" : ids.joined(separator: ",") }
+    if let ids = writeReminderLists { env["MAC_MCP_WRITE_REMINDER_LISTS"] = ids.isEmpty ? "none" : ids.joined(separator: ",") }
     // Der Socket wird immer übergeben; ob gefragt wird, entscheidet die App pro Anfrage (Schalter wirkt sofort).
     env["MAC_MCP_CONFIRM_SOCKET"] = Paths.confirmSocket.path
     return env

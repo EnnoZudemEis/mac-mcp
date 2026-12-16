@@ -54,8 +54,8 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 | 4.1 | **Safari**: offene Tabs, Leseliste, Lesezeichen, Verlauf (lesend) | JXA für Tabs; `History.db`/`Bookmarks.plist` mit Festplattenvollzugriff |
 | 4.2 | **Sprachmemos** mit Transkript | Dateizugriff, Speech-Framework (auf dem Gerät) |
 | 4.3 | **Pages, Numbers, Keynote**: lesen, als PDF/PNG exportieren, suchen und ersetzen | JXA |
-| 4.4 | **Schreibrechte pro Bereich, Kalender, Liste** (Schalter in der App) | feiner als `MAC_MCP_READONLY` |
-| 4.5 | **Testlauf** (`preview: true`) für destruktive Tools | zeigt, was passieren würde, ohne es auszuführen |
+| ~~4.4~~ ✓ | **Schreibrechte pro Bereich, Kalender, Liste** (Schalter in der App) | feiner als `MAC_MCP_READONLY` |
+| ~~4.5~~ ✓ | **Testlauf** (`preview: true`) für destruktive Tools | zeigt, was passieren würde, ohne es auszuführen |
 | 4.6 | **Rückgängig-Log** (verschobene Mail/Datei zurücklegen) | Audit-Log um Undo-Daten erweitern |
 | 4.7 | **PowerPoint** lesen/erzeugen, `word_append`, Excel-Zelle schreiben | `pptxgenjs`, `docx`, PPTX als ZIP/XML lesen |
 
