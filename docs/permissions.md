@@ -17,6 +17,7 @@ Ein Klick auf „Erlauben“ löst den macOS-Dialog aus. Bei bereits abgelehnten
 | Safari-Verlauf, Lesezeichen, Leseliste (optional) | `History.db` (SQLite) und `Bookmarks.plist`, nur lesend | wie iMessage: Festplattenvollzugriff |
 | Sprachmemos (optional) | `CloudRecordings.db`, nur lesend | wie iMessage: Festplattenvollzugriff |
 | Spracherkennung (optional) | Speech-Framework, nur auf dem Gerät | Datenschutz & Sicherheit › Spracherkennung › Mac MCP; Sprache unter Tastatur › Diktat hinzufügen |
+| Pages, Numbers, Keynote (optional) | Apple Events | Datenschutz & Sicherheit › Automation › Mac MCP › Pages/Numbers/Keynote (macOS fragt beim ersten Zugriff) |
 | Safari-Tabs (optional) | Apple Events | Datenschutz & Sicherheit › Automation › Mac MCP › Safari |
 | iMessage senden (optional) | Apple Events | Automation › Mac MCP › Nachrichten |
 | Fotos (optional) | PhotoKit, nur lesend (Export kopiert Originale) | Datenschutz & Sicherheit › Fotos › Mac MCP: Voller Zugriff |

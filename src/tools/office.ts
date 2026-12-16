@@ -1,11 +1,13 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { AlignmentType, Document, HeadingLevel, LevelFormat, Packer, Paragraph, TextRun } from "docx";
 import readXlsxFile from "read-excel-file/node";
 import writeXlsxFile from "write-excel-file/node";
 import PptxGenJSModule from "pptxgenjs";
 import { z } from "zod";
-import { appendToDocx, readPptx, writeXlsxCells } from "../lib/ooxml.js";
+import { appendToDocx, pptxToText, readPptx, writeXlsxCells } from "../lib/ooxml.js";
+import { runJxa } from "../lib/jxa.js";
 import { resolveAllowed } from "../lib/paths.js";
 import { defineTool, type ToolContext } from "../lib/tool.js";
 
@@ -170,6 +172,52 @@ function existingFile(p: string, exts: string[]): string {
   return file;
 }
 
+// ---------- iWork (über die Apps selbst) ----------
+
+const IWORK_APP: Record<string, "Pages" | "Numbers" | "Keynote"> = { ".pages": "Pages", ".numbers": "Numbers", ".key": "Keynote" };
+const IWORK_TIMEOUT = 180_000;
+
+function iworkFile(p: string): { file: string; app: "Pages" | "Numbers" | "Keynote" } {
+  const file = existingFile(p, Object.keys(IWORK_APP));
+  return { file, app: IWORK_APP[path.extname(file).toLowerCase()] };
+}
+
+/** Liest ein iWork-Dokument, indem die App es in ein offenes Format exportiert (temporär). */
+export async function readIwork(p: string, maxRows = 200): Promise<Record<string, unknown>> {
+  const { file, app } = iworkFile(p);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "macmcp-iwork-"));
+  try {
+    const format = { Pages: "txt", Numbers: "xlsx", Keynote: "pptx" }[app];
+    const out = path.join(tmp, `export.${format}`);
+    await runJxa("iwork", "export", { app, path: file, out, format }, IWORK_TIMEOUT);
+    if (app === "Numbers") return { file, app, ...(await readXlsx(out, undefined, maxRows)) };
+    if (app === "Keynote") return { file, app, ...readPptx(out) };
+    return { file, app, text: fs.readFileSync(out, "utf8") };
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/** Für file_read: iWork-Dokument als Text. */
+export async function iworkToText(p: string): Promise<string> {
+  const { app } = iworkFile(p);
+  if (app === "Numbers") {
+    const r = (await readIwork(p, 5000)) as unknown as Awaited<ReturnType<typeof readXlsx>>;
+    return r.data.map((s) => `## ${s.sheet}\n` + s.rows.map((row) => row.map((c) => (c === null ? "" : String(c))).join("\t")).join("\n")).join("\n\n");
+  }
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "macmcp-iwork-"));
+  try {
+    if (app === "Keynote") {
+      const out = path.join(tmp, "export.pptx");
+      await runJxa("iwork", "export", { app, path: resolveAllowed(p), out, format: "pptx" }, IWORK_TIMEOUT);
+      return pptxToText(out);
+    }
+    return String((await readIwork(p)).text ?? "");
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 function prepareTarget(p: string, overwrite?: boolean, ext?: string): string {
   let file = resolveAllowed(p);
   if (ext && path.extname(file).toLowerCase() !== ext) file += ext;
@@ -306,6 +354,58 @@ export function registerOffice(ctx: ToolContext): void {
       const file = prepareTarget(a.path, a.overwrite, ".pptx");
       fs.writeFileSync(file, await createPptx(a));
       return { created: file, slides: a.slides.length + (a.title ? 1 : 0), size: fs.statSync(file).size };
+    },
+  });
+
+  defineTool(ctx, {
+    name: "iwork_read",
+    description:
+      "Liest ein Pages-, Numbers- oder Keynote-Dokument (.pages/.numbers/.key): Pages als Text, Numbers als Tabellen (Blätter und Zeilen), " +
+      "Keynote pro Folie mit Titel, Text und Notizen. Öffnet dafür kurz die jeweilige App.",
+    kind: "read",
+    untrusted: true,
+    input: {
+      path: z.string(),
+      max_rows: z.number().int().min(1).max(10000).optional().describe("Numbers: Zeilen pro Tabelle (Standard 200)"),
+    },
+    handler: async (a) => readIwork(a.path, a.max_rows ?? 200),
+  });
+
+  defineTool(ctx, {
+    name: "iwork_export",
+    description:
+      "Exportiert ein Pages-, Numbers- oder Keynote-Dokument. Formate: Pages pdf/docx/epub/txt/rtf, Numbers pdf/xlsx/csv, Keynote pdf/pptx. " +
+      "Standardziel: gleicher Ordner, gleicher Name mit neuer Endung.",
+    kind: "write",
+    input: {
+      path: z.string(),
+      format: z.enum(["pdf", "docx", "epub", "txt", "rtf", "xlsx", "csv", "pptx"]),
+      destination: z.string().optional().describe("Zieldatei; Standard: neben dem Original"),
+      overwrite: z.boolean().optional(),
+    },
+    handler: async (a) => {
+      const { file, app } = iworkFile(a.path);
+      const target = a.destination ?? path.join(path.dirname(file), `${path.basename(file, path.extname(file))}.${a.format}`);
+      const out = prepareTarget(target, a.overwrite, `.${a.format}`);
+      if (fs.existsSync(out)) fs.rmSync(out, { recursive: true, force: true }); // overwrite=true geprüft
+      return runJxa("iwork", "export", { app, path: file, out, format: a.format }, IWORK_TIMEOUT);
+    },
+  });
+
+  defineTool(ctx, {
+    name: "iwork_replace_text",
+    description:
+      "Sucht und ersetzt Text in einem Numbers-Dokument (Zellwerte, Formeln bleiben unberührt) oder einer Keynote-Präsentation (Textfelder und Sprechernotizen aller Folien; " +
+      "gemischte Formatierung innerhalb eines geänderten Textfelds geht dabei verloren). Speichert das Dokument; war es schon geöffnet, wird nur geändert, nicht gespeichert.",
+    kind: "destructive",
+    input: {
+      path: z.string().describe(".numbers- oder .key-Datei"),
+      find: z.string().min(1),
+      replace: z.string().describe("Ersatztext (leer = löschen)"),
+    },
+    handler: async (a) => {
+      const { file, app } = iworkFile(a.path);
+      return { file, ...(await runJxa<Record<string, unknown>>("iwork", "replace", { app, path: file, find: a.find, replace: a.replace }, IWORK_TIMEOUT)) };
     },
   });
 }

@@ -103,3 +103,10 @@ describe("Excel-Zellen schreiben", () => {
     expect(d).toMatchObject({ title: "Excel-Zellen überschreiben", details: ["Datei: /x.xlsx", "B3 = 42", "C1 = =A1"] });
   });
 });
+
+describe("iWork", () => {
+  it("beschreibt Ersetzen für Dialog und Testlauf", async () => {
+    const d = await describeAction("iwork_replace_text", { path: "/a.key", find: "alt", replace: "" });
+    expect(d).toMatchObject({ title: "Text im Dokument ersetzen", details: ["Datei: /a.key", "Suchen: alt", "Ersetzen durch: (nichts)"] });
+  });
+});

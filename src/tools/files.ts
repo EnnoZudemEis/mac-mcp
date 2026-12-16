@@ -7,7 +7,7 @@ import { runHelper } from "../lib/helper.js";
 import { allowedRoots, resolveAllowed } from "../lib/paths.js";
 import { defineTool, type ToolContext } from "../lib/tool.js";
 import { pptxToText } from "../lib/ooxml.js";
-import { xlsxToText } from "./office.js";
+import { iworkToText, xlsxToText } from "./office.js";
 
 const exec = promisify(execFile);
 const TEXTUTIL_EXT = new Set([".docx", ".doc", ".rtf", ".rtfd", ".odt", ".html", ".htm", ".webarchive", ".pages"]);
@@ -55,7 +55,7 @@ export function registerFiles(ctx: ToolContext): void {
     name: "file_read",
     description:
       "Liest eine Datei als Text. Unterstützt Textdateien, PDF (auch gescannte, per Texterkennung), Bilder (Texterkennung), " +
-      "Word (.docx/.doc), Excel (.xlsx), PowerPoint (.pptx), RTF, Pages, HTML. Lange Inhalte werden abgeschnitten (offset für Folgeteile).",
+      "Word (.docx/.doc), Excel (.xlsx), PowerPoint (.pptx), Pages/Numbers/Keynote, RTF, HTML. Lange Inhalte werden abgeschnitten (offset für Folgeteile).",
     kind: "read",
     input: {
       path: z.string(),
@@ -95,9 +95,17 @@ export function registerFiles(ctx: ToolContext): void {
         text = await xlsxToText(file);
       } else if (ext === ".pptx") {
         text = pptxToText(file);
+      } else if (ext === ".numbers" || ext === ".key") {
+        text = await iworkToText(file);
       } else if (TEXTUTIL_EXT.has(ext)) {
-        const { stdout } = await exec("textutil", ["-convert", "txt", "-stdout", file], { maxBuffer: 64 * 1024 * 1024 });
-        text = stdout;
+        try {
+          const { stdout } = await exec("textutil", ["-convert", "txt", "-stdout", file], { maxBuffer: 64 * 1024 * 1024 });
+          text = stdout;
+        } catch (e) {
+          // Neuere Pages-Dokumente kann textutil nicht lesen; dann exportiert Pages selbst.
+          if (ext !== ".pages") throw e;
+          text = await iworkToText(file);
+        }
       } else {
         const buf = await fs.readFile(file);
         if (looksBinary(buf)) throw new Error(`Binärdatei (${ext || "ohne Endung"}), kann nicht als Text gelesen werden.`);
