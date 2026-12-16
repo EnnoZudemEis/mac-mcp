@@ -28,8 +28,16 @@ function realpathLoose(p: string): string {
   }
 }
 
-export function allowedRoots(env: NodeJS.ProcessEnv = process.env): string[] {
-  const raw = env.MAC_MCP_ROOTS?.trim();
+/** Von createServer(env) gesetzt; ohne Angabe gilt process.env. */
+let configured: string | undefined;
+
+/** Übernimmt MAC_MCP_ROOTS aus der Server-Konfiguration (fehlt sie dort, gilt process.env). */
+export function configureRoots(env: NodeJS.ProcessEnv): void {
+  configured = env.MAC_MCP_ROOTS ?? process.env.MAC_MCP_ROOTS;
+}
+
+export function allowedRoots(env?: NodeJS.ProcessEnv): string[] {
+  const raw = (env ? env.MAC_MCP_ROOTS : (configured ?? process.env.MAC_MCP_ROOTS))?.trim();
   const roots = raw ? raw.split(":").filter(Boolean) : [os.homedir()];
   return roots.map((r) => realpathLoose(path.resolve(expandHome(r))));
 }

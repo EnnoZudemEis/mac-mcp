@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { configureRoots } from "./lib/paths.js";
 import type { ToolContext } from "./lib/tool.js";
 import { registerPrompts, registerResources } from "./prompts.js";
 import { VERSION } from "./version.js";
@@ -50,6 +51,7 @@ export function createServer(env: NodeJS.ProcessEnv = process.env): McpServer {
         "Für Terminvorschläge find_free_time verwenden, für Mail-Verläufe get_email_thread.",
     },
   );
+  configureRoots(env);
   const ctx: ToolContext = {
     server,
     readonly: env.MAC_MCP_READONLY === "1",

@@ -16,8 +16,6 @@ const seen: { tool: string; title: string; details: string[] }[] = [];
 
 beforeAll(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "macmcp-confirm-"));
-  // Die Pfad-Sandbox liest MAC_MCP_ROOTS aus process.env (siehe Roadmap „Qualität“).
-  process.env.MAC_MCP_ROOTS = dir;
   sockPath = path.join(dir, "c.sock");
   fake = net.createServer((s) => {
     let buf = "";
@@ -31,7 +29,6 @@ beforeAll(async () => {
   await new Promise<void>((r) => fake.listen(sockPath, r));
 });
 afterAll(() => {
-  delete process.env.MAC_MCP_ROOTS;
   fake.close();
   fs.rmSync(dir, { recursive: true, force: true });
 });

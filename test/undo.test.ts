@@ -10,17 +10,15 @@ import { createServer } from "../src/server.js";
 let dir: string;
 beforeAll(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "macmcp-undo-"));
-  process.env.MAC_MCP_ROOTS = dir;
   process.env.MAC_MCP_AUDIT_LOG = path.join(dir, "audit.log");
 });
 afterAll(() => {
-  delete process.env.MAC_MCP_ROOTS;
   delete process.env.MAC_MCP_AUDIT_LOG;
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
 async function connect(env: NodeJS.ProcessEnv = {}) {
-  const server = createServer({ MAC_MCP_MODULES: "files,system", ...env });
+  const server = createServer({ MAC_MCP_MODULES: "files,system", MAC_MCP_ROOTS: dir, ...env });
   const client = new Client({ name: "t", version: "0" });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);
