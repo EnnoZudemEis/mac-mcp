@@ -46,7 +46,7 @@ jobs:
     if: ${{ !cancelled() && (needs.build.result == 'success' || needs.fallback.result != 'skipped') }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
       - name: GitHub-Release veröffentlichen
@@ -54,8 +54,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION="${TAG#v}"
-          DIR=$(ls -d artifacts/release-* 2>/dev/null | head -1)
-          if [ -z "$DIR" ]; then echo "Kein Build erfolgreich – kein Release." >&2; exit 1; fi
+          # Je nach Version von download-artifact liegt ein einzelnes Artefakt in einem Unterordner oder direkt in artifacts/.
+          ZIP=$(find artifacts -name "MacMCP-$VERSION.zip" 2>/dev/null | head -1)
+          if [ -z "$ZIP" ]; then echo "Kein Build erfolgreich – kein Release." >&2; exit 1; fi
+          DIR=$(dirname "$ZIP")
           echo "Verwende Build aus $DIR"
           if gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
             echo "Release $TAG existiert bereits." ; exit 0
