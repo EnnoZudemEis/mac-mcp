@@ -112,6 +112,8 @@ final class AppState: ObservableObject {
     if Settings.httpEnabled { http.restart() }
   }
 
+  func cloudTokensChanged() { settingsChanged() }
+
   func setHttpEnabled(_ on: Bool) {
     Settings.httpEnabled = on
     httpEnabled = on

@@ -65,7 +65,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 | `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR` | Pfade zu Helfer und JXA-Skripten (setzt die App) |
 
 
-## Tools (116)
+## Tools (116, mit Cloud-Tokens bis 123)
 
 - **Überblick:** daily_brief (Termine, fällige/überfällige Erinnerungen, ungelesene Mails und iMessages, verpasste Anrufe, mit Bereich Karten „wann muss ich los?“), weekly_brief (Woche mit belegter und freier Zeit, Erinnerungen; Rückblick mit week=last)
 - **Mail:** list_email_accounts, list_email_folders, list_emails, read_email, search_emails, get_email_thread, save_attachment, create_draft, send_email, reply_email, forward_email, move_email, delete_email, create_email_folder, mark_email_read, flag_email, list_mail_rules, create_mail_rule, delete_mail_rule (Regeln: verschieben, kopieren, markieren; kein Weiterleiten)
@@ -78,6 +78,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 - **Office:** word_create, word_append, excel_create, excel_read, excel_write_cell, ppt_read, ppt_create, iwork_read, iwork_export, iwork_replace_text (file_read liest auch .pptx, .numbers, .key)
 - **Sprachmemos:** list_voice_memos, transcribe_voice_memo, transcribe_audio (Spracherkennung auf dem Gerät)
 - **Karten:** maps_search (Orte, Geschäfte, Adressen, auch in der Nähe), maps_route (Auto, zu Fuß, Fahrrad, ÖPNV; zuhause/arbeit aus der eigenen Kontaktkarte). Suchbegriffe, Start und Ziel gehen wie bei der Karten-App an Apple
+- **Cloud (nur mit Token, in der App unter Cloud-Dienste):** Todoist (todoist_list_tasks, todoist_list_projects, todoist_create_task, todoist_complete_task), Notion (notion_search, notion_read_page, notion_create_page)
 - **Wetter (standardmäßig aus):** get_weather über Open-Meteo, der einzige Dienst außerhalb von Apple; in der App unter Bereiche einschalten
 - **Semantische Suche:** semantic_search (nach Bedeutung in Notizen, Mails, iMessages), semantic_index_update, semantic_index_status. Vektoren auf dem Gerät (NaturalLanguage), Index lokal
 - **Safari (nur lesend):** safari_list_tabs, safari_history, safari_bookmarks, safari_reading_list

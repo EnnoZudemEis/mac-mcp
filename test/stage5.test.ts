@@ -10,7 +10,11 @@ async function connect(env: NodeJS.ProcessEnv) {
   await Promise.all([server.connect(a), client.connect(b)]);
   return client;
 }
-const json = (r: unknown) => JSON.parse(((r as { content: { text: string }[] }).content)[0].text);
+const json = (r: unknown) => {
+  const t = ((r as { content: { text: string }[] }).content)[0].text;
+  const m = t.match(/<untrusted_content[^>]*>\n([\s\S]*)\n<\/untrusted_content>/);
+  return JSON.parse(m ? m[1] : t);
+};
 
 describe("Diagnose", () => {
   it("meldet Konfiguration und Probleme, auch ohne Helfer", async () => {
@@ -233,6 +237,62 @@ describe("HTTP-Zugang", () => {
       expect(res.status).toBe(401);
     } finally {
       srv.close();
+    }
+  });
+});
+
+import { notionBlocksToText, notionTitle, setFetch } from "../src/tools/cloud.js";
+
+describe("Cloud-Dienste", () => {
+  it("erscheinen nur mit Token", async () => {
+    const none = (await (await connect({})).listTools()).tools.map((t) => t.name);
+    expect(none.some((n) => n.startsWith("todoist_") || n.startsWith("notion_"))).toBe(false);
+    const withTokens = (await (await connect({ MAC_MCP_TODOIST_TOKEN: "t", MAC_MCP_NOTION_TOKEN: "n" })).listTools()).tools.map((t) => t.name);
+    expect(withTokens).toEqual(expect.arrayContaining(["todoist_list_tasks", "todoist_create_task", "notion_search", "notion_read_page", "notion_create_page"]));
+  });
+
+  it("Todoist: Filter, Projekte, Priorität und Anlegen", async () => {
+    const calls: { url: string; init?: RequestInit }[] = [];
+    setFetch((async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      const body = url.includes("/projects")
+        ? { results: [{ id: "P1", name: "Arbeit" }] }
+        : url.includes("/tasks/filter")
+          ? { results: [{ id: "T1", content: "Angebot schicken", project_id: "P1", priority: 4, due: { date: "2026-12-17", string: "heute" } }] }
+          : { id: "T2", content: JSON.parse(String(init?.body)).content, priority: 4 };
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as typeof fetch);
+    try {
+      const client = await connect({ MAC_MCP_MODULES: "todoist", MAC_MCP_TODOIST_TOKEN: "geheim" });
+      const list = json(await client.callTool({ name: "todoist_list_tasks", arguments: {} }));
+      expect(list.tasks[0]).toMatchObject({ content: "Angebot schicken", project: "Arbeit", priority: 1, due: "2026-12-17" });
+      expect(calls[0].url).toContain("/api/v1/tasks/filter?query=today+%7C+overdue");
+      expect((calls[0].init?.headers as Record<string, string>).Authorization).toBe("Bearer geheim");
+      await client.callTool({ name: "todoist_create_task", arguments: { content: "Test", due: "morgen", priority: 1, project: "arbeit" } });
+      const post = calls.find((c) => c.init?.method === "POST")!;
+      expect(JSON.parse(String(post.init!.body))).toMatchObject({ content: "Test", due_string: "morgen", due_lang: "de", priority: 4, project_id: "P1" });
+    } finally {
+      setFetch((...a) => fetch(...a));
+    }
+  });
+
+  it("Notion: Titel und Blöcke als Text", () => {
+    expect(notionTitle({ properties: { Name: { type: "title", title: [{ plain_text: "Projektplan" }] } } })).toBe("Projektplan");
+    expect(notionBlocksToText([
+      { type: "heading_2", heading_2: { rich_text: [{ plain_text: "Ziele" }] } },
+      { type: "to_do", to_do: { rich_text: [{ plain_text: "Budget" }], checked: true } },
+      { type: "bulleted_list_item", bulleted_list_item: { rich_text: [{ plain_text: "Team" }] } },
+    ])).toBe("## Ziele\n[x] Budget\n- Team");
+  });
+
+  it("meldet ungültige Tokens verständlich", async () => {
+    setFetch((async () => new Response("{}", { status: 401 })) as typeof fetch);
+    try {
+      const client = await connect({ MAC_MCP_MODULES: "notion", MAC_MCP_NOTION_TOKEN: "x" });
+      const r = await client.callTool({ name: "notion_search", arguments: {} });
+      expect((r.content as { text: string }[])[0].text).toMatch(/Token ungültig.*Cloud-Dienste/);
+    } finally {
+      setFetch((...a) => fetch(...a));
     }
   });
 });

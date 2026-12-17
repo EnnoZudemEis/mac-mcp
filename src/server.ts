@@ -6,6 +6,7 @@ import { registerPrompts, registerResources } from "./prompts.js";
 import { VERSION } from "./version.js";
 import { registerBrief } from "./tools/brief.js";
 import { registerCalendar } from "./tools/calendar.js";
+import { registerNotion, registerTodoist } from "./tools/cloud.js";
 import { registerContacts } from "./tools/contacts.js";
 import { registerFiles } from "./tools/files.js";
 import { registerMail } from "./tools/mail.js";
@@ -79,6 +80,9 @@ export function createServer(env: NodeJS.ProcessEnv = process.env): McpServer {
   for (const [name, register] of Object.entries(MODULES)) {
     if (isEnabled(name)) register({ ...ctx, module: name });
   }
+  // Cloud-Dienste nur mit Token (die App übergibt es aus dem Schlüsselbund).
+  if (env.MAC_MCP_TODOIST_TOKEN && isEnabled("todoist")) registerTodoist({ ...ctx, module: "todoist" }, env.MAC_MCP_TODOIST_TOKEN);
+  if (env.MAC_MCP_NOTION_TOKEN && isEnabled("notion")) registerNotion({ ...ctx, module: "notion" }, env.MAC_MCP_NOTION_TOKEN);
   registerPrompts(server, isEnabled);
   registerResources(server, isEnabled);
   return server;

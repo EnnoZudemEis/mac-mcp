@@ -23,6 +23,8 @@ Diese Regeln gelten für jede Änderung.
 - **HTTP-Zugang (standardmäßig aus):** nur an 127.0.0.1 gebunden, Bearer-Token (32 Zufallsbytes, im Schlüsselbund, zeitkonstant
   verglichen), Host-Kopf geprüft gegen DNS-Rebinding. Der Server läuft als Kind der App und hat deren Freigaben; Einstellungen
   gelten nach einem automatischen Neustart sofort, auch der Not-Aus.
+- **Cloud-Dienste:** Todoist und Notion nur mit persönlichem Token, das im Schlüsselbund liegt (nur auf diesem Mac, nach der ersten
+  Entsperrung). Die App reicht es als Umgebungsvariable an ihre eigenen Server-Prozesse weiter; ohne Token gibt es die Tools nicht.
 - **Rate-Limits:** Pro Sitzung höchstens 30 destruktive Aktionen (Senden, Löschen, Überschreiben) und 200 Änderungen in 10 Minuten
   (`MAC_MCP_RATE_LIMIT_DESTRUCTIVE`, `MAC_MCP_RATE_LIMIT_WRITE`). Geprüft wird vor dem Bestätigungsdialog, damit eine Schleife keine
   Dialogflut erzeugt; gezählt werden nur ausgeführte Aktionen, keine Testläufe.

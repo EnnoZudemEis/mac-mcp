@@ -74,6 +74,14 @@ struct SettingsView: View {
       }
 
       GroupBox {
+        CloudView()
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(6)
+      } label: {
+        Label("Cloud-Dienste", systemImage: "cloud")
+      }
+
+      GroupBox {
         HttpAccessView()
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(6)

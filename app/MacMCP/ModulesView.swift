@@ -22,6 +22,8 @@ struct ModulesView: View {
     ("screen", "Bildschirmfotos und Fenster"),
     ("search", "Semantische Suche (lokaler Index)"),
     ("weather", "Wetter (Open-Meteo, Internet; standardmäßig aus)"),
+    ("todoist", "Todoist (nur mit Token)"),
+    ("notion", "Notion (nur mit Token)"),
   ]
 
   /// Nur auf ausdrücklichen Wunsch: fragen Dienste außerhalb von Apple an.

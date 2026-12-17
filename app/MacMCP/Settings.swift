@@ -77,6 +77,7 @@ enum Settings {
     // Leere Auswahl = kein Kalender freigegeben; "none" passt auf keine ID.
     if let ids = writeCalendars { env["MAC_MCP_WRITE_CALENDARS"] = ids.isEmpty ? "none" : ids.joined(separator: ",") }
     if let ids = writeReminderLists { env["MAC_MCP_WRITE_REMINDER_LISTS"] = ids.isEmpty ? "none" : ids.joined(separator: ",") }
+    for t in CloudToken.allCases { if let v = t.value { env[t.envKey] = v } }
     // Der Socket wird immer übergeben; ob gefragt wird, entscheidet die App pro Anfrage (Schalter wirkt sofort).
     env["MAC_MCP_CONFIRM_SOCKET"] = Paths.confirmSocket.path
     return env

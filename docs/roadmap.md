@@ -84,6 +84,9 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 
 ## Stufe 5: Cloud-Dienste (je eigener API-Zugang nötig)
 
+Umgesetzt: **Todoist** (API v1) und **Notion** mit persönlichem Token (Schlüsselbund, Eingabe in der App). Offen, weil jeweils eine eigene
+OAuth-App-Registrierung nötig ist: Microsoft 365, Google, Slack.
+
 | Dienst | Zugang | Aufwand |
 |---|---|---|
 | Microsoft 365 (Outlook, Kalender, Teams, OneDrive) | Azure-App-Registrierung, Device-Code-Flow, Microsoft Graph; Token im Schlüsselbund | hoch |
