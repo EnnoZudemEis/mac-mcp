@@ -7,6 +7,7 @@ import { z } from "zod";
 import { auditPath, readAudit } from "../lib/audit.js";
 import { diagnose } from "../lib/doctor.js";
 import { findUndoable, presentAudit, runUndo, UNDO_MODULE } from "../lib/undo.js";
+import { runHelper } from "../lib/helper.js";
 import { runJxa } from "../lib/jxa.js";
 import { defineTool, type ToolContext } from "../lib/tool.js";
 
@@ -233,11 +234,13 @@ export function registerSystem(ctx: ToolContext): void {
   defineTool(ctx, {
     name: "shortcuts_view",
     description:
-      "Zeigt Details zu einem Kurzbefehl: genauer Name, ID und Ordner. Mit open=true wird er zusätzlich in der Kurzbefehle-App geöffnet, " +
-      "damit der Nutzer die Aktionen sehen oder bearbeiten kann.",
+      "Zeigt Details zu einem Kurzbefehl: genauer Name, ID, Ordner, Anzahl Aktionen, ob er Eingaben annimmt, und die Liste seiner Aktionen " +
+      "(mit wichtigen Parametern, Blöcke eingerückt; braucht Festplattenvollzugriff). Mit open=true wird er zusätzlich in der Kurzbefehle-App geöffnet.",
     kind: "read",
+    untrusted: true,
     input: {
       name: z.string().min(1).describe("Name des Kurzbefehls (Groß-/Kleinschreibung egal)"),
+      actions: z.boolean().optional().describe("Aktionsliste mitliefern (Standard ja)"),
       open: z.boolean().optional().describe("In der Kurzbefehle-App öffnen"),
     },
     handler: async (a) => {
@@ -248,14 +251,28 @@ export function registerSystem(ctx: ToolContext): void {
       if (!hits.length) throw new Error(`Kein Kurzbefehl „${a.name}“ gefunden. shortcuts_list zeigt alle.`);
       if (hits.length > 1) throw new Error(`„${a.name}“ ist nicht eindeutig: ${hits.map((h) => h.name).join(", ")}`);
       const hit = hits[0];
-      const folders = (await exec("shortcuts", ["list", "--folders"])).stdout.split("\n").filter(Boolean);
-      let folder: string | null = null;
-      for (const f of folders) {
-        const names = (await exec("shortcuts", ["list", "--folder-name", f])).stdout.split("\n");
-        if (names.includes(hit.name)) { folder = f; break; }
+      let info: Record<string, unknown> = {};
+      try {
+        info = await runJxa<Record<string, unknown>>("shortcuts", "info", { id: hit.id });
+      } catch {
+        // Ohne „Shortcuts Events“ (z. B. fehlende Automation-Freigabe): Ordner über die Kommandozeile
+        const folders = (await exec("shortcuts", ["list", "--folders"])).stdout.split("\n").filter(Boolean);
+        for (const f of folders) {
+          const names = (await exec("shortcuts", ["list", "--folder-name", f])).stdout.split("\n");
+          if (names.includes(hit.name)) { info.folder = f; break; }
+        }
+      }
+      let actions: Record<string, unknown> = {};
+      if (a.actions !== false) {
+        try {
+          const r = await runHelper<{ actions: unknown[]; note?: string }>("shortcuts.actions", { name: hit.name }, 30_000);
+          actions = { actions: r.actions, ...(r.note ? { actions_note: r.note } : {}) };
+        } catch (e) {
+          actions = { actions_note: (e as Error).message };
+        }
       }
       if (a.open) await exec("shortcuts", ["view", hit.name]);
-      return { ...hit, folder, opened: !!a.open };
+      return { ...hit, folder: info.folder ?? null, ...info, ...actions, opened: !!a.open };
     },
   });
 

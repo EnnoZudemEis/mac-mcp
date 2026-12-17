@@ -1976,6 +1976,86 @@ func jsonFile(_ path: String) -> Any? {
   return try? JSONSerialization.jsonObject(with: d)
 }
 
+// MARK: - Kurzbefehle: Aktionsliste (nur lesend, Kopie von Shortcuts.sqlite, braucht Festplattenvollzugriff)
+
+/// Parameterwert kurz und lesbar: Text, Zahl, Wahrheitswert; Text mit Variablen ({"Value": {"string": …}}) als Text.
+func shortcutParam(_ v: Any) -> Any? {
+  switch v {
+  case let s as String: return String(s.prefix(200))
+  case let n as NSNumber: return n
+  case let d as [String: Any]:
+    if let val = d["Value"] as? [String: Any] {
+      if let str = val["string"] as? String { return String(str.replacingOccurrences(of: "\u{FFFC}", with: "[Variable]").prefix(200)) }
+      if let name = val["VariableName"] as? String { return "[Variable: \(name)]" }
+      if let type = val["Type"] as? String { return "[\(type)]" }
+    }
+    if let name = d["VariableName"] as? String { return "[Variable: \(name)]" }
+    return "[Objekt]"
+  case let arr as [Any]: return arr.prefix(10).compactMap { shortcutParam($0) }
+  default: return nil
+  }
+}
+
+func shortcutsAction(_ action: String, _ a: Obj) throws -> Any {
+  guard action == "actions" else { throw HelperError("Unbekannte Aktion: shortcuts.\(action)") }
+  guard let wanted = a.str("name")?.lowercased(), !wanted.isEmpty else { throw HelperError("name fehlt") }
+  let candidates = [homeDir + "/Library/Shortcuts/Shortcuts.sqlite",
+                    homeDir + "/Library/Group Containers/group.com.apple.shortcuts/Shortcuts.sqlite"]
+  guard let path = candidates.first(where: { FileManager.default.isReadableFile(atPath: $0) }) else {
+    throw HelperError(fullDiskMessage("die Kurzbefehle-Datenbank"))
+  }
+  var result: Obj = [:]
+  try withSnapshot(path, probeTable: "ZSHORTCUT", what: "Kurzbefehle-Datenbank") { db in
+    func columns(_ table: String) throws -> Set<String> {
+      var cols = Set<String>()
+      try db.query("PRAGMA table_info(\(table))") { st in cols.insert(colText(st, 1) ?? "") }
+      return cols
+    }
+    let sc = try columns("ZSHORTCUT"), ac = try columns("ZSHORTCUTACTIONS")
+    guard sc.contains("ZNAME"), ac.contains("ZSHORTCUT"), ac.contains("ZDATA") else {
+      throw HelperError("Unbekanntes Format der Kurzbefehle-Datenbank (ZSHORTCUT: \(sc.sorted().joined(separator: ",")); ZSHORTCUTACTIONS: \(ac.sorted().joined(separator: ",")))")
+    }
+    let alive = sc.contains("ZTOMBSTONED") ? " AND IFNULL(s.ZTOMBSTONED, 0) = 0" : ""
+    var found = false
+    try db.query("""
+      SELECT s.ZNAME, a.ZDATA FROM ZSHORTCUT s JOIN ZSHORTCUTACTIONS a ON a.ZSHORTCUT = s.Z_PK
+      WHERE LOWER(s.ZNAME) = ?\(alive) LIMIT 1
+      """, [wanted]) { st in
+      found = true
+      result["name"] = colText(st, 0) ?? ""
+      guard let data = colBlob(st, 1),
+            let list = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [[String: Any]] else {
+        result["actions"] = [] as [Obj]
+        result["note"] = "Die Aktionen konnten nicht gelesen werden."
+        return
+      }
+      var depth = 0
+      var actions: [Obj] = []
+      for item in list.prefix(500) {
+        let id = item["WFWorkflowActionIdentifier"] as? String ?? ""
+        let params = item["WFWorkflowActionParameters"] as? [String: Any] ?? [:]
+        let mode = (params["WFControlFlowMode"] as? NSNumber)?.intValue
+        if mode == 2 || mode == 1 { depth = max(0, depth - 1) }   // Ende bzw. Sonst
+        var o: Obj = ["action": id.replacingOccurrences(of: "is.workflow.actions.", with: "")]
+        if depth > 0 { o["level"] = depth }
+        var shown: Obj = [:]
+        for (k, v) in params where !["UUID", "GroupingIdentifier", "WFControlFlowMode", "CustomOutputName"].contains(k) && shown.count < 8 {
+          if let pv = shortcutParam(v) { shown[k.hasPrefix("WF") ? String(k.dropFirst(2)) : k] = pv }
+        }
+        if let name = params["CustomOutputName"] as? String { o["output_name"] = name }
+        if !shown.isEmpty { o["parameters"] = shown }
+        if mode == 1 { o["control"] = "Sonst" } else if mode == 2 { o["control"] = "Ende" }
+        actions.append(o)
+        if mode == 0 || mode == 1 { depth += 1 }                   // Beginn bzw. Sonst öffnet einen Block
+      }
+      result["action_count"] = list.count
+      result["actions"] = actions
+    }
+    if !found { throw HelperError("Kein Kurzbefehl „\(a.str("name") ?? "")“ in der Datenbank gefunden.") }
+  }
+  return result
+}
+
 // MARK: - Chrome und Chromium-Verwandte (nur lesend)
 
 let chromiumDirs: [String: String] = [
@@ -2448,6 +2528,7 @@ do {
   case "system": result = try systemAction(parts[1], args)
   case "photos": result = try photosAction(parts[1], args)
   case "safari": result = try safariAction(parts[1], args)
+  case "shortcuts": result = try shortcutsAction(parts[1], args)
   case "voicememos": result = try voiceMemoAction(parts[1], args)
   case "speech": result = try speechAction(parts[1], args)
   case "maps": result = try mapsAction(parts[1], args)
