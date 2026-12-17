@@ -75,6 +75,13 @@ export async function describeAction(tool: string, a: Args): Promise<ConfirmRequ
       return req("Mail-Regel löschen", [`Regel: ${str(a.name)}`]);
     case "delete_email":
       return req("Mail in den Papierkorb legen", await mailLabel(a.ref));
+    case "m365_send_email":
+    case "gmail_send":
+      return req(tool === "gmail_send" ? "Mail über Gmail senden" : "Mail über Outlook senden", [
+        `An: ${list(a.to)}`, `Cc: ${list(a.cc)}`, `Bcc: ${list(a.bcc)}`, `Betreff: ${str(a.subject)}`, `Text: ${preview(a.body)}`,
+      ]);
+    case "slack_send_message":
+      return req("Slack-Nachricht senden", [`An: ${str(a.channel)}`, `Text: ${preview(a.text)}`]);
     case "send_message":
       return req(`${str(a.service) || "iMessage"} senden`, [`An: ${str(a.to) || str(a.chat)}`, `Text: ${preview(a.text)}`]);
     case "delete_calendar_event": {

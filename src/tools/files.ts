@@ -19,6 +19,54 @@ function looksBinary(buf: Buffer): boolean {
   return false;
 }
 
+/** Text aus einer Datei (PDF mit Texterkennung, Bilder, Office, iWork, RTF/HTML, Text). Auch für Cloud-Dateien nach dem Download. */
+export async function extractText(
+  file: string,
+  a: { first_page?: number; last_page?: number; ocr?: "auto" | "always" | "never" } = {},
+): Promise<{ text: string; extra: Record<string, unknown> }> {
+  const ext = path.extname(file).toLowerCase();
+  let text: string;
+  let extra: Record<string, unknown> = {};
+  if (ext === ".pdf") {
+    const r = await runHelper<{ text: string; pages: number; first_page: number; last_page: number; ocr_pages: number[]; ocr_skipped_pages?: number[] }>(
+      "files.pdf_text",
+      { path: file, first_page: a.first_page, last_page: a.last_page, ocr: a.ocr ?? "auto" },
+      300_000,
+    );
+    text = r.text;
+    extra = {
+      pages: r.pages,
+      page_range: [r.first_page, r.last_page],
+      ...(r.ocr_pages.length ? { ocr_pages: r.ocr_pages } : {}),
+      ...(r.ocr_skipped_pages ? { note: `Seiten ohne Text nicht erkannt (Grenze 30 pro Aufruf): ${r.ocr_skipped_pages.join(", ")}. Mit first_page/last_page weiterlesen.` } : {}),
+    };
+  } else if (IMAGE_EXT.has(ext)) {
+    const r = await runHelper<{ text: string; width: number; height: number }>("files.ocr_image", { path: file }, 120_000);
+    text = r.text;
+    extra = { ocr: true, size: `${r.width}×${r.height}` };
+  } else if (ext === ".xlsx") {
+    text = await xlsxToText(file);
+  } else if (ext === ".pptx") {
+    text = pptxToText(file);
+  } else if (ext === ".numbers" || ext === ".key") {
+    text = await iworkToText(file);
+  } else if (TEXTUTIL_EXT.has(ext)) {
+    try {
+      const { stdout } = await exec("textutil", ["-convert", "txt", "-stdout", file], { maxBuffer: 64 * 1024 * 1024 });
+      text = stdout;
+    } catch (e) {
+      // Neuere Pages-Dokumente kann textutil nicht lesen; dann exportiert Pages selbst.
+      if (ext !== ".pages") throw e;
+      text = await iworkToText(file);
+    }
+  } else {
+    const buf = await fs.readFile(file);
+    if (looksBinary(buf)) throw new Error(`Binärdatei (${ext || "ohne Endung"}), kann nicht als Text gelesen werden.`);
+    text = buf.toString("utf8");
+  }
+  return { text, extra };
+}
+
 export function registerFiles(ctx: ToolContext): void {
   defineTool(ctx, {
     name: "file_list",
@@ -71,46 +119,7 @@ export function registerFiles(ctx: ToolContext): void {
     untrusted: true,
     handler: async (a) => {
       const file = resolveAllowed(a.path);
-      const ext = path.extname(file).toLowerCase();
-      let text: string;
-      let extra: Record<string, unknown> = {};
-      if (ext === ".pdf") {
-        const r = await runHelper<{ text: string; pages: number; first_page: number; last_page: number; ocr_pages: number[]; ocr_skipped_pages?: number[] }>(
-          "files.pdf_text",
-          { path: file, first_page: a.first_page, last_page: a.last_page, ocr: a.ocr ?? "auto" },
-          300_000,
-        );
-        text = r.text;
-        extra = {
-          pages: r.pages,
-          page_range: [r.first_page, r.last_page],
-          ...(r.ocr_pages.length ? { ocr_pages: r.ocr_pages } : {}),
-          ...(r.ocr_skipped_pages ? { note: `Seiten ohne Text nicht erkannt (Grenze 30 pro Aufruf): ${r.ocr_skipped_pages.join(", ")}. Mit first_page/last_page weiterlesen.` } : {}),
-        };
-      } else if (IMAGE_EXT.has(ext)) {
-        const r = await runHelper<{ text: string; width: number; height: number }>("files.ocr_image", { path: file }, 120_000);
-        text = r.text;
-        extra = { ocr: true, size: `${r.width}×${r.height}` };
-      } else if (ext === ".xlsx") {
-        text = await xlsxToText(file);
-      } else if (ext === ".pptx") {
-        text = pptxToText(file);
-      } else if (ext === ".numbers" || ext === ".key") {
-        text = await iworkToText(file);
-      } else if (TEXTUTIL_EXT.has(ext)) {
-        try {
-          const { stdout } = await exec("textutil", ["-convert", "txt", "-stdout", file], { maxBuffer: 64 * 1024 * 1024 });
-          text = stdout;
-        } catch (e) {
-          // Neuere Pages-Dokumente kann textutil nicht lesen; dann exportiert Pages selbst.
-          if (ext !== ".pages") throw e;
-          text = await iworkToText(file);
-        }
-      } else {
-        const buf = await fs.readFile(file);
-        if (looksBinary(buf)) throw new Error(`Binärdatei (${ext || "ohne Endung"}), kann nicht als Text gelesen werden.`);
-        text = buf.toString("utf8");
-      }
+      const { text, extra } = await extractText(file, a);
       const offset = a.offset ?? 0;
       const max = a.max_chars ?? 100_000;
       const part = text.slice(offset, offset + max);

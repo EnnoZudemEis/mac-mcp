@@ -6,7 +6,11 @@ import { registerPrompts, registerResources } from "./prompts.js";
 import { VERSION } from "./version.js";
 import { registerBrief } from "./tools/brief.js";
 import { registerCalendar } from "./tools/calendar.js";
+import { socketTokenSource, setTokenSource } from "./lib/oauth.js";
 import { registerNotion, registerTodoist } from "./tools/cloud.js";
+import { registerGoogle } from "./tools/google.js";
+import { registerMicrosoft } from "./tools/m365.js";
+import { registerSlack } from "./tools/slack.js";
 import { registerContacts } from "./tools/contacts.js";
 import { registerFiles } from "./tools/files.js";
 import { registerMail } from "./tools/mail.js";
@@ -83,6 +87,12 @@ export function createServer(env: NodeJS.ProcessEnv = process.env): McpServer {
   // Cloud-Dienste nur mit Token (die App übergibt es aus dem Schlüsselbund).
   if (env.MAC_MCP_TODOIST_TOKEN && isEnabled("todoist")) registerTodoist({ ...ctx, module: "todoist" }, env.MAC_MCP_TODOIST_TOKEN);
   if (env.MAC_MCP_NOTION_TOKEN && isEnabled("notion")) registerNotion({ ...ctx, module: "notion" }, env.MAC_MCP_NOTION_TOKEN);
+  // Dienste mit Browser-Anmeldung: Die App nennt die verbundenen (MAC_MCP_CONNECTED) und liefert Tokens über den Socket.
+  const connected = list(env.MAC_MCP_CONNECTED) ?? [];
+  if (env.MAC_MCP_TOKEN_SOCKET) setTokenSource(socketTokenSource(env.MAC_MCP_TOKEN_SOCKET));
+  if (connected.includes("microsoft") && isEnabled("microsoft")) registerMicrosoft({ ...ctx, module: "microsoft" });
+  if (connected.includes("google") && isEnabled("google")) registerGoogle({ ...ctx, module: "google" });
+  if (connected.includes("slack") && isEnabled("slack")) registerSlack({ ...ctx, module: "slack" });
   registerPrompts(server, isEnabled);
   registerResources(server, isEnabled);
   return server;
