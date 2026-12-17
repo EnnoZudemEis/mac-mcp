@@ -1259,6 +1259,11 @@ func permissionStatus() -> Obj {
     case let st: return "unbekannt (\(st))"
     }
   }
+  func iwork(_ app: String) -> String {
+    let ids = ["com.apple." + app, "com.apple.iWork." + app]
+    let installed = ids.first { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil }
+    return automation(installed ?? ids[1])
+  }
   let contacts: String = {
     switch CNContactStore.authorizationStatus(for: .contacts) {
     case .authorized: return "erteilt"
@@ -1293,8 +1298,8 @@ func permissionStatus() -> Obj {
       "Mail": automation("com.apple.mail"), "Notizen": automation("com.apple.Notes"),
       "Kontakte": automation("com.apple.AddressBook"), "Nachrichten": automation("com.apple.MobileSMS"),
       "Musik": automation("com.apple.Music"), "Safari": automation("com.apple.Safari"),
-      "Pages": automation("com.apple.iWork.Pages"), "Numbers": automation("com.apple.iWork.Numbers"),
-      "Keynote": automation("com.apple.iWork.Keynote"),
+      // iWork: neue Versionen („Creator Studio“) mit com.apple.<App>, ältere mit com.apple.iWork.<App>
+      "Pages": iwork("Pages"), "Numbers": iwork("Numbers"), "Keynote": iwork("Keynote"),
       "Chrome": automation("com.google.Chrome"),
     ] as Obj,
   ]
