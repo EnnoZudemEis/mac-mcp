@@ -78,6 +78,10 @@ enum Settings {
     if let ids = writeCalendars { env["MAC_MCP_WRITE_CALENDARS"] = ids.isEmpty ? "none" : ids.joined(separator: ",") }
     if let ids = writeReminderLists { env["MAC_MCP_WRITE_REMINDER_LISTS"] = ids.isEmpty ? "none" : ids.joined(separator: ",") }
     for t in CloudToken.allCases { if let v = t.value { env[t.envKey] = v } }
+    // Dienste mit Browser-Anmeldung: welche verbunden sind und wo der Server Tokens holt.
+    env["MAC_MCP_TOKEN_SOCKET"] = Paths.tokenSocket.path
+    let connected = OAuthStore.connected
+    if !connected.isEmpty { env["MAC_MCP_CONNECTED"] = connected.joined(separator: ",") }
     // Der Socket wird immer übergeben; ob gefragt wird, entscheidet die App pro Anfrage (Schalter wirkt sofort).
     env["MAC_MCP_CONFIRM_SOCKET"] = Paths.confirmSocket.path
     return env

@@ -23,6 +23,9 @@ Diese Regeln gelten für jede Änderung.
 - **HTTP-Zugang (standardmäßig aus):** nur an 127.0.0.1 gebunden, Bearer-Token (32 Zufallsbytes, im Schlüsselbund, zeitkonstant
   verglichen), Host-Kopf geprüft gegen DNS-Rebinding. Der Server läuft als Kind der App und hat deren Freigaben; Einstellungen
   gelten nach einem automatischen Neustart sofort, auch der Not-Aus.
+- **Anmeldung bei Microsoft, Google, Slack:** OAuth mit PKCE über den Browser, Rückkehr nur an `localhost:47301`, `state` wird geprüft.
+  Zugriffs- und Erneuerungstokens liegen im Schlüsselbund; der Server bekommt nur kurzlebige Zugriffstokens über `token.sock` (0600).
+  Senden (Mail, Slack) ist `destructive` und läuft durch den Bestätigungsdialog.
 - **Cloud-Dienste:** Todoist und Notion nur mit persönlichem Token, das im Schlüsselbund liegt (nur auf diesem Mac, nach der ersten
   Entsperrung). Die App reicht es als Umgebungsvariable an ihre eigenen Server-Prozesse weiter; ohne Token gibt es die Tools nicht.
 - **Rate-Limits:** Pro Sitzung höchstens 30 destruktive Aktionen (Senden, Löschen, Überschreiben) und 200 Änderungen in 10 Minuten

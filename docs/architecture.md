@@ -44,6 +44,7 @@ Node-Prozess erhält über den EventKit-Helfer Kalenderzugriff, obwohl das Termi
 | `Permissions.swift` | Status und Abfrage: EventKit, `CNContactStore`, Automation über `AEDeterminePermissionToAutomateTarget` |
 | `ClientSetup.swift` | Eintrag in `~/.claude.json` (über das `claude`-CLI, sonst direkt) und `claude_desktop_config.json`, mit Tagessicherung |
 | `Settings.swift` | Nur-Lese-Modus → `MAC_MCP_READONLY=1` für neue Sitzungen; Schreibrechte pro Bereich/Kalender/Liste; Nachfragen vor destruktiven Aktionen, „Immer erlauben“-Liste |
+| `OAuth.swift` | Browser-Anmeldung (PKCE, localhost-Rückkehr), Tokens im Schlüsselbund, Erneuerung, `token.sock` für den Server |
 | `HttpHost.swift` | Optionaler HTTP-Zugang: dauerhafter Server-Prozess mit `MAC_MCP_HTTP_PORT`/`MAC_MCP_HTTP_TOKEN`, Token im Schlüsselbund |
 | `ModulesView.swift` | Einstellungen › Bereiche: Tool-Profil (`MAC_MCP_MODULES`, „system“ immer dabei) |
 | `WriteAccessView.swift` | Einstellungen › Schreibrechte: Bereiche sperren, Kalender und Erinnerungslisten auswählen |

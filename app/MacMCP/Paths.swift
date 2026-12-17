@@ -8,6 +8,7 @@ enum Paths {
   static let supportDir = home.appendingPathComponent("Library/Application Support/MacMCP")
   static let socket = supportDir.appendingPathComponent("mcp.sock")
   static let confirmSocket = supportDir.appendingPathComponent("confirm.sock")
+  static let tokenSocket = supportDir.appendingPathComponent("token.sock")
   static let logDir = home.appendingPathComponent("Library/Logs/MacMCP")
   static let serverLog = logDir.appendingPathComponent("server.log")
   static let auditLog = logDir.appendingPathComponent("audit.log")

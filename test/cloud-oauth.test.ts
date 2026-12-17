@@ -75,3 +75,30 @@ describe("Cloud-Dienste mit Browser-Anmeldung", () => {
     expect(text(r)).toMatch(/nicht Mitglied dieses Kanals/);
   });
 });
+
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { socketTokenSource } from "../src/lib/oauth.js";
+
+describe("Token-Socket", () => {
+  it("holt Tokens bei der App und reicht Fehler weiter", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "macmcp-token-"));
+    const sock = path.join(dir, "t.sock");
+    const srv = net.createServer((s) => s.on("data", (d) => {
+      const { service } = JSON.parse(d.toString());
+      s.end(JSON.stringify(service === "google" ? { access_token: "AT-google" } : { error: "Slack ist nicht verbunden." }) + "\n");
+    }));
+    await new Promise<void>((r) => srv.listen(sock, r));
+    try {
+      const get = socketTokenSource(sock);
+      expect(await get("google")).toBe("AT-google");
+      await expect(get("slack")).rejects.toThrow("Slack ist nicht verbunden.");
+      await expect(socketTokenSource(path.join(dir, "fehlt.sock"))("google")).rejects.toThrow(/nicht erreichbar/);
+    } finally {
+      srv.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
