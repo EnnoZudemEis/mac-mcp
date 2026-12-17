@@ -12,6 +12,8 @@ Diese Regeln gelten für jede Änderung.
   sodass keine Datei von außerhalb des erlaubten Bereichs per Mail verschickt werden kann.
 - **Gefährliche Aktionen markiert:** `destructiveHint` für Senden, Löschen, Überschreiben und Kurzbefehle ausführen.
   Clients wie Claude Code fragen dann nach. `MAC_MCP_READONLY=1` entfernt alle schreibenden Tools.
+- **Netzwerk:** Mac MCP ruft keine Dienste Dritter auf. Ausnahme ist der Bereich Karten: MapKit schickt Suchbegriffe, Start und Ziel
+  wie die Karten-App an Apple. Wer das nicht möchte, schaltet „Karten“ im Tool-Profil ab.
 - **Rate-Limits:** Pro Sitzung höchstens 30 destruktive Aktionen (Senden, Löschen, Überschreiben) und 200 Änderungen in 10 Minuten
   (`MAC_MCP_RATE_LIMIT_DESTRUCTIVE`, `MAC_MCP_RATE_LIMIT_WRITE`). Geprüft wird vor dem Bestätigungsdialog, damit eine Schleife keine
   Dialogflut erzeugt; gezählt werden nur ausgeführte Aktionen, keine Testläufe.

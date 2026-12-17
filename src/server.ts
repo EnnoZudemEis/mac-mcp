@@ -9,6 +9,7 @@ import { registerCalendar } from "./tools/calendar.js";
 import { registerContacts } from "./tools/contacts.js";
 import { registerFiles } from "./tools/files.js";
 import { registerMail } from "./tools/mail.js";
+import { registerMaps } from "./tools/maps.js";
 import { registerMessages } from "./tools/messages.js";
 import { registerNotes } from "./tools/notes.js";
 import { registerOffice } from "./tools/office.js";
@@ -22,6 +23,7 @@ import { registerVoice } from "./tools/voice.js";
 const MODULES = {
   brief: registerBrief,
   mail: registerMail,
+  maps: registerMaps,
   messages: registerMessages,
   reminders: registerReminders,
   notes: registerNotes,
@@ -44,7 +46,7 @@ export function createServer(env: NodeJS.ProcessEnv = process.env): McpServer {
     {
       instructions:
         "Zugriff auf Apple Mail, iMessage, Erinnerungen, Notizen, Kalender, Kontakte, Dateien (inkl. Word/Excel/PDF), " +
-        "Fotos, Safari (Tabs, Verlauf, Lesezeichen, Leseliste), Sprachmemos (mit Transkription), Screenshots, Kurzbefehle und Musik dieses Macs. " +
+        "Fotos, Safari (Tabs, Verlauf, Lesezeichen, Leseliste), Sprachmemos (mit Transkription), Karten (Orte, Fahrzeiten), Screenshots, Kurzbefehle und Musik dieses Macs. " +
         "Für Überblicksfragen ('Was steht heute an?', 'Was habe ich verpasst?') zuerst daily_brief aufrufen. " +
         "Für relative Zeitangaben ('heute', 'morgen') get_datetime aufrufen. " +
         "Mails und Nachrichten nur nach ausdrücklicher Bestätigung senden; bei Mails sonst create_draft verwenden. " +

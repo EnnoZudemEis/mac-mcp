@@ -7,6 +7,7 @@ import CoreGraphics
 import EventKit
 import Foundation
 import ImageIO
+import MapKit
 import PDFKit
 import Photos
 import Speech
@@ -1450,6 +1451,133 @@ func speechAction(_ action: String, _ a: Obj) throws -> Any {
   }
 }
 
+// MARK: - Karten (MapKit; fragt wie die Karten-App die Server von Apple ab)
+
+/// Wartet auf einen MapKit-Rückruf; die Rückrufe kommen auf dem Hauptthread, deshalb die Run-Loop drehen statt zu blockieren.
+func awaitMain<T>(_ seconds: Double = 30, _ start: (@escaping (T) -> Void) -> Void) throws -> T {
+  var result: T?
+  start { result = $0 }
+  let deadline = Date().addingTimeInterval(seconds)
+  while result == nil && Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+  guard let r = result else { throw HelperError("Karten antworten nicht (Zeitüberschreitung). Besteht eine Internetverbindung?") }
+  return r
+}
+
+/// "zuhause"/"arbeit" → Adresse aus der eigenen Kontaktkarte.
+func ownAddress(_ s: String) throws -> String? {
+  let key = s.lowercased().trimmingCharacters(in: .whitespaces)
+  let home = ["zuhause", "zu hause", "daheim", "home", "privat"], work = ["arbeit", "büro", "buero", "work", "firma"]
+  guard home.contains(key) || work.contains(key) else { return nil }
+  try requestContactsAccess()
+  let keys = [CNContactPostalAddressesKey as CNKeyDescriptor]
+  guard let me = try? contactStore.unifiedMeContactWithKeys(toFetch: keys) else {
+    throw HelperError("Keine eigene Kontaktkarte gefunden. In Kontakte › Karte › „Als meine Karte festlegen“ wählen oder die Adresse angeben.")
+  }
+  let wanted = home.contains(key) ? CNLabelHome : CNLabelWork
+  guard let addr = me.postalAddresses.first(where: { $0.label == wanted }) ?? (home.contains(key) ? me.postalAddresses.first : nil) else {
+    throw HelperError("Auf der eigenen Kontaktkarte ist keine \(home.contains(key) ? "Privat" : "Arbeits")adresse eingetragen.")
+  }
+  return CNPostalAddressFormatter.string(from: addr.value, style: .mailingAddress).replacingOccurrences(of: "\n", with: ", ")
+}
+
+/// Gerundete Zahl, die JSONSerialization ohne Binär-Artefakte (2.7000000000000002) ausgibt.
+func rounded(_ x: Double, _ places: Int = 1) -> NSDecimalNumber {
+  NSDecimalNumber(string: String(format: "%.\(places)f", x))
+}
+
+func coordinate(_ item: MKMapItem) -> CLLocationCoordinate2D {
+  if #available(macOS 26.0, *) { return item.location.coordinate }
+  return item.placemark.coordinate
+}
+
+func addressText(_ item: MKMapItem) -> String {
+  if #available(macOS 26.0, *) { return item.address?.fullAddress.replacingOccurrences(of: "\n", with: ", ") ?? "" }
+  return item.placemark.title ?? ""
+}
+
+func describe(_ item: MKMapItem) -> Obj {
+  let c = coordinate(item)
+  var o: Obj = ["name": item.name ?? "", "address": addressText(item),
+                "lat": rounded(c.latitude, 5), "lon": rounded(c.longitude, 5)]
+  if let p = item.phoneNumber { o["phone"] = p }
+  if let u = item.url { o["url"] = u.absoluteString }
+  if let cat = item.pointOfInterestCategory { o["category"] = cat.rawValue.replacingOccurrences(of: "MKPOICategory", with: "") }
+  return o
+}
+
+func searchPlaces(_ query: String, near: CLLocationCoordinate2D? = nil, limit: Int = 10, poiOnly: Bool = false) throws -> [MKMapItem] {
+  let req = MKLocalSearch.Request()
+  req.naturalLanguageQuery = query
+  if poiOnly { req.resultTypes = .pointOfInterest }
+  if let n = near { req.region = MKCoordinateRegion(center: n, latitudinalMeters: 5_000, longitudinalMeters: 5_000) }
+  let (resp, err): (MKLocalSearch.Response?, Error?) = try awaitMain { done in MKLocalSearch(request: req).start { r, e in done((r, e)) } }
+  if let e = err as? MKError, e.code == .placemarkNotFound { return [] }
+  if let e = err { throw HelperError("Kartensuche fehlgeschlagen: \(e.localizedDescription)") }
+  return Array((resp?.mapItems ?? []).prefix(limit))
+}
+
+/// Ort aus Adresse, Ortsname, "lat,lon" oder zuhause/arbeit.
+func place(_ s: String) throws -> MKMapItem {
+  let parts = s.split(separator: ",").map { Double($0.trimmingCharacters(in: .whitespaces)) }
+  if parts.count == 2, let lat = parts[0], let lon = parts[1] {
+    if #available(macOS 26.0, *) { return MKMapItem(location: CLLocation(latitude: lat, longitude: lon), address: nil) }
+    return MKMapItem(placemark: MKPlacemark(coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon)))
+  }
+  let query = try ownAddress(s) ?? s
+  guard let first = try searchPlaces(query, limit: 1).first else { throw HelperError("Ort nicht gefunden: \(s)") }
+  return first
+}
+
+func mapsAction(_ action: String, _ a: Obj) throws -> Any {
+  switch action {
+  case "search":
+    guard let q = a.str("query"), !q.isEmpty else { throw HelperError("query fehlt") }
+    let near = try a.str("near").map { try coordinate(place($0)) }
+    let limit = a.int("limit") ?? 10
+    // In der Nähe eines Orts zuerst Geschäfte, Lokale, Sehenswürdigkeiten; sonst auch Adressen.
+    var items = near != nil ? try searchPlaces(q, near: near, limit: limit, poiOnly: true) : []
+    if items.isEmpty { items = try searchPlaces(q, near: near, limit: limit) }
+    return ["count": items.count, "places": items.map(describe)] as Obj
+
+  case "route":
+    guard let from = a.str("from"), let to = a.str("to") else { throw HelperError("from und to sind Pflicht") }
+    let src = try place(from), dst = try place(to)
+    let req = MKDirections.Request()
+    req.source = src
+    req.destination = dst
+    let mode = a.str("transport") ?? "car"
+    req.transportType = mode == "walk" ? .walking : mode == "transit" ? .transit : mode == "bike" ? .cycling : .automobile
+    if let d = a.str("depart_at") { req.departureDate = try parseDate(d).0 }
+    if let d = a.str("arrive_at") { req.arrivalDate = try parseDate(d).0 }
+    var o: Obj = ["from": describe(src), "to": describe(dst), "transport": mode]
+    if mode == "transit" {
+      // Für ÖPNV liefert MapKit nur Fahrzeit und Abfahrt/Ankunft, keine Einzelschritte.
+      let (eta, err): (MKDirections.ETAResponse?, Error?) = try awaitMain { done in MKDirections(request: req).calculateETA { r, e in done((r, e)) } }
+      guard let e = eta else { throw HelperError("Keine ÖPNV-Verbindung gefunden: \(err?.localizedDescription ?? "unbekannt")") }
+      o["minutes"] = Int((e.expectedTravelTime / 60).rounded())
+      o["distance_km"] = rounded(e.distance / 1000)
+      o["departure"] = out(e.expectedDepartureDate)
+      o["arrival"] = out(e.expectedArrivalDate)
+      return o
+    }
+    req.requestsAlternateRoutes = true
+    let (resp, err): (MKDirections.Response?, Error?) = try awaitMain { done in MKDirections(request: req).calculate { r, e in done((r, e)) } }
+    guard let routes = resp?.routes, let best = routes.first else {
+      throw HelperError("Keine Route gefunden: \(err?.localizedDescription ?? "unbekannt")")
+    }
+    o["minutes"] = Int((best.expectedTravelTime / 60).rounded())
+    o["distance_km"] = rounded(best.distance / 1000)
+    o["via"] = best.name
+    if a.bool("steps") ?? false {
+      o["steps"] = best.steps.filter { !$0.instructions.isEmpty }.map { ["instruction": $0.instructions, "distance_m": Int($0.distance)] as Obj }
+    }
+    o["alternatives"] = routes.dropFirst().map { ["via": $0.name, "minutes": Int(($0.expectedTravelTime / 60).rounded()), "distance_km": rounded($0.distance / 1000)] as Obj }
+    return o
+
+  default: throw HelperError("Unbekannte Aktion: maps.\(action)")
+  }
+}
+
 let argv = CommandLine.arguments
 guard argv.count >= 2 else { fail("Aufruf: mac-mcp-helper <bereich.aktion> '<json>'") }
 let parts = argv[1].split(separator: ".", maxSplits: 1).map(String.init)
@@ -1474,6 +1602,7 @@ do {
   case "safari": result = try safariAction(parts[1], args)
   case "voicememos": result = try voiceMemoAction(parts[1], args)
   case "speech": result = try speechAction(parts[1], args)
+  case "maps": result = try mapsAction(parts[1], args)
   default: fail("Unbekannter Bereich: \(parts[0])")
   }
   let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])

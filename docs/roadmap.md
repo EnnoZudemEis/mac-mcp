@@ -69,7 +69,7 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 | ~~Musik~~ ✓ | Bibliothek durchsuchen, Playlists anzeigen und ergänzen, Playlist abspielen |
 | ~~Senden~~ ✓ | Empfänger über Kontakte auflösen („schreib Anna“) bei Mail-Tools und `send_message` |
 | iMessage | Anhänge (Bilder) an Claude zurückgeben |
-| Karten | Route, Fahrzeit, Ort suchen (MapKit im Helfer) |
+| ~~Karten~~ ✓ | Route, Fahrzeit (auch ÖPNV), Ort suchen über MapKit; eigener Bereich, da Anfragen an Apple gehen |
 | Fenster | Fenster fokussieren und verschieben (Bedienungshilfen-API) |
 | Wetter | `get_weather`; WeatherKit braucht ein Entitlement, Open-Meteo wäre ein externer Aufruf (bewusst entscheiden) |
 | Mail | Regeln/Filter anlegen |
