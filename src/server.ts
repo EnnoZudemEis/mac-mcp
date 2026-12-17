@@ -5,6 +5,7 @@ import type { ToolContext } from "./lib/tool.js";
 import { registerPrompts, registerResources } from "./prompts.js";
 import { VERSION } from "./version.js";
 import { registerBrief } from "./tools/brief.js";
+import { registerChrome } from "./tools/chrome.js";
 import { registerCalendar } from "./tools/calendar.js";
 import { socketTokenSource, setTokenSource } from "./lib/oauth.js";
 import { registerNotion, registerTodoist } from "./tools/cloud.js";
@@ -40,6 +41,7 @@ const MODULES = {
   office: registerOffice,
   photos: registerPhotos,
   safari: registerSafari,
+  chrome: registerChrome,
   screen: registerScreen,
   search: registerSearch,
   system: registerSystem,

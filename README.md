@@ -60,7 +60,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 | `MAC_MCP_RATE_LIMIT_WRITE=200/10`, `MAC_MCP_RATE_LIMIT_DESTRUCTIVE=30/10` | Höchstens so viele schreibende bzw. destruktive Aktionen pro Sitzung in so vielen Minuten (`0` = aus) |
 | `MAC_MCP_MAX_OUTPUT=150000` | Längere Tool-Ergebnisse werden gekürzt (Zeichen), mit Hinweis zum Filtern |
 | `MAC_MCP_HTTP_PORT=47300`, `MAC_MCP_HTTP_TOKEN=…` | Statt stdio Streamable HTTP auf `127.0.0.1:<port>/mcp` mit Bearer-Token (mind. 24 Zeichen). In der App: Einstellungen › HTTP-Zugang |
-| `MAC_MCP_MODULES=mail,notes` | Nur diese Module laden (`brief, mail, messages, reminders, notes, calendar, contacts, files, office, photos, safari, maps, screen, search, system, voice`, dazu ausdrücklich `weather`) |
+| `MAC_MCP_MODULES=mail,notes` | Nur diese Module laden (`brief, mail, messages, reminders, notes, calendar, contacts, files, office, photos, safari, chrome, maps, screen, search, system, voice`, dazu ausdrücklich `weather`) |
 | `MAC_MCP_ROOTS=~/Documents:~/Desktop` | Erlaubte Verzeichnisse für Datei-Tools (Standard: Home). `.ssh`, `.gnupg`, `.aws`, Schlüsselbund und Cookies sind immer gesperrt |
 | `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR` | Pfade zu Helfer und JXA-Skripten (setzt die App) |
 
@@ -82,6 +82,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 - **Cloud (nur mit Token, in der App unter Cloud-Dienste):** Todoist (todoist_list_tasks, todoist_list_projects, todoist_create_task, todoist_complete_task), Notion (notion_search, notion_read_page, notion_create_page)
 - **Wetter (standardmäßig aus):** get_weather über Open-Meteo, der einzige Dienst außerhalb von Apple; in der App unter Bereiche einschalten
 - **Semantische Suche:** semantic_search (nach Bedeutung in Notizen, Mails, iMessages), semantic_index_update, semantic_index_status. Vektoren auf dem Gerät (NaturalLanguage), Index lokal
+- **Chrome, Edge, Brave, Vivaldi, Arc (nur lesend):** chrome_list_tabs, chrome_history, chrome_bookmarks, chrome_list_profiles (Parameter browser)
 - **Safari (nur lesend):** safari_list_tabs, safari_history, safari_bookmarks, safari_reading_list
 - **Fotos:** list_photo_albums, search_photos (Zeitraum, Album, Favoriten, Typ, Ort), get_photo (Bild geht direkt an Claude), export_photo
 - **Bildschirm:** list_windows, screenshot_capture (Bild geht direkt an Claude), window_focus, window_set_frame (Hälften, maximieren, Position)

@@ -17,6 +17,7 @@ struct ModulesView: View {
     ("office", "Word, Excel, PowerPoint, iWork"),
     ("photos", "Fotos"),
     ("safari", "Safari"),
+    ("chrome", "Chrome, Edge, Brave, Vivaldi, Arc"),
     ("maps", "Karten (fragt Apple-Server ab)"),
     ("voice", "Sprachmemos und Transkription"),
     ("screen", "Bildschirmfotos und Fenster"),

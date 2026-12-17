@@ -1282,6 +1282,7 @@ func permissionStatus() -> Obj {
       "Musik": automation("com.apple.Music"), "Safari": automation("com.apple.Safari"),
       "Pages": automation("com.apple.iWork.Pages"), "Numbers": automation("com.apple.iWork.Numbers"),
       "Keynote": automation("com.apple.iWork.Keynote"),
+      "Chrome": automation("com.google.Chrome"), "Firefox": automation("org.mozilla.firefox"),
     ] as Obj,
   ]
 }
@@ -1940,6 +1941,111 @@ func semanticAction(_ action: String, _ a: Obj) throws -> Any {
   }
 }
 
+// MARK: - Kopien gesperrter Datenbanken (Browser und Thunderbird sperren ihre SQLite-Dateien im Betrieb)
+
+/// Kopiert Datenbank, -wal und -shm in einen privaten Temp-Ordner, liest die Kopie und löscht sie danach.
+func withSnapshot<T>(_ path: String, probeTable: String, what: String, _ body: (SQLiteDB) throws -> T) throws -> T {
+  guard FileManager.default.fileExists(atPath: path) else { throw HelperError("\(what) nicht gefunden: \(path)") }
+  let dir = NSTemporaryDirectory() + "mac-mcp-snap-" + UUID().uuidString
+  try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+  defer { try? FileManager.default.removeItem(atPath: dir) }
+  let name = (path as NSString).lastPathComponent
+  for suffix in ["", "-wal", "-shm"] where FileManager.default.fileExists(atPath: path + suffix) {
+    try FileManager.default.copyItem(atPath: path + suffix, toPath: dir + "/" + name + suffix)
+  }
+  let db = try SQLiteDB(path: dir + "/" + name, probeTable: probeTable, denied: "\(what) konnte nicht gelesen werden.")
+  return try body(db)
+}
+
+func jsonFile(_ path: String) -> Any? {
+  guard let d = FileManager.default.contents(atPath: path) else { return nil }
+  return try? JSONSerialization.jsonObject(with: d)
+}
+
+// MARK: - Chrome und Chromium-Verwandte (nur lesend)
+
+let chromiumDirs: [String: String] = [
+  "chrome": "Google/Chrome", "edge": "Microsoft Edge", "brave": "BraveSoftware/Brave-Browser",
+  "vivaldi": "Vivaldi", "arc": "Arc/User Data", "chromium": "Chromium",
+]
+
+func chromiumBase(_ a: Obj) throws -> (browser: String, base: String) {
+  let browser = (a.str("browser") ?? "chrome").lowercased()
+  guard let sub = chromiumDirs[browser] else { throw HelperError("Unbekannter Browser: \(browser) (\(chromiumDirs.keys.sorted().joined(separator: ", ")))") }
+  let base = homeDir + "/Library/Application Support/" + sub
+  guard FileManager.default.fileExists(atPath: base) else { throw HelperError("\(browser.capitalized) ist auf diesem Mac nicht eingerichtet.") }
+  return (browser, base)
+}
+
+/// Profilordner: ausdrücklich angegeben (Ordner oder Anzeigename), sonst zuletzt benutztes bzw. "Default".
+func chromiumProfile(_ base: String, _ wanted: String?) -> String {
+  let state = jsonFile(base + "/Local State") as? Obj
+  let profile = state?["profile"] as? Obj
+  let cache = profile?["info_cache"] as? [String: Obj] ?? [:]
+  if let w = wanted?.lowercased(), !w.isEmpty {
+    if let hit = cache.first(where: { $0.key.lowercased() == w || ($0.value.str("name") ?? "").lowercased() == w }) { return hit.key }
+    return wanted!
+  }
+  return profile?.str("last_used") ?? "Default"
+}
+
+/// Chrome-Zeit: Mikrosekunden seit 1601-01-01.
+func chromeTime(_ d: Date) -> Int64 { Int64((d.timeIntervalSince1970 + 11_644_473_600) * 1_000_000) }
+func fromChromeTime(_ v: Int64) -> Date { Date(timeIntervalSince1970: Double(v) / 1_000_000 - 11_644_473_600) }
+
+func chromiumAction(_ action: String, _ a: Obj) throws -> Any {
+  let (browser, base) = try chromiumBase(a)
+  let limit = a.int("limit") ?? 50
+  switch action {
+  case "profiles":
+    let cache = ((jsonFile(base + "/Local State") as? Obj)?["profile"] as? Obj)?["info_cache"] as? [String: Obj] ?? [:]
+    return cache.map { ["folder": $0.key, "name": $0.value.str("name") ?? $0.key, "account": $0.value.str("user_name") ?? ""] as Obj }
+      .sorted { ($0["folder"] as? String ?? "") < ($1["folder"] as? String ?? "") }
+
+  case "history":
+    let profile = chromiumProfile(base, a.str("profile"))
+    let since = try a.str("since").map { try parseDate($0).0 } ?? Date().addingTimeInterval(-7 * 86_400)
+    let until = try a.str("before").map { try parseDate($0).0 } ?? Date().addingTimeInterval(60)
+    let q = "%" + (a.str("query") ?? "") + "%"
+    var rows: [Obj] = []
+    try withSnapshot(base + "/" + profile + "/History", probeTable: "urls", what: "\(browser.capitalized)-Verlauf") { db in
+      try db.query("""
+        SELECT url, IFNULL(title, ''), visit_count, last_visit_time FROM urls
+        WHERE last_visit_time >= ? AND last_visit_time < ? AND (url LIKE ? OR IFNULL(title, '') LIKE ?) AND hidden = 0
+        ORDER BY last_visit_time DESC LIMIT ?
+        """, [chromeTime(since), chromeTime(until), q, q, limit]) { st in
+        rows.append(["url": colText(st, 0) ?? "", "title": colText(st, 1) ?? "", "visits": colInt(st, 2),
+                     "last_visit": out(fromChromeTime(colInt(st, 3)))])
+      }
+    }
+    return ["browser": browser, "profile": profile, "since": out(since), "count": rows.count, "pages": rows] as Obj
+
+  case "bookmarks":
+    let profile = chromiumProfile(base, a.str("profile"))
+    guard let root = (jsonFile(base + "/" + profile + "/Bookmarks") as? Obj)?["roots"] as? Obj else {
+      throw HelperError("Keine Lesezeichen gefunden (Profil \(profile)).")
+    }
+    let rootNames = ["bookmark_bar": "Lesezeichenleiste", "other": "Weitere Lesezeichen", "synced": "Mobile Lesezeichen"]
+    var all: [Obj] = []
+    func walk(_ node: Obj, _ path: [String]) {
+      if node.str("type") == "url" {
+        all.append(["title": node.str("name") ?? "", "url": node.str("url") ?? "", "folder": path.joined(separator: " › ")])
+      }
+      for c in node["children"] as? [Obj] ?? [] { walk(c, node.str("type") == "folder" && !path.isEmpty ? path + [node.str("name") ?? ""] : path) }
+    }
+    for (key, label) in rootNames { if let r = root[key] as? Obj { for c in r["children"] as? [Obj] ?? [] { walk(c, [label]) } } }
+    let q = a.str("query")?.lowercased()
+    let folder = a.str("folder")?.lowercased()
+    let hits = all.filter { b in
+      (q == nil || ((b["title"] as? String ?? "") + " " + (b["url"] as? String ?? "")).lowercased().contains(q!))
+        && (folder == nil || (b["folder"] as? String ?? "").lowercased().contains(folder!))
+    }
+    return ["browser": browser, "profile": profile, "total": hits.count, "bookmarks": Array(hits.prefix(limit))] as Obj
+
+  default: throw HelperError("Unbekannte Aktion: chromium.\(action)")
+  }
+}
+
 let argv = CommandLine.arguments
 guard argv.count >= 2 else { fail("Aufruf: mac-mcp-helper <bereich.aktion> '<json>'") }
 let parts = argv[1].split(separator: ".", maxSplits: 1).map(String.init)
@@ -1968,6 +2074,7 @@ do {
   case "calls": result = try callsAction(parts[1], args)
   case "windows": result = try windowsAction(parts[1], args)
   case "semantic": result = try semanticAction(parts[1], args)
+  case "chromium": result = try chromiumAction(parts[1], args)
   default: fail("Unbekannter Bereich: \(parts[0])")
   }
   let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])

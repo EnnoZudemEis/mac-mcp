@@ -64,6 +64,7 @@ final class Permissions: ObservableObject {
     .init(id: "speech", title: "Spracherkennung", detail: "Sprachmemos und Audio in Text umwandeln", kind: .speech, optional: true),
     .init(id: "accessibility", title: "Bedienungshilfen", detail: "Fenster nach vorne holen und anordnen", kind: .accessibility, optional: true),
     .init(id: "screen", title: "Bildschirmaufnahme", detail: "Screenshots und Fenstertitel", kind: .screenRecording, optional: true),
+    .init(id: "chrome", title: "Chrome", detail: "Offene Tabs lesen (Automation)", kind: .automation(bundleID: "com.google.Chrome"), optional: true),
     .init(id: "safari", title: "Safari", detail: "Offene Tabs lesen (Automation)", kind: .automation(bundleID: "com.apple.Safari"), optional: true),
     .init(id: "music", title: "Musik", detail: "Musik steuern", kind: .automation(bundleID: "com.apple.Music"), optional: true),
   ]
