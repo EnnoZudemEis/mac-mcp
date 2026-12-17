@@ -42,6 +42,9 @@ Die Version steht nur in `package.json`; `src/version.ts` wird daraus erzeugt.
 
 ## Konventionen
 
+- **Kein dynamisches `import()` im Server-Code.** esbuild initialisiert die Module dann verzögert, und das gebündelte
+  `server.mjs` stürzt beim Start ab (zod/SDK), obwohl die Tests grün sind. Nach Änderungen `npm run bundle` und
+  `node scripts/smoke.mjs --bundle '[["get_datetime",{}]]'` ausführen.
 - **Argumente nie in Skriptcode einsetzen.** Immer als ein JSON-String über argv übergeben (Schutz vor Injection).
 - Jedes Tool bekommt das richtige `kind`. Löschen, Senden, Überschreiben und Ausführen sind `destructive`.
   `MAC_MCP_READONLY=1` blendet alles außer `read` aus.

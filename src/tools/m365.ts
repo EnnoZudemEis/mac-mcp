@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { cloudFetch } from "../lib/oauth.js";
 import { defineTool, type ToolContext } from "../lib/tool.js";
-import { downloadAndExtract } from "./cloudfiles.js";
+import { downloadAndExtract, htmlToText } from "./cloudfiles.js";
 
 /** Microsoft 365 über Microsoft Graph: Outlook-Mail, Kalender, OneDrive, Teams-Chats. Anmeldung in der App. */
 
@@ -210,7 +210,6 @@ export function registerMicrosoft(ctx: ToolContext): void {
     handler: async (a) => {
       const r = await g<{ value: { createdDateTime: string; from?: { user?: { displayName?: string } } | null; body?: { contentType?: string; content?: string }; messageType?: string }[] }>(
         `/me/chats/${encodeURIComponent(a.id)}/messages?$top=${a.limit ?? 30}`);
-      const { htmlToText } = await import("./cloudfiles.js");
       return r.value.filter((m) => m.messageType === "message").reverse().map((m) => ({
         date: m.createdDateTime, from: m.from?.user?.displayName ?? "",
         text: m.body?.contentType === "html" ? htmlToText(m.body.content ?? "") : m.body?.content ?? "",
