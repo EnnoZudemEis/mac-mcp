@@ -38,6 +38,14 @@ async function osa(script: string, args: string[] = []): Promise<string> {
 
 const settle = <T>(p: Promise<T>) => p.catch((e: Error) => ({ error: e.message.split("\n")[0] }));
 
+/** Ausgabe von `shortcuts list --show-identifiers`: "Name (UUID)" je Zeile. */
+export function parseShortcutList(stdout: string): { name: string; id: string | null }[] {
+  return stdout.split("\n").filter(Boolean).map((line) => {
+    const m = line.match(/^(.*) \(([0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})\)$/i);
+    return m ? { name: m[1], id: m[2] } : { name: line, id: null };
+  });
+}
+
 export function registerSystem(ctx: ToolContext): void {
   defineTool(ctx, {
     name: "clipboard_read",
@@ -217,8 +225,37 @@ export function registerSystem(ctx: ToolContext): void {
     kind: "read",
     input: { folder: z.string().optional().describe("Nur Kurzbefehle aus diesem Ordner") },
     handler: async (a) => {
-      const { stdout } = await exec("shortcuts", ["list", ...(a.folder ? ["--folder-name", a.folder] : [])]);
-      return stdout.split("\n").filter(Boolean);
+      const { stdout } = await exec("shortcuts", ["list", "--show-identifiers", ...(a.folder ? ["--folder-name", a.folder] : [])]);
+      return parseShortcutList(stdout);
+    },
+  });
+
+  defineTool(ctx, {
+    name: "shortcuts_view",
+    description:
+      "Zeigt Details zu einem Kurzbefehl: genauer Name, ID und Ordner. Mit open=true wird er zusätzlich in der Kurzbefehle-App geöffnet, " +
+      "damit der Nutzer die Aktionen sehen oder bearbeiten kann.",
+    kind: "read",
+    input: {
+      name: z.string().min(1).describe("Name des Kurzbefehls (Groß-/Kleinschreibung egal)"),
+      open: z.boolean().optional().describe("In der Kurzbefehle-App öffnen"),
+    },
+    handler: async (a) => {
+      const all = parseShortcutList((await exec("shortcuts", ["list", "--show-identifiers"])).stdout);
+      const wanted = a.name.trim().toLowerCase();
+      let hits = all.filter((s) => s.name.toLowerCase() === wanted);
+      if (!hits.length) hits = all.filter((s) => s.name.toLowerCase().includes(wanted));
+      if (!hits.length) throw new Error(`Kein Kurzbefehl „${a.name}“ gefunden. shortcuts_list zeigt alle.`);
+      if (hits.length > 1) throw new Error(`„${a.name}“ ist nicht eindeutig: ${hits.map((h) => h.name).join(", ")}`);
+      const hit = hits[0];
+      const folders = (await exec("shortcuts", ["list", "--folders"])).stdout.split("\n").filter(Boolean);
+      let folder: string | null = null;
+      for (const f of folders) {
+        const names = (await exec("shortcuts", ["list", "--folder-name", f])).stdout.split("\n");
+        if (names.includes(hit.name)) { folder = f; break; }
+      }
+      if (a.open) await exec("shortcuts", ["view", hit.name]);
+      return { ...hit, folder, opened: !!a.open };
     },
   });
 
@@ -255,16 +292,52 @@ export function registerSystem(ctx: ToolContext): void {
 
   defineTool(ctx, {
     name: "music_control",
-    description: "Steuert Apple Music: play (optional mit Suchbegriff aus der Mediathek), pause, next, previous, volume.",
+    description:
+      "Steuert Apple Music: play (optional Playlist, Titel-ID aus music_search_library oder Suchbegriff), pause, next, previous, volume.",
     kind: "write",
     input: {
       command: z.enum(["play", "pause", "next", "previous", "volume"]),
       query: z.string().optional().describe("Bei play: Titel, Künstler oder Album"),
+      playlist: z.string().optional().describe("Bei play: Name einer Playlist"),
+      track_id: z.string().optional().describe("Bei play: Titel-ID aus music_search_library"),
       level: z.number().int().min(0).max(100).optional().describe("Bei volume: 0–100"),
     },
     handler: async (a) => {
       if (a.command === "volume" && a.level === undefined) throw new Error("level fehlt");
       return runJxa("music", a.command, a);
     },
+  });
+
+  defineTool(ctx, {
+    name: "music_search_library",
+    description: "Durchsucht die Apple-Music-Mediathek nach Titel, Künstler oder Album. Liefert Titel-IDs für music_control und music_add_to_playlist.",
+    kind: "read",
+    input: {
+      query: z.string().min(1),
+      limit: z.number().int().min(1).max(200).optional().describe("Standard 25"),
+    },
+    handler: (a) => runJxa("music", "search", a, 120_000),
+  });
+
+  defineTool(ctx, {
+    name: "music_list_playlists",
+    description: "Listet die eigenen Playlists (Name, Dauer, intelligent ja/nein). Mit name: Anzahl und Titel dieser Playlist.",
+    kind: "read",
+    input: {
+      name: z.string().optional().describe("Playlist, deren Titel gezeigt werden sollen"),
+      limit: z.number().int().min(1).max(500).optional().describe("Bei name: höchstens so viele Titel (Standard 100)"),
+    },
+    handler: (a) => runJxa("music", "playlists", a, 120_000),
+  });
+
+  defineTool(ctx, {
+    name: "music_add_to_playlist",
+    description: "Fügt Titel (IDs aus music_search_library) zu einer eigenen Playlist hinzu. Intelligente Playlists lassen sich nicht ergänzen.",
+    kind: "write",
+    input: {
+      playlist: z.string().min(1),
+      track_ids: z.array(z.string()).min(1).max(100),
+    },
+    handler: (a) => runJxa("music", "add_to_playlist", a),
   });
 }

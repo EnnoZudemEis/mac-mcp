@@ -60,3 +60,14 @@ describe("Empfänger über Kontakte", () => {
     expect(r).toMatchObject({ executed: false, action: "Mail senden", details: ["An: a@b.de", "Betreff: Hallo"] });
   });
 });
+
+import { parseShortcutList } from "../src/tools/system.js";
+
+describe("Kurzbefehle", () => {
+  it("liest Namen und IDs aus der shortcuts-Ausgabe", () => {
+    expect(parseShortcutList("Pause (Test) (B85A0A04-6F35-4A62-90F9-8E8254820F92)\nOhne ID\n")).toEqual([
+      { name: "Pause (Test)", id: "B85A0A04-6F35-4A62-90F9-8E8254820F92" },
+      { name: "Ohne ID", id: null },
+    ]);
+  });
+});

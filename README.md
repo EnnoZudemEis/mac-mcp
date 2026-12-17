@@ -62,7 +62,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 | `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR` | Pfade zu Helfer und JXA-Skripten (setzt die App) |
 
 
-## Tools (97)
+## Tools (101)
 
 - **Überblick:** daily_brief (Termine, fällige/überfällige Erinnerungen, ungelesene Mails und iMessages in einem Aufruf)
 - **Mail:** list_email_accounts, list_email_folders, list_emails, read_email, search_emails, get_email_thread, save_attachment, create_draft, send_email, reply_email, forward_email, move_email, delete_email, create_email_folder, mark_email_read, flag_email
@@ -77,7 +77,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 - **Safari (nur lesend):** safari_list_tabs, safari_history, safari_bookmarks, safari_reading_list
 - **Fotos:** list_photo_albums, search_photos (Zeitraum, Album, Favoriten, Typ, Ort), get_photo (Bild geht direkt an Claude), export_photo
 - **Bildschirm:** list_windows, screenshot_capture (Bild geht direkt an Claude)
-- **System:** get_datetime, get_system_status (Akku, WLAN, Lautstärke, Dunkelmodus, Speicher), system_set, show_notification, clipboard_read, clipboard_write, get_audit_log, undo_action, mac_mcp_doctor (fehlende Freigaben und Einstellungen), shortcuts_list, shortcuts_run, music_now_playing, music_control
+- **System:** get_datetime, get_system_status (Akku, WLAN, Lautstärke, Dunkelmodus, Speicher), system_set, show_notification, clipboard_read, clipboard_write, get_audit_log, undo_action, mac_mcp_doctor (fehlende Freigaben und Einstellungen), shortcuts_list, shortcuts_view, shortcuts_run, music_now_playing, music_control, music_search_library, music_list_playlists, music_add_to_playlist
 
 Im Notfall stoppt „Not-Aus“ im Menü sofort alle Schreibzugriffe.
 Vor Senden, Löschen, Überschreiben und Kurzbefehlen fragt Mac MCP in einem eigenen Dialog nach (abschaltbar im Menü, siehe docs/security.md).

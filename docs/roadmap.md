@@ -65,8 +65,8 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 |---|---|
 | Überblick | Wochenüberblick, Kommunikations-Triage (`brief.ts` erweitern) |
 | ~~Diagnose~~ ✓ | `mac_mcp_doctor`: fehlende Freigaben mit betroffenen Tools, Einstellungen, Version |
-| Kurzbefehle | `shortcuts_view` (Details eines Kurzbefehls) |
-| Musik | Bibliothek durchsuchen, Playlists anzeigen und ergänzen |
+| ~~Kurzbefehle~~ ✓ | `shortcuts_view` (ID, Ordner, in der App öffnen); offen: Aktionsliste aus der Kurzbefehl-Datenbank |
+| ~~Musik~~ ✓ | Bibliothek durchsuchen, Playlists anzeigen und ergänzen, Playlist abspielen |
 | ~~Senden~~ ✓ | Empfänger über Kontakte auflösen („schreib Anna“) bei Mail-Tools und `send_message` |
 | iMessage | Anhänge (Bilder) an Claude zurückgeben |
 | Karten | Route, Fahrzeit, Ort suchen (MapKit im Helfer) |
