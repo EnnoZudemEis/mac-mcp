@@ -68,7 +68,7 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 | ~~Kurzbefehle~~ ✓ | `shortcuts_view` (ID, Ordner, in der App öffnen); offen: Aktionsliste aus der Kurzbefehl-Datenbank |
 | ~~Musik~~ ✓ | Bibliothek durchsuchen, Playlists anzeigen und ergänzen, Playlist abspielen |
 | ~~Senden~~ ✓ | Empfänger über Kontakte auflösen („schreib Anna“) bei Mail-Tools und `send_message` |
-| iMessage | Anhänge (Bilder) an Claude zurückgeben |
+| ~~iMessage~~ ✓ | Anhänge: Bilder an Claude (`get_message_attachment`), alle Anhänge speichern |
 | ~~Karten~~ ✓ | Route, Fahrzeit (auch ÖPNV), Ort suchen über MapKit; eigener Bereich, da Anfragen an Apple gehen |
 | Fenster | Fenster fokussieren und verschieben (Bedienungshilfen-API) |
 | Wetter | `get_weather`; WeatherKit braucht ein Entitlement, Open-Meteo wäre ein externer Aufruf (bewusst entscheiden) |

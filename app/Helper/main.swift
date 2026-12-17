@@ -814,13 +814,39 @@ func resolveChat(_ db: SQLiteDB, _ key: String) throws -> ChatInfo {
   throw HelperError("Chat nicht gefunden: \(key). Tipp: list_message_chats liefert die IDs.")
 }
 
-func attachmentNames(_ db: SQLiteDB, _ message: Int64) -> [String] {
-  var out: [String] = []
+let imageExtensions: Set<String> = ["heic", "heif", "jpg", "jpeg", "png", "gif", "tif", "tiff", "webp", "bmp"]
+
+func isImage(name: String, mime: String) -> Bool {
+  mime.hasPrefix("image/") || imageExtensions.contains((name as NSString).pathExtension.lowercased())
+}
+
+/// Anhänge einer Nachricht mit ID (für get_message_attachment) und Typ.
+func attachmentInfo(_ db: SQLiteDB, _ message: Int64) -> [Obj] {
+  var out: [Obj] = []
   try? db.query("""
-    SELECT IFNULL(a.transfer_name, a.filename) FROM message_attachment_join j JOIN attachment a ON a.ROWID = j.attachment_id
+    SELECT a.ROWID, IFNULL(a.transfer_name, a.filename), IFNULL(a.mime_type, ''), IFNULL(a.total_bytes, 0)
+    FROM message_attachment_join j JOIN attachment a ON a.ROWID = j.attachment_id
     WHERE j.message_id = ?
-    """, [message]) { s in if let n = colText(s, 0) { out.append((n as NSString).lastPathComponent) } }
+    """, [message]) { s in
+    let name = ((colText(s, 1) ?? "") as NSString).lastPathComponent
+    let mime = colText(s, 2) ?? ""
+    out.append(["id": colInt(s, 0), "name": name, "type": mime, "bytes": colInt(s, 3), "image": isImage(name: name, mime: mime)])
+  }
   return out
+}
+
+/// Pfad eines Anhangs auf der Platte (Messages speichert ihn mit ~).
+func attachmentFile(_ db: SQLiteDB, _ id: Int64) throws -> (path: String, name: String, mime: String) {
+  var hit: (String, String, String)?
+  try db.query("SELECT IFNULL(filename, ''), IFNULL(transfer_name, ''), IFNULL(mime_type, '') FROM attachment WHERE ROWID = ?", [id]) { s in
+    hit = (colText(s, 0) ?? "", colText(s, 1) ?? "", colText(s, 2) ?? "")
+  }
+  guard let (raw, transfer, mime) = hit else { throw HelperError("Anhang nicht gefunden: \(id). IDs liefert read_messages.") }
+  let path = (raw as NSString).expandingTildeInPath
+  guard !raw.isEmpty, FileManager.default.fileExists(atPath: path) else {
+    throw HelperError("Der Anhang liegt nicht auf diesem Mac (evtl. nur in iCloud). In Nachrichten öffnen, damit er geladen wird.")
+  }
+  return (path, transfer.isEmpty ? (path as NSString).lastPathComponent : transfer, mime)
 }
 
 func messagesAction(_ action: String, _ a: Obj) throws -> Any {
@@ -885,7 +911,7 @@ func messagesAction(_ action: String, _ a: Obj) throws -> Any {
         "sender": fromMe ? "Ich" : (nameFor(handle: handle, names) ?? handle),
         "text": messageText(s, textCol: 1, bodyCol: 2), "service": colText(s, 7) ?? "",
       ]
-      if colInt(s, 6) == 1 { m["attachments"] = attachmentNames(db, colInt(s, 0)) }
+      if colInt(s, 6) == 1 { m["attachments"] = attachmentInfo(db, colInt(s, 0)) }
       msgs.append(m)
     }
     return ["chat": ["id": c.guid, "name": chatName(c, handles, names), "group": c.style == 43] as Obj,
@@ -916,6 +942,27 @@ func messagesAction(_ action: String, _ a: Obj) throws -> Any {
       ])
     }
     return ["count": hits.count, "messages": hits] as Obj
+
+  case "attachment":
+    guard let id = a.int("id") else { throw HelperError("id fehlt") }
+    let f = try attachmentFile(db, Int64(id))
+    if a.bool("path_only") ?? false { return ["path": f.path, "name": f.name, "type": f.mime] as Obj }
+    guard isImage(name: f.name, mime: f.mime) else {
+      throw HelperError("„\(f.name)“ ist kein Bild (\(f.mime.isEmpty ? "unbekannter Typ" : f.mime)). Mit save_message_attachment speichern und dann z. B. mit file_read lesen.")
+    }
+    guard let out = a.str("out") else { throw HelperError("out fehlt") }
+    let maxSize = a.int("max_size") ?? 1600
+    guard let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: f.path) as CFURL, nil),
+          let img = CGImageSourceCreateThumbnailAtIndex(src, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxSize,
+          ] as CFDictionary)
+    else { throw HelperError("Bild konnte nicht gelesen werden: \(f.name)") }
+    let rep = NSBitmapImageRep(cgImage: img)
+    guard let jpg = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.8]) else { throw HelperError("Umwandlung in JPEG fehlgeschlagen") }
+    try jpg.write(to: URL(fileURLWithPath: out))
+    return ["name": f.name, "type": f.mime, "width": img.width, "height": img.height] as Obj
 
   case "unread":
     let limit = a.int("limit") ?? 20
