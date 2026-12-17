@@ -105,7 +105,6 @@ Tokens immer im macOS-Schlüsselbund (`security`-CLI oder Keychain im Helfer), n
 
 ## Qualität (laufend)
 
-- CI-taugliche Tests: JXA-Skripte syntaktisch prüfen (`osascript -l JavaScript -e` mit `run` ohne App-Zugriff ist nicht möglich →
-  stattdessen `node --check` auf die Skripte)
-- Versionsnummer an einer Stelle (`package.json`), vom Server und vom Doctor-Tool gelesen
+- ~~CI-taugliche Tests: JXA-Skripte syntaktisch prüfen (`node --check` in der CI)~~ ✓
+- ~~Versionsnummer an einer Stelle (`package.json`), vom Server und von `mac_mcp_doctor` gelesen~~ ✓
 - ~~`server.ts`: `MAC_MCP_ROOTS` aus dem übergebenen `env` statt aus `process.env` lesen (für Tests)~~ ✓

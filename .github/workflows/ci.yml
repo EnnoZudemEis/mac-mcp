@@ -15,6 +15,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: JXA-Skripte syntaktisch prüfen
+        run: for f in src/jxa/*.js; do node --check "$f"; done
       - run: npm run bundle
       - name: Gebündelten Server starten (Smoke-Test)
         run: node scripts/smoke.mjs --bundle '[["get_datetime",{}]]'
