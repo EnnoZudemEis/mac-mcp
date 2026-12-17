@@ -79,7 +79,7 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 | Stabilität | ~~Ausgabe-Budget pro Ergebnis~~ ✓; offen: zu große Abfragen schon vorher ablehnen (Notizen-Volltext, sehr lange Zeiträume) |
 | Suche | Semantische Suche über Mail, Notizen, Nachrichten (lokaler Index, Embeddings auf dem Gerät) |
 | Transport | Streamable HTTP auf localhost mit Bearer-Token |
-| Telefon | Anrufliste (CallHistory-Datenbank, Festplattenvollzugriff) |
+| ~~Telefon~~ ✓ | Anrufliste `list_calls`, verpasste Anrufe im Tagesüberblick |
 
 ## Stufe 5: Cloud-Dienste (je eigener API-Zugang nötig)
 

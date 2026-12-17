@@ -114,4 +114,20 @@ export function registerMessages(ctx: ToolContext): void {
       return { saved: target, type: f.type, size: fs.statSync(target).size };
     },
   });
+
+  defineTool(ctx, {
+    name: "list_calls",
+    description:
+      "Anrufliste (Telefon über das iPhone, FaceTime): Datum, ein- oder ausgehend, verpasst, Dauer, Nummer und Name aus den Kontakten, neueste zuerst. " +
+      "Standard: letzte 7 Tage. Braucht Festplattenvollzugriff.",
+    kind: "read",
+    untrusted: true,
+    input: {
+      since: z.string().optional().describe("Ab diesem Zeitpunkt, z. B. 2026-12-17 (Standard: vor 7 Tagen)"),
+      missed_only: z.boolean().optional().describe("Nur verpasste Anrufe"),
+      query: z.string().optional().describe("Name oder Nummer"),
+      limit: z.number().int().min(1).max(500).optional().describe("Standard 50"),
+    },
+    handler: (a) => runHelper("calls.list", a, 60_000),
+  });
 }

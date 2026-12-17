@@ -57,6 +57,7 @@ export function composeBrief(
   reminders: Section<{ reminders: Reminder[] }>,
   mail: Section<{ account: string; unread?: number; latest?: unknown[]; error?: string }[]>,
   messages: Section<{ total: number; chats: unknown[] }>,
+  calls?: Section<{ missed: number; calls: unknown[] }>,
 ) {
   const today: Reminder[] = [];
   const overdue: Reminder[] = [];
@@ -79,6 +80,7 @@ export function composeBrief(
   }
   if (!isErr(mail)) parts.push(`${mailUnread} ungelesene Mail${mailUnread === 1 ? "" : "s"}`);
   if (!isErr(messages) && messages.total) parts.push(`${messages.total} ungelesene Nachricht${messages.total === 1 ? "" : "en"}`);
+  if (calls && !isErr(calls) && calls.missed) parts.push(`${calls.missed} verpasste${calls.missed === 1 ? "r" : ""} Anruf${calls.missed === 1 ? "" : "e"}`);
 
   return {
     date: range.day,
@@ -88,6 +90,7 @@ export function composeBrief(
     reminders: isErr(reminders) ? reminders : { due_today: today, overdue },
     mail: isErr(mail) ? mail : { unread_total: mailUnread, accounts: mail },
     messages,
+    ...(calls ? { missed_calls: isErr(calls) ? calls : calls.calls } : {}),
   };
 }
 
@@ -96,7 +99,7 @@ export function registerBrief(ctx: ToolContext): void {
     name: "daily_brief",
     description:
       "Tagesüberblick in einem Aufruf: Termine, fällige und überfällige Erinnerungen, ungelesene Mails pro Konto (mit den neuesten Betreffzeilen) " +
-      "und ungelesene iMessages. Erste Wahl für Fragen wie „Was steht heute an?“ oder „Was habe ich verpasst?“.",
+      "ungelesene iMessages und verpasste Anrufe. Erste Wahl für Fragen wie „Was steht heute an?“ oder „Was habe ich verpasst?“.",
     kind: "read",
     untrusted: true,
     input: {
@@ -123,13 +126,14 @@ export function registerBrief(ctx: ToolContext): void {
 export async function buildBrief(date?: string, mailLimit = 5) {
   const range = dayRange(date);
   const endIso = toLocalIso(range.end);
-  const [events, reminders, mail, messages] = await Promise.all([
+  const [events, reminders, mail, messages, calls] = await Promise.all([
     section(runHelper<{ events: EventItem[] }>("calendar.events", { start: range.day, end: range.day, limit: 100 })),
     section(runHelper<{ reminders: Reminder[] }>("reminders.list", { due_before: endIso, limit: 100 })),
     section(runJxa<{ account: string; unread?: number; latest?: unknown[] }[]>("mail", "unread_summary", { limit: mailLimit })),
     section(runHelper<{ total: number; chats: unknown[] }>("messages.unread", { limit: 10 })),
+    section(runHelper<{ missed: number; calls: unknown[] }>("calls.list", { since: range.day, missed_only: true, limit: 20 })),
   ]);
-  return composeBrief(range, events, reminders, mail, messages);
+  return composeBrief(range, events, reminders, mail, messages, calls);
 }
 
 // ---------- Wochenüberblick ----------

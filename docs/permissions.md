@@ -15,6 +15,7 @@ Ein Klick auf „Erlauben“ löst den macOS-Dialog aus. Bei bereits abgelehnten
 | Dateien | Dateisystem | macOS fragt beim ersten Zugriff auf Schreibtisch, Dokumente, Downloads |
 | iMessage lesen (optional) | SQLite, nur lesend | Datenschutz & Sicherheit › Festplattenvollzugriff › Mac MCP, danach App neu starten |
 | Safari-Verlauf, Lesezeichen, Leseliste (optional) | `History.db` (SQLite) und `Bookmarks.plist`, nur lesend | wie iMessage: Festplattenvollzugriff |
+| Anrufliste (optional) | `CallHistory.storedata`, nur lesend | wie iMessage: Festplattenvollzugriff |
 | Sprachmemos (optional) | `CloudRecordings.db`, nur lesend | wie iMessage: Festplattenvollzugriff |
 | Spracherkennung (optional) | Speech-Framework, nur auf dem Gerät | Datenschutz & Sicherheit › Spracherkennung › Mac MCP; Sprache unter Tastatur › Diktat hinzufügen |
 | Pages, Numbers, Keynote (optional) | Apple Events | Datenschutz & Sicherheit › Automation › Mac MCP › Pages/Numbers/Keynote (macOS fragt beim ersten Zugriff) |

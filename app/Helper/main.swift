@@ -1625,6 +1625,53 @@ func mapsAction(_ action: String, _ a: Obj) throws -> Any {
   }
 }
 
+// MARK: - Anrufliste (CallHistory, nur lesend, Festplattenvollzugriff)
+
+func callsAction(_ action: String, _ a: Obj) throws -> Any {
+  guard action == "list" else { throw HelperError("Unbekannte Aktion: calls.\(action)") }
+  let path = homeDir + "/Library/Application Support/CallHistoryDB/CallHistory.storedata"
+  guard FileManager.default.fileExists(atPath: homeDir + "/Library/Application Support/CallHistoryDB") else {
+    throw HelperError("Keine Anrufliste auf diesem Mac (Anrufe über das iPhone bzw. FaceTime noch nie genutzt?).")
+  }
+  let db = try SQLiteDB(path: path, probeTable: "ZCALLRECORD", denied: fullDiskMessage("die Anrufliste"))
+  var cols = Set<String>()
+  try db.query("PRAGMA table_info(ZCALLRECORD)") { st in if let n = colText(st, 1) { cols.insert(n) } }
+  guard cols.contains("ZDATE") else { throw HelperError("Unbekanntes Format der Anrufliste.") }
+  func col(_ c: String, _ fallback: String = "NULL") -> String { cols.contains(c) ? c : fallback }
+  let since = try a.str("since").map { try parseDate($0).0 } ?? Date().addingTimeInterval(-7 * 86_400)
+  let missedOnly = a.bool("missed_only") ?? false
+  let limit = a.int("limit") ?? 50
+  let names = handleNameMap()
+  var rows: [Obj] = []
+  try db.query("""
+    SELECT ZDATE, \(col("ZDURATION", "0")), CAST(\(col("ZADDRESS")) AS TEXT), \(col("ZNAME")), \(col("ZORIGINATED", "0")),
+           \(col("ZANSWERED", "0")), \(col("ZCALLTYPE", "0")), \(col("ZSERVICE_PROVIDER"))
+    FROM ZCALLRECORD WHERE ZDATE >= ? ORDER BY ZDATE DESC
+    """, [since.timeIntervalSinceReferenceDate]) { st in
+    let outgoing = colInt(st, 4) == 1
+    let answered = colInt(st, 5) == 1
+    let missed = !outgoing && !answered
+    if missedOnly && !missed { return }
+    let address = colText(st, 2) ?? ""
+    let type = colInt(st, 6)
+    let provider = colText(st, 7) ?? ""
+    let kind = type == 8 ? "FaceTime Video" : type == 16 ? "FaceTime Audio" : provider.contains("FaceTime") ? "FaceTime" : "Telefon"
+    rows.append([
+      "date": out(Date(timeIntervalSinceReferenceDate: sqlite3_column_double(st, 0))),
+      "direction": outgoing ? "ausgehend" : "eingehend",
+      "missed": missed,
+      "duration_seconds": Int(sqlite3_column_double(st, 1)),
+      "number": address,
+      "name": nameFor(handle: address, names) ?? colText(st, 3) ?? "",
+      "type": kind,
+    ])
+  }
+  let q = a.str("query")?.lowercased() ?? ""
+  if !q.isEmpty { rows = rows.filter { ($0["name"] as? String ?? "").lowercased().contains(q) || ($0["number"] as? String ?? "").contains(q) } }
+  let missedCount = rows.filter { $0["missed"] as? Bool == true }.count
+  return ["since": out(since), "total": rows.count, "missed": missedCount, "calls": Array(rows.prefix(limit))] as Obj
+}
+
 let argv = CommandLine.arguments
 guard argv.count >= 2 else { fail("Aufruf: mac-mcp-helper <bereich.aktion> '<json>'") }
 let parts = argv[1].split(separator: ".", maxSplits: 1).map(String.init)
@@ -1650,6 +1697,7 @@ do {
   case "voicememos": result = try voiceMemoAction(parts[1], args)
   case "speech": result = try speechAction(parts[1], args)
   case "maps": result = try mapsAction(parts[1], args)
+  case "calls": result = try callsAction(parts[1], args)
   default: fail("Unbekannter Bereich: \(parts[0])")
   }
   let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
