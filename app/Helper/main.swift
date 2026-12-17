@@ -8,6 +8,7 @@ import EventKit
 import Foundation
 import ImageIO
 import MapKit
+import NaturalLanguage
 import PDFKit
 import Photos
 import Speech
@@ -691,6 +692,23 @@ func ChatDB() throws -> SQLiteDB {
 final class SQLiteDB {
   private var db: OpaquePointer?
 
+  /// Eigene, beschreibbare Datenbank (z. B. der Suchindex).
+  init(writable path: String) throws {
+    try? FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true,
+                                             attributes: [.posixPermissions: 0o700])
+    if sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil) != SQLITE_OK {
+      throw HelperError("Index-Datenbank kann nicht geöffnet werden: \(path)")
+    }
+    chmod(path, 0o600)
+    sqlite3_busy_timeout(db, 5000)
+  }
+
+  func exec(_ sql: String) throws {
+    if sqlite3_exec(db, sql, nil, nil, nil) != SQLITE_OK {
+      throw HelperError("Datenbankfehler: \(String(cString: sqlite3_errmsg(db)))")
+    }
+  }
+
   init(path: String, probeTable: String, denied: String) throws {
     if sqlite3_open_v2("file:\(path)?mode=ro", &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) != SQLITE_OK {
       throw HelperError(denied)
@@ -714,6 +732,7 @@ final class SQLiteDB {
       case let v as Int: sqlite3_bind_int64(stmt, idx, Int64(v))
       case let v as Int64: sqlite3_bind_int64(stmt, idx, v)
       case let v as Double: sqlite3_bind_double(stmt, idx, v)
+      case let v as Data: _ = v.withUnsafeBytes { sqlite3_bind_blob(stmt, idx, $0.baseAddress, Int32(v.count), transient) }
       case let v as String: sqlite3_bind_text(stmt, idx, v, -1, transient)
       default: sqlite3_bind_null(stmt, idx)
       }
@@ -943,6 +962,44 @@ func messagesAction(_ action: String, _ a: Obj) throws -> Any {
       ])
     }
     return ["count": hits.count, "messages": hits] as Obj
+
+  case "export":
+    // Für den Suchindex: Nachrichten pro Chat und Tag zu einem Dokument zusammengefasst.
+    let maxDocs = a.int("max_docs") ?? 2000
+    var docs: [String: (title: String, chat: String, date: String, lines: [String])] = [:]
+    var order: [String] = []
+    let dayFmt = DateFormatter()
+    dayFmt.dateFormat = "yyyy-MM-dd"
+    try db.query("""
+      SELECT m.text, m.attributedBody, m.date, m.is_from_me, IFNULL(h.id,''), c.guid, IFNULL(c.display_name,''), c.chat_identifier
+      FROM message m LEFT JOIN handle h ON h.ROWID = m.handle_id
+      JOIN chat_message_join j ON j.message_id = m.ROWID JOIN chat c ON c.ROWID = j.chat_id
+      WHERE IFNULL(m.associated_message_type,0) = 0 AND IFNULL(m.item_type,0) = 0 AND m.date > ?
+      ORDER BY m.date DESC LIMIT 50000
+      """, [since]) { s in
+      let text = messageText(s, textCol: 0, bodyCol: 1)
+      guard !text.isEmpty else { return }
+      let date = appleDate(colInt(s, 2))
+      let guid = colText(s, 5) ?? ""
+      let day = dayFmt.string(from: date)
+      let key = "msg:\(guid):\(day)"
+      if docs[key] == nil {
+        guard order.count < maxDocs else { return }
+        let display = colText(s, 6) ?? ""
+        let ident = colText(s, 7) ?? ""
+        let chat = display.isEmpty ? (nameFor(handle: ident, names) ?? ident) : display
+        docs[key] = ("Chat mit \(chat) am \(day)", guid, day, [])
+        order.append(key)
+      }
+      let fromMe = colInt(s, 3) == 1
+      let handle = colText(s, 4) ?? ""
+      docs[key]!.lines.append("\(fromMe ? "Ich" : (nameFor(handle: handle, names) ?? handle)): \(truncate(text, 300))")
+    }
+    return order.map { k -> Obj in
+      let d = docs[k]!
+      return ["id": k, "source": "messages", "title": d.title, "date": d.date, "ref": d.chat,
+              "text": d.lines.reversed().joined(separator: "\n")]
+    }
 
   case "attachment":
     guard let id = a.int("id") else { throw HelperError("id fehlt") }
@@ -1763,6 +1820,126 @@ func windowsAction(_ action: String, _ a: Obj) throws -> Any {
           "frame": ["x": Int(f.minX), "y": Int(f.minY), "width": Int(f.width), "height": Int(f.height)] as Obj] as Obj
 }
 
+// MARK: - Semantische Suche (Satz-Vektoren von NaturalLanguage, Index lokal in SQLite)
+
+let semanticDBPath = homeDir + "/Library/Application Support/MacMCP/semantic-index.sqlite"
+
+func embedder() throws -> NLEmbedding {
+  guard let e = NLEmbedding.sentenceEmbedding(for: .german) ?? NLEmbedding.sentenceEmbedding(for: .english) else {
+    throw HelperError("Auf diesem Mac ist keine Satz-Einbettung von NaturalLanguage verfügbar.")
+  }
+  return e
+}
+
+func normalized(_ v: [Double]) -> [Float] {
+  let n = sqrt(v.reduce(0) { $0 + $1 * $1 })
+  return n > 0 ? v.map { Float($0 / n) } : v.map { Float($0) }
+}
+
+func fnv1a(_ s: String) -> String {
+  var h: UInt64 = 0xcbf29ce484222325
+  for b in s.utf8 { h ^= UInt64(b); h = h &* 0x100000001b3 }
+  return String(h, radix: 16)
+}
+
+func openIndex() throws -> SQLiteDB {
+  let db = try SQLiteDB(writable: semanticDBPath)
+  try db.exec("""
+    CREATE TABLE IF NOT EXISTS docs (id TEXT PRIMARY KEY, source TEXT, title TEXT, snippet TEXT, date TEXT, ref TEXT, hash TEXT, vec BLOB);
+    CREATE INDEX IF NOT EXISTS docs_source ON docs(source);
+    """)
+  return db
+}
+
+func queryWords(_ q: String) -> [String] {
+  q.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { $0.count > 3 }
+}
+
+func semanticAction(_ action: String, _ a: Obj) throws -> Any {
+  switch action {
+  case "index":
+    guard let file = a.str("file"), let data = FileManager.default.contents(atPath: file),
+          let docs = try JSONSerialization.jsonObject(with: data) as? [Obj] else { throw HelperError("file fehlt oder ist kein JSON-Array") }
+    let e = try embedder()
+    let db = try openIndex()
+    var existing: [String: String] = [:]
+    try db.query("SELECT id, hash FROM docs") { st in existing[colText(st, 0) ?? ""] = colText(st, 1) }
+    var added = 0, unchanged = 0, failed = 0
+    try db.exec("BEGIN")
+    for d in docs {
+      guard let id = d.str("id"), let source = d.str("source") else { continue }
+      let title = d.str("title") ?? ""
+      let text = d.str("text") ?? ""
+      let content = String((title + ". " + text).prefix(1500))
+      let hash = fnv1a(content)
+      if existing[id] == hash { unchanged += 1; continue }
+      guard let v = e.vector(for: content) else { failed += 1; continue }
+      let vec = normalized(v).withUnsafeBufferPointer { Data(buffer: $0) }
+      try db.query("INSERT OR REPLACE INTO docs (id, source, title, snippet, date, ref, hash, vec) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                   [id, source, title, String(text.prefix(300)), d.str("date") ?? "", d.str("ref") ?? "", hash, vec]) { _ in }
+      added += 1
+    }
+    // Einträge einer Quelle, die es nicht mehr gibt (gelöschte Notizen …), entfernen.
+    var removed = 0
+    if let src = a.str("replace_source") {
+      let keep = Set(docs.compactMap { $0.str("id") })
+      var stale: [String] = []
+      try db.query("SELECT id FROM docs WHERE source = ?", [src]) { st in if let id = colText(st, 0), !keep.contains(id) { stale.append(id) } }
+      for id in stale { try db.query("DELETE FROM docs WHERE id = ?", [id]) { _ in } }
+      removed = stale.count
+    }
+    try db.exec("COMMIT")
+    return ["indexed": added, "unchanged": unchanged, "removed": removed, "failed": failed] as Obj
+
+  case "search":
+    guard let q = a.str("query"), !q.isEmpty else { throw HelperError("query fehlt") }
+    guard FileManager.default.fileExists(atPath: semanticDBPath) else {
+      throw HelperError("Noch kein Suchindex. Zuerst semantic_index_update aufrufen.")
+    }
+    let e = try embedder()
+    guard let qv = e.vector(for: q) else { throw HelperError("Suchtext konnte nicht verarbeitet werden.") }
+    let qn = normalized(qv)
+    let words = queryWords(q)
+    let sources = (a["sources"] as? [String]).map(Set.init)
+    let db = try openIndex()
+    var scored: [(Double, Obj)] = []
+    try db.query("SELECT id, source, title, snippet, date, ref, vec FROM docs") { st in
+      let source = colText(st, 1) ?? ""
+      if let s = sources, !s.contains(source) { return }
+      guard let blob = colBlob(st, 6), blob.count == qn.count * 4 else { return }
+      let sim = blob.withUnsafeBytes { raw -> Double in
+        let v = raw.bindMemory(to: Float.self)
+        var dot: Float = 0
+        for i in 0..<qn.count { dot += v[i] * qn[i] }
+        return Double(dot)
+      }
+      let title = colText(st, 2) ?? "", snippet = colText(st, 3) ?? ""
+      let hay = (title + " " + snippet).lowercased()
+      let bonus = words.isEmpty ? 0 : 0.15 * Double(words.filter { hay.contains($0) }.count) / Double(words.count)
+      scored.append((sim + bonus, ["source": source, "title": title, "snippet": snippet, "date": colText(st, 4) ?? "",
+                                   "ref": colText(st, 5) ?? "", "id": colText(st, 0) ?? ""]))
+    }
+    scored.sort { $0.0 > $1.0 }
+    let limit = a.int("limit") ?? 10
+    return ["query": q, "results": scored.prefix(limit).map { s -> Obj in var o = s.1; o["score"] = rounded(s.0, 3); return o }] as Obj
+
+  case "status":
+    guard FileManager.default.fileExists(atPath: semanticDBPath) else { return ["exists": false] as Obj }
+    let db = try openIndex()
+    var counts: Obj = [:]
+    try db.query("SELECT source, COUNT(*) FROM docs GROUP BY source") { st in counts[colText(st, 0) ?? ""] = colInt(st, 1) }
+    let attrs = try? FileManager.default.attributesOfItem(atPath: semanticDBPath)
+    return ["exists": true, "documents": counts, "updated": out(attrs?[.modificationDate] as? Date),
+            "size_kb": ((attrs?[.size] as? Int) ?? 0) / 1024, "path": semanticDBPath] as Obj
+
+  case "clear":
+    try? FileManager.default.removeItem(atPath: semanticDBPath)
+    return ["cleared": true] as Obj
+
+  default: throw HelperError("Unbekannte Aktion: semantic.\(action)")
+  }
+}
+
 let argv = CommandLine.arguments
 guard argv.count >= 2 else { fail("Aufruf: mac-mcp-helper <bereich.aktion> '<json>'") }
 let parts = argv[1].split(separator: ".", maxSplits: 1).map(String.init)
@@ -1790,6 +1967,7 @@ do {
   case "maps": result = try mapsAction(parts[1], args)
   case "calls": result = try callsAction(parts[1], args)
   case "windows": result = try windowsAction(parts[1], args)
+  case "semantic": result = try semanticAction(parts[1], args)
   default: fail("Unbekannter Bereich: \(parts[0])")
   }
   let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])

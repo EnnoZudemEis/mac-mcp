@@ -75,6 +75,23 @@ function run(argv) {
       };
     },
 
+    /** Für den Suchindex: alle Notizen (ohne Papierkorb) mit Text, Eigenschaften gesammelt pro Ordner. */
+    export(a) {
+      const max = a.max_chars || 1500;
+      const out = [];
+      liveFolders().forEach(function (f) {
+        const coll = f.notes;
+        const ids = coll.id();
+        if (!ids.length) return;
+        const names = coll.name(), mods = coll.modificationDate(), texts = coll.plaintext();
+        const folder = f.name();
+        for (let i = 0; i < ids.length; i++) {
+          out.push({ id: "note:" + ids[i], source: "notes", title: names[i], date: mods[i], ref: ids[i], folder: folder, text: (texts[i] || "").slice(0, max) });
+        }
+      });
+      return out;
+    },
+
     search(a) {
       const q = a.query;
       if (a.titles_only) return liveNotes({ name: { _contains: q } }, a.limit || 25);

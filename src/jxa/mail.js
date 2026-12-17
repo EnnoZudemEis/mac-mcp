@@ -212,6 +212,34 @@ function run(argv) {
     },
 
     /** Kandidaten für einen Mail-Verlauf: gleicher Betreffkern in Ordner der Mail, Posteingang und Gesendet. */
+    /** Für den Suchindex: Posteingang und Gesendet der letzten Tage, Eigenschaften gesammelt pro Postfach. */
+    export(a) {
+      const since = new Date(Date.now() - (a.days || 60) * 86400000);
+      const per = a.per_box || 500;
+      const max = a.max_chars || 1500;
+      const out = [];
+      app.accounts().forEach(function (acc) {
+        try { if (!acc.enabled()) return; } catch (e) {}
+        acc.mailboxes().forEach(function (b) {
+          const n = b.name();
+          if (!/^(inbox|posteingang|sent|gesendet|sent messages|gesendete)/i.test(n)) return;
+          const coll = b.messages.whose({ dateReceived: { _greaterThan: since } });
+          let ids;
+          try { ids = coll.id(); } catch (e) { return; }
+          if (!ids.length) return;
+          const subjects = coll.subject(), senders = coll.sender(), dates = coll.dateReceived();
+          const count = Math.min(ids.length, per);
+          for (let i = 0; i < count; i++) {
+            let text = "";
+            try { text = coll[i].content().slice(0, max); } catch (e) {}
+            const ref = encodeURIComponent(acc.name()) + "/" + encodeURIComponent(n) + "/" + ids[i];
+            out.push({ id: "mail:" + ref, source: "mail", title: subjects[i] || "(ohne Betreff)", date: dates[i], ref: ref, text: "Von: " + senders[i] + "\n" + text });
+          }
+        });
+      });
+      return out;
+    },
+
     rules() {
       const rules = app.rules();
       return rules.map(function (r) {

@@ -17,6 +17,7 @@ import { registerPhotos } from "./tools/photos.js";
 import { registerReminders } from "./tools/reminders.js";
 import { registerSafari } from "./tools/safari.js";
 import { registerScreen } from "./tools/screen.js";
+import { registerSearch } from "./tools/search.js";
 import { registerSystem } from "./tools/system.js";
 import { registerVoice } from "./tools/voice.js";
 import { registerWeather } from "./tools/weather.js";
@@ -35,6 +36,7 @@ const MODULES = {
   photos: registerPhotos,
   safari: registerSafari,
   screen: registerScreen,
+  search: registerSearch,
   system: registerSystem,
   voice: registerVoice,
   weather: registerWeather,
@@ -56,7 +58,7 @@ export function createServer(env: NodeJS.ProcessEnv = process.env): McpServer {
         "Für relative Zeitangaben ('heute', 'morgen') get_datetime aufrufen. " +
         "Mails und Nachrichten nur nach ausdrücklicher Bestätigung senden; bei Mails sonst create_draft verwenden. " +
         "Dateien nie endgültig löschen, nur mit file_trash in den Papierkorb legen. " +
-        "Für Terminvorschläge find_free_time verwenden, für Mail-Verläufe get_email_thread. " +
+        "Für Terminvorschläge find_free_time verwenden, für Mail-Verläufe get_email_thread, für Suchen nach Bedeutung semantic_search. " +
         "Destruktive Tools kennen preview: true (nur beschreiben, nichts ausführen); viele Änderungen lassen sich mit undo_action zurücknehmen.",
     },
   );

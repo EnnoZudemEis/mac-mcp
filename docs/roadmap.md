@@ -78,7 +78,7 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 | ~~Termine + Karten~~ ✓ | „Wann muss ich los?“ im Tagesüberblick (Fahrzeit zu Terminen mit Ort) |
 | ~~Kontext~~ ✓ | Tool-Profile in der App wählbar (`MAC_MCP_MODULES`), damit nicht alle Tools geladen werden |
 | ~~Stabilität~~ ✓ | Ausgabe-Budget pro Ergebnis; Zeiträume begrenzt (Termine 1 Jahr, freie Zeit 3 Monate), Notizensuche ab 2 Zeichen, nur Titel möglich |
-| Suche | Semantische Suche über Mail, Notizen, Nachrichten (lokaler Index, Embeddings auf dem Gerät) |
+| ~~Suche~~ ✓ | Semantische Suche über Notizen, Mails, iMessages (NaturalLanguage-Satzvektoren, Index in SQLite, plus Wort-Bonus) |
 | Transport | Streamable HTTP auf localhost mit Bearer-Token |
 | ~~Telefon~~ ✓ | Anrufliste `list_calls`, verpasste Anrufe im Tagesüberblick |
 

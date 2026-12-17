@@ -17,6 +17,9 @@ Diese Regeln gelten für jede Änderung.
   (Ortsname bzw. Koordinaten) und ist deshalb standardmäßig aus; er wird nur geladen, wenn er ausdrücklich eingeschaltet ist.
 - **Mail-Regeln:** `create_mail_rule` kann nur verschieben, kopieren und markieren. Weiterleiten, Umleiten, automatische Antworten,
   Löschen und Skripte sind bewusst nicht möglich, damit eine präparierte Mail keine dauerhafte Ausleitung einrichten kann.
+- **Suchindex:** `semantic_index_update` legt Ausschnitte (bis 1500 Zeichen) von Notizen, Mails und iMessages in
+  `~/Library/Application Support/MacMCP/semantic-index.sqlite` ab (Rechte 0600). Die Vektoren berechnet NaturalLanguage auf dem Gerät,
+  nichts verlässt den Mac. Löschen: Datei entfernen oder Bereich „Semantische Suche“ abschalten.
 - **Rate-Limits:** Pro Sitzung höchstens 30 destruktive Aktionen (Senden, Löschen, Überschreiben) und 200 Änderungen in 10 Minuten
   (`MAC_MCP_RATE_LIMIT_DESTRUCTIVE`, `MAC_MCP_RATE_LIMIT_WRITE`). Geprüft wird vor dem Bestätigungsdialog, damit eine Schleife keine
   Dialogflut erzeugt; gezählt werden nur ausgeführte Aktionen, keine Testläufe.

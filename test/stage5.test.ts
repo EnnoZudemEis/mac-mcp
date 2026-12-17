@@ -202,3 +202,13 @@ describe("Wetter", () => {
     expect(weatherText(61)).toBe("leichter Regen");
   });
 });
+
+describe("Semantische Suche", () => {
+  it("bietet nur Quellen an, deren Bereich geladen ist", async () => {
+    const client = await connect({ MAC_MCP_MODULES: "search,notes" });
+    const tool = (await client.listTools()).tools.find((t) => t.name === "semantic_index_update")!;
+    expect(tool.description).toBeTruthy();
+    const sources = (tool.inputSchema.properties as Record<string, { description?: string }>).sources;
+    expect(sources.description).toMatch(/Standard: alle verfügbaren \(notes\)/);
+  });
+});

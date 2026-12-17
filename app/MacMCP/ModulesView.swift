@@ -20,6 +20,7 @@ struct ModulesView: View {
     ("maps", "Karten (fragt Apple-Server ab)"),
     ("voice", "Sprachmemos und Transkription"),
     ("screen", "Bildschirmfotos und Fenster"),
+    ("search", "Semantische Suche (lokaler Index)"),
     ("weather", "Wetter (Open-Meteo, Internet; standardmäßig aus)"),
   ]
 
