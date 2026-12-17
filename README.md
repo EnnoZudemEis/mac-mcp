@@ -57,6 +57,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 | `MAC_MCP_READONLY=1` | Nur lesende Tools registrieren |
 | `MAC_MCP_READONLY_MODULES=mail,files` | In diesen Modulen nur lesende Tools registrieren |
 | `MAC_MCP_WRITE_CALENDARS`, `MAC_MCP_WRITE_REMINDER_LISTS` | Kommagetrennte Kalender- bzw. Listen-IDs, in denen geschrieben werden darf (fehlt = alle) |
+| `MAC_MCP_RATE_LIMIT_WRITE=200/10`, `MAC_MCP_RATE_LIMIT_DESTRUCTIVE=30/10` | Höchstens so viele schreibende bzw. destruktive Aktionen pro Sitzung in so vielen Minuten (`0` = aus) |
 | `MAC_MCP_MODULES=mail,notes` | Nur diese Module laden (`brief, mail, messages, reminders, notes, calendar, contacts, files, office, photos, safari, screen, system, voice`) |
 | `MAC_MCP_ROOTS=~/Documents:~/Desktop` | Erlaubte Verzeichnisse für Datei-Tools (Standard: Home). `.ssh`, `.gnupg`, `.aws`, Schlüsselbund und Cookies sind immer gesperrt |
 | `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR` | Pfade zu Helfer und JXA-Skripten (setzt die App) |

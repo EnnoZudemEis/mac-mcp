@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { configureRoots } from "./lib/paths.js";
+import { DEFAULT_LIMITS, parseLimit, RateLimiter } from "./lib/ratelimit.js";
 import type { ToolContext } from "./lib/tool.js";
 import { registerPrompts, registerResources } from "./prompts.js";
 import { VERSION } from "./version.js";
@@ -58,6 +59,10 @@ export function createServer(env: NodeJS.ProcessEnv = process.env): McpServer {
     readonly: env.MAC_MCP_READONLY === "1",
     confirmSocket: env.MAC_MCP_CONFIRM_SOCKET || undefined,
     readonlyModules: list(env.MAC_MCP_READONLY_MODULES),
+    limits: {
+      write: new RateLimiter(parseLimit(env.MAC_MCP_RATE_LIMIT_WRITE, DEFAULT_LIMITS.write), "Änderungen"),
+      destructive: new RateLimiter(parseLimit(env.MAC_MCP_RATE_LIMIT_DESTRUCTIVE, DEFAULT_LIMITS.destructive), "Sende-, Lösch- und Überschreib-Aktionen"),
+    },
   };
   const enabled = list(env.MAC_MCP_MODULES);
   ctx.modules = enabled;

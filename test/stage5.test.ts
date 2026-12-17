@@ -71,3 +71,41 @@ describe("Kurzbefehle", () => {
     ]);
   });
 });
+
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { parseLimit, RateLimiter } from "../src/lib/ratelimit.js";
+
+describe("Rate-Limits", () => {
+  it("liest Limits und lässt sie abschalten", () => {
+    expect(parseLimit("5/2", "30/10")).toEqual({ max: 5, windowMs: 120_000 });
+    expect(parseLimit("0", "30/10")).toBeNull();
+    expect(parseLimit("quatsch", "30/10")).toEqual({ max: 30, windowMs: 600_000 });
+  });
+
+  it("bremst nach dem Limit und gibt das Zeitfenster wieder frei", () => {
+    const r = new RateLimiter({ max: 2, windowMs: 1000 }, "Tests");
+    r.check(0); r.record(0);
+    r.check(10); r.record(10);
+    expect(() => r.check(20)).toThrow(/Zu viele Tests.*höchstens 2/);
+    expect(() => r.check(999)).toThrow();
+    r.check(1001); // erster Eintrag abgelaufen
+  });
+
+  it("greift im Server, Testläufe zählen nicht", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "macmcp-rate-"));
+    try {
+      const client = await connect({ MAC_MCP_MODULES: "files", MAC_MCP_ROOTS: dir, MAC_MCP_RATE_LIMIT_WRITE: "2/10", MAC_MCP_AUDIT: "0" });
+      const make = (n: number) => client.callTool({ name: "file_create_folder", arguments: { path: path.join(dir, `test-${n}`) } });
+      for (let i = 0; i < 3; i++) await client.callTool({ name: "file_trash", arguments: { path: dir + "/x", preview: true } });
+      expect((await make(1)).isError).toBeFalsy();
+      expect((await make(2)).isError).toBeFalsy();
+      const third = await make(3);
+      expect(third.isError).toBe(true);
+      expect(fs.existsSync(path.join(dir, "test-3"))).toBe(false);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

@@ -12,6 +12,9 @@ Diese Regeln gelten für jede Änderung.
   sodass keine Datei von außerhalb des erlaubten Bereichs per Mail verschickt werden kann.
 - **Gefährliche Aktionen markiert:** `destructiveHint` für Senden, Löschen, Überschreiben und Kurzbefehle ausführen.
   Clients wie Claude Code fragen dann nach. `MAC_MCP_READONLY=1` entfernt alle schreibenden Tools.
+- **Rate-Limits:** Pro Sitzung höchstens 30 destruktive Aktionen (Senden, Löschen, Überschreiben) und 200 Änderungen in 10 Minuten
+  (`MAC_MCP_RATE_LIMIT_DESTRUCTIVE`, `MAC_MCP_RATE_LIMIT_WRITE`). Geprüft wird vor dem Bestätigungsdialog, damit eine Schleife keine
+  Dialogflut erzeugt; gezählt werden nur ausgeführte Aktionen, keine Testläufe.
 - **Not-Aus:** Menüpunkt „Not-Aus: alle Schreibzugriffe stoppen“ schaltet sofort „Nur lesen“ ein und beendet alle laufenden
   Server-Prozesse. Clients verbinden sich neu und bekommen nur noch lesende Tools. Aufheben über den Schalter „Nur lesen“.
 - **Schreibrechte pro Bereich:** In der App (Einstellungen › Schreibrechte) lassen sich einzelne Bereiche auf „nur lesen“ stellen

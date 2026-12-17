@@ -5,6 +5,7 @@ import { auditPath } from "./audit.js";
 import { HELPER_PATH, runHelper } from "./helper.js";
 import { JXA_DIR } from "./jxa.js";
 import { allowedRoots } from "./paths.js";
+import { DEFAULT_LIMITS } from "./ratelimit.js";
 import type { ToolContext } from "./tool.js";
 import { VERSION } from "../version.js";
 
@@ -69,6 +70,10 @@ export async function diagnose(ctx: ToolContext): Promise<Record<string, unknown
       write_calendars: process.env.MAC_MCP_WRITE_CALENDARS ? "eingeschränkt" : "alle",
       write_reminder_lists: process.env.MAC_MCP_WRITE_REMINDER_LISTS ? "eingeschränkt" : "alle",
       confirmation_dialog: ctx.confirmSocket ? (confirm ? "aktiv (App erreichbar)" : "App nicht erreichbar") : "aus (Entwicklungsmodus)",
+      rate_limits: {
+        write: process.env.MAC_MCP_RATE_LIMIT_WRITE ?? `${DEFAULT_LIMITS.write} (Anzahl/Minuten)`,
+        destructive: process.env.MAC_MCP_RATE_LIMIT_DESTRUCTIVE ?? `${DEFAULT_LIMITS.destructive} (Anzahl/Minuten)`,
+      },
       file_roots: allowedRoots(),
       audit_log: auditPath(),
     },

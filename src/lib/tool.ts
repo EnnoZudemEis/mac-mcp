@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { writeAudit } from "./audit.js";
 import { askConfirmation, DECISION_ERRORS, describeAction, genericAction } from "./confirm.js";
+import type { RateLimiter } from "./ratelimit.js";
 import { undoFor } from "./undo.js";
 
 export interface ToolContext {
@@ -15,6 +16,8 @@ export interface ToolContext {
   readonlyModules?: string[];
   /** Geladene Module (MAC_MCP_MODULES); fehlt = alle. */
   modules?: string[];
+  /** Rate-Limits dieser Sitzung (siehe ratelimit.ts). */
+  limits?: { write: RateLimiter; destructive: RateLimiter };
 }
 
 /** Zusätzlicher Parameter jedes destruktiven Tools: zeigt, was passieren würde, ohne es auszuführen. */
@@ -107,6 +110,8 @@ export function defineTool<S extends Shape>(ctx: ToolContext, def: ToolDef<S>): 
       }
       const audited = def.kind !== "read";
       try {
+        const limiter = def.kind === "read" ? undefined : ctx.limits?.[def.kind];
+        limiter?.check();
         if (destructive && ctx.confirmSocket) {
           const req = await describeAction(def.name, args);
           if (req) {
@@ -114,6 +119,7 @@ export function defineTool<S extends Shape>(ctx: ToolContext, def: ToolDef<S>): 
             if (decision !== "allow") throw new Error(DECISION_ERRORS[decision]);
           }
         }
+        limiter?.record();
         const result = await def.handler(args as never);
         if (audited) {
           const undo = undoFor(def.name, args, result);
