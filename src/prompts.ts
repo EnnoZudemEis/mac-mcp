@@ -86,11 +86,12 @@ export const PROMPTS: PromptDef[] = [
     name: "weekly_review",
     title: "Wochenrückblick",
     description: "Rückblick auf die vergangene und Ausblick auf die kommende Woche: Termine, offene Erinnerungen, markierte Mails.",
-    modules: ["calendar", "reminders"],
+    modules: ["brief"],
     text: () =>
-      "Ermittle das heutige Datum (get_datetime). Zeige mir: 1. die Termine der letzten 7 Tage (list_calendar_events) in Stichworten, " +
-      "2. die Termine der nächsten 7 Tage mit Vorbereitungsbedarf, 3. offene und überfällige Erinnerungen (list_reminders), " +
-      "4. falls verfügbar markierte Mails (search_emails/list_emails). Schlage am Ende vor, was ich abschließen, verschieben oder streichen sollte. " +
+      "Rufe weekly_brief mit week=last und mit week=this auf (bzw. week=next, falls heute Freitag bis Sonntag ist). Zeige mir: " +
+      "1. Rückblick: Termine und erledigte Erinnerungen der letzten Woche in Stichworten, " +
+      "2. Ausblick: die Termine der kommenden Tage mit Vorbereitungsbedarf und die freien Zeitfenster, " +
+      "3. offene und überfällige Erinnerungen. Schlage am Ende vor, was ich abschließen, verschieben oder streichen sollte. " +
       SAFETY,
   },
 ];

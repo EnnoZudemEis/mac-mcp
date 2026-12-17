@@ -2,6 +2,7 @@ import { z } from "zod";
 import { toLocalIso } from "../lib/dates.js";
 import { runHelper } from "../lib/helper.js";
 import { runJxa } from "../lib/jxa.js";
+import { findFreeSlots } from "./calendar.js";
 import { defineTool, type ToolContext } from "../lib/tool.js";
 
 /** Tagesgrenzen in lokaler Zeit für YYYY-MM-DD (oder heute). Exportiert für Tests. */
@@ -21,12 +22,15 @@ export function dayRange(date?: string, now = new Date()): { day: string; start:
 }
 
 interface Reminder {
+  completed?: boolean;
+  completed_at?: string | null;
   name: string;
   due: string | null;
   list: string;
   priority: number;
 }
 interface EventItem {
+  busy?: boolean;
   title: string;
   start: string;
   end: string;
@@ -101,6 +105,18 @@ export function registerBrief(ctx: ToolContext): void {
     },
     handler: (a) => buildBrief(a.date, a.mail_limit),
   });
+
+  defineTool(ctx, {
+    name: "weekly_brief",
+    description:
+      "Wochenüberblick (Montag bis Sonntag) in einem Aufruf: Termine pro Tag mit belegten Stunden, freie Arbeitszeit und die längsten freien Fenster, " +
+      "fällige und überfällige Erinnerungen, ungelesene Mails. Für die letzte Woche (week=last) stattdessen erledigte Erinnerungen. " +
+      "Erste Wahl für „Wie sieht meine Woche aus?“ oder einen Wochenrückblick.",
+    kind: "read",
+    untrusted: true,
+    input: { week: z.string().optional().describe("this (Standard), next, last oder ein Datum YYYY-MM-DD in der gewünschten Woche") },
+    handler: (a) => buildWeek(a.week),
+  });
 }
 
 /** Sammelt die Daten für den Tagesüberblick (auch für die Resource mac://today). */
@@ -114,4 +130,122 @@ export async function buildBrief(date?: string, mailLimit = 5) {
     section(runHelper<{ total: number; chats: unknown[] }>("messages.unread", { limit: 10 })),
   ]);
   return composeBrief(range, events, reminders, mail, messages);
+}
+
+// ---------- Wochenüberblick ----------
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const ymd = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const WEEKDAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+
+/** Woche Montag bis Sonntag: "this" | "next" | "last" oder ein Datum in der Woche. Exportiert für Tests. */
+export function weekRange(week: string = "this", now = new Date()) {
+  let ref: Date;
+  if (week === "this" || week === "next" || week === "last") {
+    ref = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (week === "next" ? 7 : week === "last" ? -7 : 0));
+  } else {
+    const m = week.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) throw new Error(`Ungültige Woche: ${week} (this, next, last oder YYYY-MM-DD)`);
+    ref = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+  const monday = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() - ((ref.getDay() + 6) % 7));
+  const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6, 23, 59, 59);
+  const kw = isoWeek(monday);
+  const past = sunday < now;
+  return { start: monday, end: sunday, first: ymd(monday), last: ymd(sunday), label: `KW ${kw} (${ymd(monday)} bis ${ymd(sunday)})`, past };
+}
+
+function isoWeek(d: Date): number {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+  const yearStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return Math.ceil(((t.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+}
+
+/** Baut den Wochenüberblick aus den Einzelergebnissen. Exportiert für Tests. */
+export function composeWeek(
+  range: ReturnType<typeof weekRange>,
+  events: Section<{ events: EventItem[] }>,
+  reminders: Section<{ reminders: Reminder[] }>,
+  mail: Section<{ account: string; unread?: number }[]>,
+  now = new Date(),
+) {
+  const days: { date: string; weekday: string; busy_minutes: number; events: unknown[] }[] = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(range.start.getFullYear(), range.start.getMonth(), range.start.getDate() + i);
+    days.push({ date: ymd(d), weekday: WEEKDAYS[d.getDay()], busy_minutes: 0, events: [] });
+  }
+  let busyTotal = 0;
+  let eventCount = 0;
+  if (!isErr(events)) {
+    for (const e of events.events) {
+      const day = days.find((x) => e.start.startsWith(x.date)) ?? (e.all_day ? days.find((x) => x.date >= e.start.slice(0, 10)) : undefined);
+      if (!day) continue;
+      eventCount++;
+      day.events.push({ title: e.title, start: e.all_day ? e.start.slice(0, 10) : e.start.slice(11, 16), end: e.all_day ? undefined : e.end.slice(11, 16), all_day: e.all_day || undefined, location: e.location || undefined, calendar: e.calendar });
+      if (!e.all_day && e.busy !== false) {
+        const mins = Math.max(0, (new Date(e.end).getTime() - new Date(e.start).getTime()) / 60_000);
+        day.busy_minutes += mins;
+        busyTotal += mins;
+      }
+    }
+  }
+  const busiest = [...days].sort((a, b) => b.busy_minutes - a.busy_minutes)[0];
+
+  let free: unknown = undefined;
+  if (!range.past && !isErr(events)) {
+    const r = findFreeSlots(events.events, { start: range.first, end: range.last, duration_minutes: 30, limit: 1000 }, now);
+    const minutes = r.slots.reduce((n, s) => n + s.minutes, 0);
+    free = {
+      workday_hours: Math.round(minutes / 6) / 10,
+      note: "freie Zeit Mo–Fr 9–18 Uhr ab jetzt, Fenster ab 30 Minuten",
+      longest: [...r.slots].sort((a, b) => b.minutes - a.minutes).slice(0, 5),
+    };
+  }
+
+  let rem: unknown = reminders;
+  let remSummary = "";
+  if (!isErr(reminders)) {
+    if (range.past) {
+      const done = reminders.reminders.filter((r) => r.completed && r.completed_at && new Date(r.completed_at) >= range.start && new Date(r.completed_at) <= range.end);
+      rem = { completed: done.map((r) => ({ name: r.name, list: r.list, completed_at: r.completed_at })) };
+      remSummary = `${done.length} Erinnerung${done.length === 1 ? "" : "en"} erledigt`;
+    } else {
+      const open = reminders.reminders.filter((r) => !r.completed && r.due);
+      const overdue = open.filter((r) => new Date(r.due!) < range.start && new Date(r.due!) < now);
+      const due = open.filter((r) => new Date(r.due!) >= range.start && new Date(r.due!) <= range.end);
+      rem = { due_this_week: due, overdue };
+      remSummary = `${due.length} Erinnerung${due.length === 1 ? "" : "en"} fällig${overdue.length ? `, ${overdue.length} überfällig` : ""}`;
+    }
+  }
+  const unread = isErr(mail) ? undefined : mail.reduce((n, a) => n + (a.unread ?? 0), 0);
+
+  const summary = [
+    isErr(events) ? null : `${eventCount} Termin${eventCount === 1 ? "" : "e"}, ${Math.round(busyTotal / 6) / 10} Stunden belegt` + (busiest?.busy_minutes ? `, am vollsten: ${busiest.weekday}` : ""),
+    free ? `${(free as { workday_hours: number }).workday_hours} Stunden frei (Arbeitszeit)` : null,
+    remSummary || null,
+    unread !== undefined ? `${unread} ungelesene Mail${unread === 1 ? "" : "s"}` : null,
+  ].filter(Boolean).join(" · ");
+
+  return {
+    week: range.label,
+    generated: toLocalIso(now),
+    summary,
+    days: isErr(events) ? events : days.map((d) => ({ ...d, busy_minutes: Math.round(d.busy_minutes) })),
+    free_time: free,
+    reminders: rem,
+    mail: isErr(mail) ? mail : { unread_total: unread, accounts: mail.map((a) => ({ account: a.account, unread: a.unread })) },
+  };
+}
+
+export async function buildWeek(week?: string) {
+  const range = weekRange(week);
+  const [events, reminders, mail] = await Promise.all([
+    section(runHelper<{ events: EventItem[] }>("calendar.events", { start: range.first, end: range.last, limit: 1000 })),
+    section(runHelper<{ reminders: Reminder[] }>("reminders.list", range.past
+      ? { include_completed: true, limit: 1000 } // auch erledigte ohne Fälligkeit; gefiltert wird nach completed_at
+      : { due_before: toLocalIso(range.end), limit: 500 })),
+    section(runJxa<{ account: string; unread?: number }[]>("mail", "unread_summary", { limit: 0 })),
+  ]);
+  return composeWeek(range, events, reminders, mail);
 }

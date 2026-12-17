@@ -120,3 +120,31 @@ describe("Ausgabe-Budget", () => {
     expect(out).toMatch(/nach 10 von 50 Zeichen gekürzt.*enger filtern/);
   });
 });
+
+import { composeWeek, weekRange } from "../src/tools/brief.js";
+
+describe("Wochenüberblick", () => {
+  const now = new Date(2026, 11, 16, 10, 0); // Mittwoch, 16.12.2026
+  it("berechnet Wochen von Montag bis Sonntag mit Kalenderwoche", () => {
+    expect(weekRange("this", now)).toMatchObject({ first: "2026-12-14", last: "2026-12-20", label: "KW 51 (2026-12-14 bis 2026-12-20)", past: false });
+    expect(weekRange("next", now).first).toBe("2026-12-21");
+    expect(weekRange("last", now)).toMatchObject({ first: "2026-12-07", past: true });
+    expect(weekRange("2027-01-01", now)).toMatchObject({ first: "2026-12-28", label: "KW 53 (2026-12-28 bis 2027-01-03)" });
+  });
+
+  it("gruppiert Termine nach Tagen, zählt belegte Zeit und Erinnerungen", () => {
+    const range = weekRange("this", now);
+    const ev = (start: string, end: string, extra = {}) => ({ title: "T", start, end, all_day: false, location: "", calendar: "Arbeit", ...extra });
+    const r = composeWeek(range,
+      { events: [ev("2026-12-17T10:00:00+01:00", "2026-12-17T12:00:00+01:00"), ev("2026-12-17T14:00:00+01:00", "2026-12-17T15:00:00+01:00", { busy: false }), ev("2026-12-18T00:00:00+01:00", "2026-12-18T23:59:59+01:00", { all_day: true })] },
+      { reminders: [{ name: "A", due: "2026-12-18T09:00:00+01:00", list: "L", priority: 0 }, { name: "B", due: "2026-12-01T09:00:00+01:00", list: "L", priority: 0 }] },
+      [{ account: "X", unread: 3 }],
+      now,
+    );
+    const days = r.days as { date: string; busy_minutes: number; events: unknown[] }[];
+    expect(days.find((d) => d.date === "2026-12-17")).toMatchObject({ busy_minutes: 120 });
+    expect(days.find((d) => d.date === "2026-12-18")!.events).toHaveLength(1);
+    expect(r.summary).toMatch(/^3 Termine, 2 Stunden belegt, am vollsten: Donnerstag · .* Stunden frei .* · 1 Erinnerung fällig, 1 überfällig · 3 ungelesene Mails$/);
+    expect((r.free_time as { workday_hours: number }).workday_hours).toBeGreaterThan(20);
+  });
+});

@@ -64,9 +64,9 @@ Im Entwicklungsmodus per Umgebungsvariable:
 | `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR` | Pfade zu Helfer und JXA-Skripten (setzt die App) |
 
 
-## Tools (101)
+## Tools (102)
 
-- **Überblick:** daily_brief (Termine, fällige/überfällige Erinnerungen, ungelesene Mails und iMessages in einem Aufruf)
+- **Überblick:** daily_brief (Termine, fällige/überfällige Erinnerungen, ungelesene Mails und iMessages in einem Aufruf), weekly_brief (Woche mit belegter und freier Zeit, Erinnerungen; Rückblick mit week=last)
 - **Mail:** list_email_accounts, list_email_folders, list_emails, read_email, search_emails, get_email_thread, save_attachment, create_draft, send_email, reply_email, forward_email, move_email, delete_email, create_email_folder, mark_email_read, flag_email
 - **iMessage/SMS:** list_message_chats, read_messages, search_messages, send_message
 - **Erinnerungen:** list_reminder_lists, list_reminders, create_reminder, update_reminder, complete_reminder, delete_reminder, create_reminder_list (Wiederholungen über `repeat`)

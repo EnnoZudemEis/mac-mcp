@@ -63,7 +63,7 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 
 | Thema | Idee |
 |---|---|
-| Überblick | Wochenüberblick, Kommunikations-Triage (`brief.ts` erweitern) |
+| ~~Überblick~~ ✓ | Wochenüberblick `weekly_brief` (Kommunikations-Triage bleibt der Prompt `triage_inbox`) |
 | ~~Diagnose~~ ✓ | `mac_mcp_doctor`: fehlende Freigaben mit betroffenen Tools, Einstellungen, Version |
 | ~~Kurzbefehle~~ ✓ | `shortcuts_view` (ID, Ordner, in der App öffnen); offen: Aktionsliste aus der Kurzbefehl-Datenbank |
 | ~~Musik~~ ✓ | Bibliothek durchsuchen, Playlists anzeigen und ergänzen, Playlist abspielen |
