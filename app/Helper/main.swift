@@ -1240,8 +1240,18 @@ func permissionStatus() -> Obj {
   }
   func automation(_ bundleID: String) -> String {
     guard NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil else { return "App nicht installiert" }
-    guard let desc = NSAppleEventDescriptor(bundleIdentifier: bundleID).aeDesc else { return "unbekannt" }
-    switch AEDeterminePermissionToAutomateTarget(desc, typeWildCard, typeWildCard, false) {
+    // Manche Apps beantworten die Abfrage nie (sie wartet auf die Ziel-App): Zeitgrenze, damit die Diagnose nicht hängt.
+    var status: OSStatus?
+    let done = DispatchSemaphore(value: 0)
+    DispatchQueue.global().async {
+      if let desc = NSAppleEventDescriptor(bundleIdentifier: bundleID).aeDesc {
+        status = AEDeterminePermissionToAutomateTarget(desc, typeWildCard, typeWildCard, false)
+      }
+      done.signal()
+    }
+    guard done.wait(timeout: .now() + 3) == .success else { return "unbekannt (App antwortet nicht)" }
+    guard let st = status else { return "unbekannt" }
+    switch st {
     case noErr: return "erteilt"
     case OSStatus(errAEEventNotPermitted): return "verweigert"
     case OSStatus(errAEEventWouldRequireUserConsent): return "noch nicht gefragt"
@@ -1285,7 +1295,7 @@ func permissionStatus() -> Obj {
       "Musik": automation("com.apple.Music"), "Safari": automation("com.apple.Safari"),
       "Pages": automation("com.apple.iWork.Pages"), "Numbers": automation("com.apple.iWork.Numbers"),
       "Keynote": automation("com.apple.iWork.Keynote"),
-      "Chrome": automation("com.google.Chrome"), "Firefox": automation("org.mozilla.firefox"),
+      "Chrome": automation("com.google.Chrome"),
     ] as Obj,
   ]
 }
