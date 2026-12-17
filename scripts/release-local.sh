@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Baut und veröffentlicht ein Release lokal, wenn GitHub keinen macOS-Rechner bereitstellt.
+# Baut und veröffentlicht ein Release lokal (Standardweg; scripts/release.sh ruft das Skript am Ende auf).
 # Voraussetzung: Der Tag existiert bereits (scripts/release.sh X.Y.Z) und ist ausgecheckt.
 #   scripts/release-local.sh            → Version aus package.json, Tag v<version>
 #   scripts/release-local.sh --replace  → vorhandenes Release überschreiben (Dateien ersetzen)
@@ -53,5 +53,4 @@ else
   gh release create "$TAG" -R "$REPO" "${FILES[@]}" --title "Mac MCP $VERSION" --generate-notes --latest
 fi
 
-# Ein noch wartender Release-Workflow findet das Release dann vor und beendet sich ohne Änderung.
 echo "✓ $TAG veröffentlicht: https://github.com/$REPO/releases/tag/$TAG"

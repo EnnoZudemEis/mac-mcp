@@ -43,7 +43,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 npm install && npm run build && npm test
 npm run smoke                 # lesende Tools gegen die echten Apps
 scripts/package-app.sh        # App bauen → build/MacMCP.app
-scripts/release.sh 0.3.0      # Release veröffentlichen (GitHub Actions baut)
+scripts/release.sh 0.6.0      # Release lokal bauen und auf GitHub hochladen (docs/release.md)
 ```
 
 ## Konfiguration (Umgebungsvariablen, Entwicklungsmodus)

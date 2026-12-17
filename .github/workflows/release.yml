@@ -1,14 +1,13 @@
 name: Release
-# Wird durch einen Tag v<version> ausgelöst (scripts/release.sh <version>).
-# Manuell für einen vorhandenen Tag: gh workflow run Release -f tag=v0.3.0
+# NOTFALLWEG. Releases werden festgelegt lokal gebaut und hochgeladen (scripts/release.sh → scripts/release-local.sh).
+# Dieser Workflow läuft deshalb nicht mehr bei Tags, nur manuell für einen vorhandenen Tag:
+#   gh workflow run Release -f tag=v0.6.0
 #
 # GitHubs kostenlose macOS-Runner sind oft ausgelastet („job was not acquired“). Ein Job ohne Rechner
 # wird nach 15 Minuten abgebrochen und färbt den Lauf rot, auch mit continue-on-error. Deshalb:
 # erst ein Hauptbuild; nur wenn er scheitert, bauen Ersatz-Runner parallel. Übersprungene Jobs bleiben neutral.
 # Alle Builds sind gleichwertig (gleicher Tag, gleiches Zertifikat, Universal-Binary), Schritte in build-app.yml.
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
@@ -17,14 +16,14 @@ on:
 permissions:
   contents: write
 env:
-  TAG: ${{ inputs.tag || github.ref_name }}
+  TAG: ${{ inputs.tag }}
 
 jobs:
   build:
     uses: ./.github/workflows/build-app.yml
     with:
       runner: macos-15-intel   # bisher am zuverlässigsten verfügbar
-      tag: ${{ inputs.tag || github.ref_name }}
+      tag: ${{ inputs.tag }}
     secrets: inherit
 
   fallback:
@@ -37,7 +36,7 @@ jobs:
     uses: ./.github/workflows/build-app.yml
     with:
       runner: ${{ matrix.runner }}
-      tag: ${{ inputs.tag || github.ref_name }}
+      tag: ${{ inputs.tag }}
     secrets: inherit
 
   publish:

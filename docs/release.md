@@ -2,42 +2,32 @@
 
 ## Kurzfassung
 
-```bash
-scripts/release.sh 0.3.0
-gh run watch $(gh run list -w Release -L1 --json databaseId -q '.[0].databaseId')
-```
-
-`release.sh` prüft, ob `main` sauber ist, und setzt die Version in `package.json` und `src/version.ts`.
-Danach testet es, committet „Version X.Y.Z“, taggt `vX.Y.Z` und pusht.
-Der Workflow `.github/workflows/release.yml` übernimmt den Rest:
-
-1. Tests
-2. Server bündeln (`npm run bundle`), Node-Laufzeit laden (`scripts/fetch-node.sh`, Prüfsummen geprüft)
-3. Swift für arm64 und x86_64 bauen, zu Universal-Binaries zusammenfügen
-4. Mit dem Projekt-Zertifikat signieren (`scripts/package-app.sh`)
-5. `appcast.xml` mit Sparkles `generate_appcast` und dem EdDSA-Schlüssel erzeugen
-6. GitHub-Release mit `MacMCP-X.Y.Z.zip`, `.dmg` und `appcast.xml` veröffentlichen und als „latest“ markieren
-
-**Runner:** GitHubs kostenlose macOS-Rechner sind oft ausgelastet („job was not acquired“). Ein Job ohne Rechner wird
-nach 15 Minuten abgebrochen und färbt den Lauf rot. Der Workflow baut deshalb zuerst nur auf `macos-15-intel`; scheitert
-dieser Build, bauen `macos-26` und `macos-15` parallel als Ersatz (Schritte in `.github/workflows/build-app.yml`).
-Ein Linux-Job veröffentlicht den ersten erfolgreichen Build. Rot ist der Lauf nur, wenn der Hauptbuild scheitert.
-Bricht trotzdem alles ab: `gh workflow run Release -f tag=vX.Y.Z` startet den Build für den vorhandenen Tag neu.
-
-## Lokal veröffentlichen (wenn GitHub keinen Mac bereitstellt)
-
-Bekommt auch kein Ersatz-Runner einen Rechner, wird das Release auf dem eigenen Mac gebaut:
+**Festgelegt:** Releases werden immer auf dem eigenen Mac gebaut und auf GitHub hochgeladen. Installierte Apps holen sie
+dann über „Nach Updates suchen …“ (Sparkle). GitHub Actions baut keine Releases mehr.
 
 ```bash
-scripts/release.sh 0.6.0        # Version, Tag, Push wie immer
-scripts/release-local.sh        # direkt danach, HEAD steht auf dem Tag
+scripts/release.sh 0.6.0
 ```
 
-`release-local.sh` prüft, dass der Arbeitsbereich sauber ist und HEAD auf dem Tag steht, testet und baut mit
-`package-app.sh`. Den Appcast signiert es mit dem Sparkle-Schlüssel aus dem Schlüsselbund (Konto `mac-mcp`), dann erstellt es
-das GitHub-Release. Ein noch laufender Release-Workflow findet das Release danach vor und ändert nichts mehr; man kann ihn
-auch abbrechen (`gh run cancel <id>`). Ein vorhandenes Release überschreibt nur `scripts/release-local.sh --replace`.
-Die Build-Nummer ist die Anzahl der Commits bis zum Tag, also dieselbe wie im Workflow.
+`release.sh` prüft, ob `main` sauber ist, setzt die Version in `package.json` und `src/version.ts`, testet,
+committet „Version X.Y.Z“, taggt `vX.Y.Z`, pusht und ruft dann `scripts/release-local.sh` auf:
+
+1. Prüfen: Arbeitsbereich sauber, HEAD steht auf dem Tag, Tag ist auf GitHub
+2. Tests
+3. `scripts/package-app.sh`: Server bündeln, Node-Laufzeit laden (Prüfsummen geprüft), Swift für arm64 und x86_64 bauen,
+   Universal-Binaries, mit dem Projekt-Zertifikat signieren, zip und dmg
+4. `appcast.xml` mit Sparkles `generate_appcast` und dem EdDSA-Schlüssel aus dem Schlüsselbund (Konto `mac-mcp`) signieren
+5. GitHub-Release mit `MacMCP-X.Y.Z.zip`, `.dmg` und `appcast.xml` veröffentlichen und als „latest“ markieren
+
+Bricht der lokale Teil ab (z. B. Schlüsselbund gesperrt), nach der Ursache einfach `scripts/release-local.sh` erneut
+ausführen; ein schon vorhandenes Release ersetzt nur `scripts/release-local.sh --replace`.
+Die Build-Nummer ist die Anzahl der Commits bis zum Tag; danach vergleicht Sparkle.
+
+**Prüfen nach dem Release:** In der App „Nach Updates suchen …“; sie muss die neue Version anbieten und installieren.
+
+**Notfallweg GitHub Actions:** `gh workflow run Release -f tag=vX.Y.Z` baut einen vorhandenen Tag auf GitHub
+(Hauptbuild `macos-15-intel`, bei Fehlschlag `macos-26`/`macos-15`; Schritte in `.github/workflows/build-app.yml`).
+Die kostenlosen macOS-Rechner sind oft nicht verfügbar; deshalb ist das nicht der Standard.
 
 Installierte Apps finden das Update über `https://github.com/EnnoZudemEis/mac-mcp/releases/latest/download/appcast.xml`.
 

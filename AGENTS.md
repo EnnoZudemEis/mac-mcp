@@ -19,8 +19,8 @@ npm run bundle     # Server für die App → build/server/server.mjs (+ jxa/)
 swift build -c release --package-path app   # App, Helfer, Bridge (nur kompilieren)
 scripts/package-app.sh             # komplette App bauen, signieren, zip + dmg → build/
 node scripts/smoke.mjs --bridge    # Test über die installierte /Applications/MacMCP.app
-scripts/release.sh X.Y.Z           # Release: Version setzen, taggen, pushen → GitHub Actions
-scripts/release-local.sh           # Release lokal bauen und veröffentlichen (wenn GitHub keinen Mac hat)
+scripts/release.sh X.Y.Z           # Release: Version setzen, taggen, pushen, lokal bauen und auf GitHub hochladen
+scripts/release-local.sh           # nur bauen und hochladen (für einen vorhandenen, ausgecheckten Tag)
 ```
 
 Nach Änderungen an `src/jxa/*.js` oder `app/Helper/main.swift` immer `npm run build` ausführen. Der Entwicklungsserver lädt die Dateien aus `dist/`.
@@ -60,6 +60,12 @@ Die Version steht nur in `package.json`; `src/version.ts` wird daraus erzeugt.
 - Reine Logik (Argumentübergabe, Fehler-Mapping, Pfad-Sandbox, Registrierung) → `test/*.test.ts`, läuft ohne Apple-Apps.
 - Alles, was echte Apps anspricht → `npm run smoke`. Schreibende Tests nur mit eindeutig benannten Test-Einträgen,
   die anschließend wieder gelöscht werden. Niemals echte Mails senden.
+
+## Releases
+
+- **Festgelegt:** Releases werden immer lokal gebaut und auf GitHub hochgeladen (`scripts/release.sh X.Y.Z`, Details: docs/release.md).
+  Updates kommen über „Nach Updates suchen …“ (Sparkle, `appcast.xml` im neuesten Release). GitHub Actions baut keine Releases;
+  der Release-Workflow ist nur ein manueller Notfallweg.
 
 ## Signatur und Geheimnisse
 

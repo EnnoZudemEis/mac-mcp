@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Erstellt ein Release: setzt die Version, committet, taggt und pusht. GitHub Actions baut und veröffentlicht.
+# Erstellt ein Release: setzt die Version, committet, taggt, pusht und baut/veröffentlicht lokal (scripts/release-local.sh).
+# Festgelegt: Releases werden immer auf dem eigenen Mac gebaut und auf GitHub hochgeladen, nicht von GitHub Actions.
 # Aufruf: scripts/release.sh 0.2.0
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -14,4 +15,5 @@ npm test >/dev/null
 git commit -q -am "Version $V"
 git tag "v$V"
 git push -q origin main "v$V"
-echo "✓ v$V gepusht. Build läuft: gh run watch \$(gh run list -w Release -L1 --json databaseId -q '.[0].databaseId')"
+echo "✓ v$V gepusht. Baue und veröffentliche lokal …"
+scripts/release-local.sh

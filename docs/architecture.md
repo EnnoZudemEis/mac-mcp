@@ -96,6 +96,6 @@ app/Helper/ app/Bridge/    Kommandozeilen-Werkzeuge
 app/*.entitlements         Entitlements für node und Helfer
 src/                       MCP-Server (TypeScript)
 scripts/                   package-app, fetch-node, release, install, Zertifikat, smoke
-.github/workflows/         ci.yml, release.yml
+.github/workflows/         ci.yml (Tests), release.yml + build-app.yml (nur Notfallweg, Releases werden lokal gebaut)
 test/                      vitest
 ```
