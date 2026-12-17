@@ -32,9 +32,13 @@ export function registerNotes(ctx: ToolContext): void {
 
   defineTool(ctx, {
     name: "search_notes",
-    description: "Sucht Notizen nach Text in Titel oder Inhalt.",
+    description: "Sucht Notizen nach Text in Titel oder Inhalt (mit titles_only nur in Titeln, deutlich schneller).",
     kind: "read",
-    input: { query: z.string().min(1), limit: z.number().int().min(1).max(200).optional() },
+    input: {
+      query: z.string().min(2).describe("Mindestens 2 Zeichen"),
+      titles_only: z.boolean().optional().describe("Nur in Titeln suchen"),
+      limit: z.number().int().min(1).max(200).optional(),
+    },
     handler: (a) => runJxa("notes", "search", a),
   });
 

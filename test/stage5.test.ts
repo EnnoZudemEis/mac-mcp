@@ -181,3 +181,12 @@ describe("Mail-Regeln", () => {
     expect(props.some((p) => /forward|redirect|reply|delete|script/.test(p))).toBe(false);
   });
 });
+
+import { checkRange } from "../src/tools/calendar.js";
+
+describe("Zu große Abfragen", () => {
+  it("lehnt zu lange Zeiträume mit Hinweis ab", () => {
+    expect(() => checkRange("2026-01-01", "2026-12-31", 366, "x")).not.toThrow();
+    expect(() => checkRange("2020-01-01", "2026-12-31", 366, "list_calendar_events")).toThrow(/Zeitraum zu lang für list_calendar_events.*höchstens 366/);
+  });
+});

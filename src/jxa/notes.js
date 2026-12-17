@@ -77,6 +77,7 @@ function run(argv) {
 
     search(a) {
       const q = a.query;
+      if (a.titles_only) return liveNotes({ name: { _contains: q } }, a.limit || 25);
       return liveNotes({ _or: [{ name: { _contains: q } }, { plaintext: { _contains: q } }] }, a.limit || 25);
     },
 

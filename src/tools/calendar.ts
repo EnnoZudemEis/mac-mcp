@@ -20,6 +20,16 @@ const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 type Weekday = (typeof WEEKDAYS)[number];
 
 /** Liest YYYY-MM-DD oder YYYY-MM-DDTHH:mm als lokale Zeit. */
+/** Lehnt zu lange Zeiträume ab, bevor EventKit tausende Termine auflöst. Exportiert für Tests. */
+export function checkRange(start: string, end: string, maxDays: number, what: string): void {
+  const a = parseLocal(start).date;
+  const b = parseLocal(end).date;
+  const days = (b.getTime() - a.getTime()) / 86_400_000;
+  if (days > maxDays) {
+    throw new Error(`Zeitraum zu lang für ${what} (${Math.round(days)} Tage, höchstens ${maxDays}). Bitte in kleinere Abschnitte teilen oder mit query eingrenzen.`);
+  }
+}
+
 export function parseLocal(s: string): { date: Date; hasTime: boolean } {
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
   if (!m) throw new Error(`Ungültiges Datum: ${s} (erwartet z. B. 2026-12-16 oder 2026-12-16T14:00)`);
@@ -132,7 +142,10 @@ export function registerCalendar(ctx: ToolContext): void {
       limit: z.number().int().min(1).max(1000).optional().describe("Standard 100"),
     },
     untrusted: true,
-    handler: (a) => runHelper("calendar.events", a),
+    handler: (a) => {
+      checkRange(a.start, a.end, 366, "list_calendar_events");
+      return runHelper("calendar.events", a);
+    },
   });
 
   defineTool(ctx, {
@@ -162,8 +175,7 @@ export function registerCalendar(ctx: ToolContext): void {
       limit: z.number().int().min(1).max(200).optional().describe("Standard 20"),
     },
     handler: async (a) => {
-      parseLocal(a.start);
-      parseLocal(a.end);
+      checkRange(a.start, a.end, 92, "find_free_time");
       const r = await runHelper<{ total: number; events: BusyEvent[] }>("calendar.events", { start: a.start, end: a.end, limit: 5000 });
       return findFreeSlots(r.events, a);
     },
