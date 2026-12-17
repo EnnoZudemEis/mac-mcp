@@ -176,7 +176,7 @@ export async function buildBrief(date?: string, mailLimit = 5, travel?: TravelOp
   if (!plan.length) return brief;
   // Scheitert alles am selben Grund (z. B. keine Adresse auf der eigenen Kontaktkarte), nur einmal melden.
   const errors = new Set(plan.map((p) => ("error" in p ? p.error : null)));
-  if (errors.size === 1 && !errors.has(null)) return { ...brief, travel: { error: [...errors][0] } };
+  if (plan.length > 1 && errors.size === 1 && !errors.has(null)) return { ...brief, travel: { error: [...errors][0] } };
   const next = plan.find((p) => "leave_at" in p);
   return {
     ...brief,

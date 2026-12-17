@@ -65,7 +65,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 | `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR` | Pfade zu Helfer und JXA-Skripten (setzt die App) |
 
 
-## Tools (116, mit Cloud-Tokens bis 123)
+## Tools (115; mit Wetter +1, mit Todoist +4, mit Notion +3)
 
 - **Überblick:** daily_brief (Termine, fällige/überfällige Erinnerungen, ungelesene Mails und iMessages, verpasste Anrufe, mit Bereich Karten „wann muss ich los?“), weekly_brief (Woche mit belegter und freier Zeit, Erinnerungen; Rückblick mit week=last)
 - **Mail:** list_email_accounts, list_email_folders, list_emails, read_email, search_emails, get_email_thread, save_attachment, create_draft, send_email, reply_email, forward_email, move_email, delete_email, create_email_folder, mark_email_read, flag_email, list_mail_rules, create_mail_rule, delete_mail_rule (Regeln: verschieben, kopieren, markieren; kein Weiterleiten)
