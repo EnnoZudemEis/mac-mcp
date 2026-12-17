@@ -76,7 +76,7 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 | Erinnerungen | Tags und Unteraufgaben, sobald Apple sie in EventKit anbietet |
 | ~~Sicherheit~~ ✓ | Not-Aus („Alle Schreibzugriffe stoppen“), Rate-Limits pro Sitzung |
 | ~~Kontext~~ ✓ | Tool-Profile in der App wählbar (`MAC_MCP_MODULES`), damit nicht alle Tools geladen werden |
-| Stabilität | Ausgabe-Budgets, zu große Abfragen ablehnen (Notizen-Volltext, Zeiträume über 31 Tage) |
+| Stabilität | ~~Ausgabe-Budget pro Ergebnis~~ ✓; offen: zu große Abfragen schon vorher ablehnen (Notizen-Volltext, sehr lange Zeiträume) |
 | Suche | Semantische Suche über Mail, Notizen, Nachrichten (lokaler Index, Embeddings auf dem Gerät) |
 | Transport | Streamable HTTP auf localhost mit Bearer-Token |
 | Telefon | Anrufliste (CallHistory-Datenbank, Festplattenvollzugriff) |

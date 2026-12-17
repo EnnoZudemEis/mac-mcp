@@ -109,3 +109,14 @@ describe("Rate-Limits", () => {
     }
   });
 });
+
+import { limitOutput } from "../src/lib/tool.js";
+
+describe("Ausgabe-Budget", () => {
+  it("kürzt nur zu lange Ergebnisse und sagt, wie es weitergeht", () => {
+    expect(limitOutput("kurz", 10)).toBe("kurz");
+    const out = limitOutput("x".repeat(50), 10);
+    expect(out.startsWith("x".repeat(10) + "\n")).toBe(true);
+    expect(out).toMatch(/nach 10 von 50 Zeichen gekürzt.*enger filtern/);
+  });
+});
