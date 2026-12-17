@@ -70,7 +70,7 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 | ~~Senden~~ ✓ | Empfänger über Kontakte auflösen („schreib Anna“) bei Mail-Tools und `send_message` |
 | ~~iMessage~~ ✓ | Anhänge: Bilder an Claude (`get_message_attachment`), alle Anhänge speichern |
 | ~~Karten~~ ✓ | Route, Fahrzeit (auch ÖPNV), Ort suchen über MapKit; eigener Bereich, da Anfragen an Apple gehen |
-| Fenster | Fenster fokussieren und verschieben (Bedienungshilfen-API) |
+| ~~Fenster~~ ✓ | Fenster nach vorne holen, anordnen, Größe ändern (Bedienungshilfen-API) |
 | Wetter | `get_weather`; WeatherKit braucht ein Entitlement, Open-Meteo wäre ein externer Aufruf (bewusst entscheiden) |
 | ~~Mail~~ ✓ | Regeln anlegen, anzeigen, löschen (ohne Weiterleiten, Auto-Antwort, Löschen, Skripte) |
 | Erinnerungen | Tags und Unteraufgaben, sobald Apple sie in EventKit anbietet |

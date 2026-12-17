@@ -94,4 +94,33 @@ export function registerScreen(ctx: ToolContext): void {
       }
     },
   });
+
+  defineTool(ctx, {
+    name: "window_focus",
+    description: "Holt ein Fenster einer laufenden App nach vorne (optional per Titel auswählen). Braucht die Freigabe „Bedienungshilfen“.",
+    kind: "write",
+    input: {
+      app: z.string().describe("App-Name, z. B. Safari, Mail, Finder"),
+      title: z.string().optional().describe("Teil des Fenstertitels; Standard: vorderstes Fenster der App"),
+    },
+    handler: (a) => runHelper("windows.focus", a),
+  });
+
+  defineTool(ctx, {
+    name: "window_set_frame",
+    description:
+      "Verschiebt ein Fenster oder ändert seine Größe: Vorgaben left/right/top/bottom (Bildschirmhälften), maximize, center, " +
+      "oder x/y/width/height in Punkten (Ursprung oben links). Braucht die Freigabe „Bedienungshilfen“.",
+    kind: "write",
+    input: {
+      app: z.string(),
+      title: z.string().optional(),
+      preset: z.enum(["left", "right", "top", "bottom", "maximize", "center"]).optional(),
+      x: z.number().optional(),
+      y: z.number().optional(),
+      width: z.number().min(100).optional(),
+      height: z.number().min(100).optional(),
+    },
+    handler: (a) => runHelper("windows.set_frame", a),
+  });
 }

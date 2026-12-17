@@ -52,6 +52,7 @@ func out(_ d: Date?) -> Any { d.map { isoOut.string(from: $0) } ?? NSNull() }
 extension Dictionary where Key == String, Value == Any {
   func str(_ k: String) -> String? { self[k] as? String }
   func int(_ k: String) -> Int? { (self[k] as? NSNumber)?.intValue }
+  func double(_ k: String) -> Double? { (self[k] as? NSNumber)?.doubleValue }
   func bool(_ k: String) -> Bool? { (self[k] as? NSNumber)?.boolValue }
   func has(_ k: String) -> Bool { self[k] != nil }
   func isNull(_ k: String) -> Bool { self[k] is NSNull }
@@ -1217,6 +1218,7 @@ func permissionStatus() -> Obj {
     "calendar": ek(.event), "reminders": ek(.reminder), "contacts": contacts, "photos": photos,
     "speech_recognition": speech, "full_disk_access": fullDisk,
     "screen_recording": CGPreflightScreenCaptureAccess() ? "erteilt" : "fehlt",
+    "accessibility": AXIsProcessTrusted() ? "erteilt" : "fehlt",
     "automation": [
       "Mail": automation("com.apple.mail"), "Notizen": automation("com.apple.Notes"),
       "Kontakte": automation("com.apple.AddressBook"), "Nachrichten": automation("com.apple.MobileSMS"),
@@ -1672,6 +1674,95 @@ func callsAction(_ action: String, _ a: Obj) throws -> Any {
   return ["since": out(since), "total": rows.count, "missed": missedCount, "calls": Array(rows.prefix(limit))] as Obj
 }
 
+// MARK: - Fenster steuern (Bedienungshilfen-API)
+
+func axWindows(_ appName: String) throws -> (NSRunningApplication, [AXUIElement]) {
+  guard AXIsProcessTrusted() else {
+    throw HelperError("Keine Freigabe „Bedienungshilfen“. Bitte in Systemeinstellungen › Datenschutz & Sicherheit › Bedienungshilfen „Mac MCP“ aktivieren.")
+  }
+  let q = appName.lowercased()
+  let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
+  guard let app = apps.first(where: { ($0.localizedName ?? "").lowercased() == q || $0.bundleIdentifier?.lowercased() == q })
+          ?? apps.first(where: { ($0.localizedName ?? "").lowercased().contains(q) })
+  else { throw HelperError("App läuft nicht: \(appName). Laufende Apps: \(apps.compactMap { $0.localizedName }.joined(separator: ", "))") }
+  let ax = AXUIElementCreateApplication(app.processIdentifier)
+  var value: CFTypeRef?
+  AXUIElementCopyAttributeValue(ax, kAXWindowsAttribute as CFString, &value)
+  return (app, (value as? [AXUIElement]) ?? [])
+}
+
+func axString(_ el: AXUIElement, _ attr: String) -> String {
+  var v: CFTypeRef?
+  AXUIElementCopyAttributeValue(el, attr as CFString, &v)
+  return v as? String ?? ""
+}
+
+func axFrame(_ el: AXUIElement) -> CGRect {
+  var p: CFTypeRef?, s: CFTypeRef?
+  var pos = CGPoint.zero, size = CGSize.zero
+  if AXUIElementCopyAttributeValue(el, kAXPositionAttribute as CFString, &p) == .success, let p { AXValueGetValue(p as! AXValue, .cgPoint, &pos) }
+  if AXUIElementCopyAttributeValue(el, kAXSizeAttribute as CFString, &s) == .success, let s { AXValueGetValue(s as! AXValue, .cgSize, &size) }
+  return CGRect(origin: pos, size: size)
+}
+
+func pickWindow(_ wins: [AXUIElement], _ title: String?) throws -> AXUIElement {
+  guard !wins.isEmpty else { throw HelperError("Die App hat kein offenes Fenster.") }
+  guard let t = title?.lowercased(), !t.isEmpty else { return wins[0] }
+  guard let w = wins.first(where: { axString($0, kAXTitleAttribute).lowercased().contains(t) }) else {
+    throw HelperError("Kein Fenster mit „\(title!)“ im Titel. Vorhanden: \(wins.map { axString($0, kAXTitleAttribute) }.joined(separator: ", "))")
+  }
+  return w
+}
+
+/// Bildschirmbereich (ohne Menüleiste/Dock) in AX-Koordinaten (Ursprung oben links am Hauptbildschirm).
+func axVisibleFrame(for window: CGRect) -> CGRect {
+  let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
+  let screens = NSScreen.screens.map { s -> (NSScreen, CGRect) in
+    let f = s.frame
+    return (s, CGRect(x: f.minX, y: primaryHeight - f.maxY, width: f.width, height: f.height))
+  }
+  let screen = screens.first(where: { $0.1.contains(CGPoint(x: window.midX, y: window.midY)) })?.0 ?? NSScreen.main ?? NSScreen.screens[0]
+  let v = screen.visibleFrame
+  return CGRect(x: v.minX, y: primaryHeight - v.maxY, width: v.width, height: v.height)
+}
+
+func windowsAction(_ action: String, _ a: Obj) throws -> Any {
+  guard let appName = a.str("app") else { throw HelperError("app fehlt") }
+  let (app, wins) = try axWindows(appName)
+  let win = try pickWindow(wins, a.str("title"))
+  switch action {
+  case "focus":
+    app.activate()
+    AXUIElementPerformAction(win, kAXRaiseAction as CFString)
+    AXUIElementSetAttributeValue(win, kAXMainAttribute as CFString, kCFBooleanTrue)
+  case "set_frame":
+    let current = axFrame(win)
+    let area = axVisibleFrame(for: current)
+    var target = current
+    switch a.str("preset") {
+    case "left": target = CGRect(x: area.minX, y: area.minY, width: area.width / 2, height: area.height)
+    case "right": target = CGRect(x: area.midX, y: area.minY, width: area.width / 2, height: area.height)
+    case "top": target = CGRect(x: area.minX, y: area.minY, width: area.width, height: area.height / 2)
+    case "bottom": target = CGRect(x: area.minX, y: area.midY, width: area.width, height: area.height / 2)
+    case "maximize": target = area
+    case "center": target = CGRect(x: area.midX - current.width / 2, y: area.midY - current.height / 2, width: current.width, height: current.height)
+    case nil:
+      if let x = a.double("x") { target.origin.x = x }
+      if let y = a.double("y") { target.origin.y = y }
+      if let w = a.double("width") { target.size.width = w }
+      if let h = a.double("height") { target.size.height = h }
+    case let p?: throw HelperError("Unbekannte Vorgabe: \(p) (left, right, top, bottom, maximize, center)")
+    }
+    var pos = target.origin, size = target.size
+    if let v = AXValueCreate(.cgPoint, &pos) { AXUIElementSetAttributeValue(win, kAXPositionAttribute as CFString, v) }
+    if let v = AXValueCreate(.cgSize, &size) { AXUIElementSetAttributeValue(win, kAXSizeAttribute as CFString, v) }
+  default: throw HelperError("Unbekannte Aktion: windows.\(action)")
+  }
+  let f = axFrame(win)
+  return ["app": app.localizedName ?? appName, "window": axString(win, kAXTitleAttribute),
+          "frame": ["x": Int(f.minX), "y": Int(f.minY), "width": Int(f.width), "height": Int(f.height)] as Obj] as Obj
+}
+
 let argv = CommandLine.arguments
 guard argv.count >= 2 else { fail("Aufruf: mac-mcp-helper <bereich.aktion> '<json>'") }
 let parts = argv[1].split(separator: ".", maxSplits: 1).map(String.init)
@@ -1698,6 +1789,7 @@ do {
   case "speech": result = try speechAction(parts[1], args)
   case "maps": result = try mapsAction(parts[1], args)
   case "calls": result = try callsAction(parts[1], args)
+  case "windows": result = try windowsAction(parts[1], args)
   default: fail("Unbekannter Bereich: \(parts[0])")
   }
   let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])

@@ -21,7 +21,7 @@ enum PermissionState: Equatable {
 }
 
 struct PermissionItem: Identifiable {
-  enum Kind { case reminders, calendar, contacts, photos, speech, automation(bundleID: String), fullDisk, screenRecording }
+  enum Kind { case reminders, calendar, contacts, photos, speech, accessibility, automation(bundleID: String), fullDisk, screenRecording }
   let id: String
   let title: String
   let detail: String
@@ -39,6 +39,7 @@ struct PermissionItem: Identifiable {
     case .contacts: anchor = "Privacy_Contacts"
     case .photos: anchor = "Privacy_Photos"
     case .speech: anchor = "Privacy_SpeechRecognition"
+    case .accessibility: anchor = "Privacy_Accessibility"
     case .automation: anchor = "Privacy_Automation"
     case .fullDisk: anchor = "Privacy_AllFiles"
     case .screenRecording: anchor = "Privacy_ScreenCapture"
@@ -61,6 +62,7 @@ final class Permissions: ObservableObject {
     .init(id: "messages", title: "Nachrichten", detail: "iMessage senden (Automation)", kind: .automation(bundleID: "com.apple.MobileSMS"), optional: true),
     .init(id: "photos", title: "Fotos", detail: "Fotos suchen und anzeigen", kind: .photos, optional: true),
     .init(id: "speech", title: "Spracherkennung", detail: "Sprachmemos und Audio in Text umwandeln", kind: .speech, optional: true),
+    .init(id: "accessibility", title: "Bedienungshilfen", detail: "Fenster nach vorne holen und anordnen", kind: .accessibility, optional: true),
     .init(id: "screen", title: "Bildschirmaufnahme", detail: "Screenshots und Fenstertitel", kind: .screenRecording, optional: true),
     .init(id: "safari", title: "Safari", detail: "Offene Tabs lesen (Automation)", kind: .automation(bundleID: "com.apple.Safari"), optional: true),
     .init(id: "music", title: "Musik", detail: "Musik steuern", kind: .automation(bundleID: "com.apple.Music"), optional: true),
@@ -97,6 +99,10 @@ final class Permissions: ObservableObject {
       if PHPhotoLibrary.authorizationStatus(for: .readWrite) == .notDetermined {
         _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
       } else { NSWorkspace.shared.open(item.settingsURL) }
+    case .accessibility:
+      // Zeigt den Systemhinweis und trägt Mac MCP in die Liste ein; einschalten muss der Nutzer selbst.
+      let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+      if !AXIsProcessTrustedWithOptions(opts) { NSWorkspace.shared.open(item.settingsURL) }
     case .speech:
       if SFSpeechRecognizer.authorizationStatus() == .notDetermined {
         await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
@@ -144,6 +150,8 @@ final class Permissions: ObservableObject {
       case .notDetermined: return .notDetermined
       default: return .denied
       }
+    case .accessibility:
+      return AXIsProcessTrusted() ? .granted : .notDetermined
     case .speech:
       switch SFSpeechRecognizer.authorizationStatus() {
       case .authorized: return .granted

@@ -16,6 +16,7 @@ Ein Klick auf „Erlauben“ löst den macOS-Dialog aus. Bei bereits abgelehnten
 | iMessage lesen (optional) | SQLite, nur lesend | Datenschutz & Sicherheit › Festplattenvollzugriff › Mac MCP, danach App neu starten |
 | Safari-Verlauf, Lesezeichen, Leseliste (optional) | `History.db` (SQLite) und `Bookmarks.plist`, nur lesend | wie iMessage: Festplattenvollzugriff |
 | Anrufliste (optional) | `CallHistory.storedata`, nur lesend | wie iMessage: Festplattenvollzugriff |
+| Fenster steuern (optional) | Bedienungshilfen-API | Datenschutz & Sicherheit › Bedienungshilfen › Mac MCP |
 | Sprachmemos (optional) | `CloudRecordings.db`, nur lesend | wie iMessage: Festplattenvollzugriff |
 | Spracherkennung (optional) | Speech-Framework, nur auf dem Gerät | Datenschutz & Sicherheit › Spracherkennung › Mac MCP; Sprache unter Tastatur › Diktat hinzufügen |
 | Pages, Numbers, Keynote (optional) | Apple Events | Datenschutz & Sicherheit › Automation › Mac MCP › Pages/Numbers/Keynote (macOS fragt beim ersten Zugriff) |
@@ -43,6 +44,7 @@ tccutil reset Reminders io.github.ennozudemeis.macmcp
 tccutil reset AddressBook io.github.ennozudemeis.macmcp
 tccutil reset SpeechRecognition io.github.ennozudemeis.macmcp
 tccutil reset Photos io.github.ennozudemeis.macmcp
+tccutil reset Accessibility io.github.ennozudemeis.macmcp
 tccutil reset AppleEvents io.github.ennozudemeis.macmcp
 ```
 
