@@ -100,6 +100,14 @@ final class AppState: ObservableObject {
     readOnly = on
   }
 
+  /// Not-Aus: sofort „Nur lesen“ und alle laufenden Server beenden, damit keine schreibende Aktion mehr läuft.
+  /// Clients verbinden sich neu und bekommen nur noch lesende Tools. Aufheben über den Schalter „Nur lesen“.
+  func emergencyStop() {
+    setReadOnly(true)
+    server.log("Not-Aus: alle Schreibzugriffe gestoppt, Sitzungen beendet")
+    server.terminateSessions()
+  }
+
   func setAutoLaunch(_ on: Bool) {
     Settings.autoLaunch = on
     autoLaunch = on

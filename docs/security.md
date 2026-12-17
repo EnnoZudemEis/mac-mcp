@@ -12,6 +12,8 @@ Diese Regeln gelten für jede Änderung.
   sodass keine Datei von außerhalb des erlaubten Bereichs per Mail verschickt werden kann.
 - **Gefährliche Aktionen markiert:** `destructiveHint` für Senden, Löschen, Überschreiben und Kurzbefehle ausführen.
   Clients wie Claude Code fragen dann nach. `MAC_MCP_READONLY=1` entfernt alle schreibenden Tools.
+- **Not-Aus:** Menüpunkt „Not-Aus: alle Schreibzugriffe stoppen“ schaltet sofort „Nur lesen“ ein und beendet alle laufenden
+  Server-Prozesse. Clients verbinden sich neu und bekommen nur noch lesende Tools. Aufheben über den Schalter „Nur lesen“.
 - **Schreibrechte pro Bereich:** In der App (Einstellungen › Schreibrechte) lassen sich einzelne Bereiche auf „nur lesen“ stellen
   (`MAC_MCP_READONLY_MODULES`); deren schreibende Tools werden gar nicht erst angeboten. Für Kalender und Erinnerungen lässt sich
   zusätzlich eine Auswahl einzelner Kalender bzw. Listen freigeben. Das prüft der Helfer am tatsächlichen Ziel (auch beim Verschieben

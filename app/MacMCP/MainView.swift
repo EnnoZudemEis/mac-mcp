@@ -123,6 +123,11 @@ struct SettingsItems: View {
   @EnvironmentObject var state: AppState
 
   var body: some View {
+    if state.readOnly {
+      Text("Nur lesen aktiv: Claude kann nichts ändern oder senden.")
+    } else {
+      Button("Not-Aus: alle Schreibzugriffe stoppen") { state.emergencyStop() }
+    }
     Toggle("Nur lesen (keine Änderungen, kein Senden)", isOn: Binding(
       get: { state.readOnly }, set: { state.setReadOnly($0) }))
     Toggle("Vor Senden und Löschen nachfragen", isOn: Binding(

@@ -78,6 +78,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 - **Bildschirm:** list_windows, screenshot_capture (Bild geht direkt an Claude)
 - **System:** get_datetime, get_system_status (Akku, WLAN, Lautstärke, Dunkelmodus, Speicher), system_set, show_notification, clipboard_read, clipboard_write, get_audit_log, undo_action, mac_mcp_doctor (fehlende Freigaben und Einstellungen), shortcuts_list, shortcuts_run, music_now_playing, music_control
 
+Im Notfall stoppt „Not-Aus“ im Menü sofort alle Schreibzugriffe.
 Vor Senden, Löschen, Überschreiben und Kurzbefehlen fragt Mac MCP in einem eigenen Dialog nach (abschaltbar im Menü, siehe docs/security.md).
 Viele Änderungen lassen sich mit `undo_action` zurücknehmen (verschobene Dateien, Mails und Notizen, Papierkorb, gelesen/Fähnchen/erledigt, gerade angelegte Termine, Erinnerungen und Notizen).
 Empfänger dürfen auch Namen aus den Kontakten sein („an Anna“): Eindeutige Namen werden zur Adresse bzw. Mobilnummer aufgelöst, bei mehreren Treffern fragt Claude nach. Dialog und Testlauf zeigen die aufgelöste Adresse.

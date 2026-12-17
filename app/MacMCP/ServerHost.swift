@@ -56,6 +56,11 @@ final class ServerHost {
 
   var sessionCount: Int { queue.sync { sessions.count } }
 
+  /// Beendet alle laufenden Server-Prozesse (Not-Aus). Clients verbinden sich danach neu, mit den dann gültigen Einstellungen.
+  func terminateSessions() {
+    queue.sync { sessions.values.forEach { $0.terminate() } }
+  }
+
   private func acceptConnection() {
     let client = accept(listenFD, nil, nil)
     guard client >= 0 else { return }
