@@ -54,7 +54,7 @@ struct MenuContent: View {
     MaintenanceItems()
     Divider()
     SettingsItems()
-    Button("Schreibrechte …") { state.showWindow(.settings) }
+    Button("Bereiche und Schreibrechte …") { state.showWindow(.settings) }
     Divider()
     Button("Deinstallieren …") { state.uninstall() }
     Button("Beenden") { NSApp.terminate(nil) }.keyboardShortcut("q")

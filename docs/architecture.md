@@ -44,6 +44,7 @@ Node-Prozess erhält über den EventKit-Helfer Kalenderzugriff, obwohl das Termi
 | `Permissions.swift` | Status und Abfrage: EventKit, `CNContactStore`, Automation über `AEDeterminePermissionToAutomateTarget` |
 | `ClientSetup.swift` | Eintrag in `~/.claude.json` (über das `claude`-CLI, sonst direkt) und `claude_desktop_config.json`, mit Tagessicherung |
 | `Settings.swift` | Nur-Lese-Modus → `MAC_MCP_READONLY=1` für neue Sitzungen; Schreibrechte pro Bereich/Kalender/Liste; Nachfragen vor destruktiven Aktionen, „Immer erlauben“-Liste |
+| `ModulesView.swift` | Einstellungen › Bereiche: Tool-Profil (`MAC_MCP_MODULES`, „system“ immer dabei) |
 | `WriteAccessView.swift` | Einstellungen › Schreibrechte: Bereiche sperren, Kalender und Erinnerungslisten auswählen |
 | `SetupView.swift` | Einrichtungsfenster |
 
@@ -62,7 +63,7 @@ bei Löschungen der nachgeschlagene Titel) und schickt sie als JSON-Zeile `{tool
 Antwort: `{decision: allow | deny | timeout}`. Ist der Socket nicht erreichbar, wird abgelehnt. Ohne die Variable
 (Entwicklung) gibt es keine Rückfrage. Harmlose Varianten fragen nicht (Antwort nur öffnen, Datei anhängen, Notiz ergänzen).
 
-**Umgebungsvariablen, die die App setzt:** `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR`, `PATH`, `MAC_MCP_CONFIRM_SOCKET`, ggf. `MAC_MCP_READONLY`, `MAC_MCP_READONLY_MODULES`, `MAC_MCP_WRITE_CALENDARS`, `MAC_MCP_WRITE_REMINDER_LISTS` und `MAC_MCP_AUTOLAUNCH=0`.
+**Umgebungsvariablen, die die App setzt:** `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR`, `PATH`, `MAC_MCP_CONFIRM_SOCKET`, ggf. `MAC_MCP_READONLY`, `MAC_MCP_MODULES`, `MAC_MCP_READONLY_MODULES`, `MAC_MCP_WRITE_CALENDARS`, `MAC_MCP_WRITE_REMINDER_LISTS` und `MAC_MCP_AUTOLAUNCH=0`.
 
 **Querschnitt in `defineTool`:** Nur-Lese-Filter (global und pro Modul), Parameter `preview` und Bestätigungsdialog für `destructive`, Umkehr-Anweisung (`undoFor`, Ergebnisfeld `undo_id`), Fehler → `isError`, Änderungsprotokoll für `write`/`destructive`,
 Rahmung `<untrusted_content>` für Tools mit `untrusted: true`. `runJxa` ergänzt `_launch` und rechnet Zeitstempel in lokale Zeit um.

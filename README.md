@@ -48,7 +48,8 @@ scripts/release.sh 0.6.0      # Release lokal bauen und auf GitHub hochladen (do
 
 ## Konfiguration (Umgebungsvariablen, Entwicklungsmodus)
 
-In der App: „Nur lesen“ im Menü, Schreibrechte pro Bereich, Kalender und Erinnerungsliste unter Einstellungen › Schreibrechte.
+In der App: „Nur lesen“ und „Not-Aus“ im Menü; unter Einstellungen das Tool-Profil (welche Bereiche geladen werden, z. B. „Büro“ oder „Minimal“)
+sowie Schreibrechte pro Bereich, Kalender und Erinnerungsliste.
 Im Entwicklungsmodus per Umgebungsvariable:
 
 | Variable | Wirkung |

@@ -58,6 +58,14 @@ struct SettingsView: View {
       }
 
       GroupBox {
+        ModulesView()
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(6)
+      } label: {
+        Label("Bereiche (Tool-Profil)", systemImage: "square.grid.2x2")
+      }
+
+      GroupBox {
         WriteAccessView()
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(6)

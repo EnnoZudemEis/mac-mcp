@@ -33,6 +33,12 @@ enum Settings {
     set { d.set(newValue, forKey: "readOnlyModules") }
   }
 
+  /// Geladene Bereiche (Tool-Profil). nil = alle. "system" wird immer ergänzt.
+  static var enabledModules: [String]? {
+    get { d.stringArray(forKey: "enabledModules") }
+    set { if let v = newValue { d.set(v, forKey: "enabledModules") } else { d.removeObject(forKey: "enabledModules") } }
+  }
+
   /// Kalender, in denen Mac MCP schreiben darf (IDs). nil = alle.
   static var writeCalendars: [String]? {
     get { d.stringArray(forKey: "writeCalendars") }
@@ -55,6 +61,7 @@ enum Settings {
     var env: [String: String] = [:]
     if readOnly { env["MAC_MCP_READONLY"] = "1" }
     if !autoLaunch { env["MAC_MCP_AUTOLAUNCH"] = "0" }
+    if let mods = enabledModules { env["MAC_MCP_MODULES"] = (Set(mods).union(["system"])).sorted().joined(separator: ",") }
     if !readOnlyModules.isEmpty { env["MAC_MCP_READONLY_MODULES"] = readOnlyModules.joined(separator: ",") }
     // Leere Auswahl = kein Kalender freigegeben; "none" passt auf keine ID.
     if let ids = writeCalendars { env["MAC_MCP_WRITE_CALENDARS"] = ids.isEmpty ? "none" : ids.joined(separator: ",") }

@@ -17,6 +17,7 @@ final class AppState: ObservableObject {
   @Published var confirmDestructive = Settings.confirmDestructive
   @Published var alwaysAllowedCount = Settings.alwaysAllowed.count
   @Published var readOnlyModules = Set(Settings.readOnlyModules)
+  @Published var enabledModules = Settings.enabledModules.map(Set.init)
   @Published var writeCalendars = Settings.writeCalendars.map(Set.init)
   @Published var writeReminderLists = Settings.writeReminderLists.map(Set.init)
   @Published var clientMessage: String?
@@ -122,6 +123,12 @@ final class AppState: ObservableObject {
   func setModuleWritable(_ module: String, _ on: Bool) {
     if on { readOnlyModules.remove(module) } else { readOnlyModules.insert(module) }
     Settings.readOnlyModules = readOnlyModules.sorted()
+  }
+
+  /// Tool-Profil: nil = alle Bereiche (gilt ab der nächsten Client-Verbindung).
+  func setEnabledModules(_ ids: Set<String>?) {
+    enabledModules = ids
+    Settings.enabledModules = ids.map { $0.sorted() }
   }
 
   /// nil = alle Kalender bzw. Listen; sonst nur die angegebenen IDs.
