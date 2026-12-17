@@ -85,8 +85,8 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 ## Browser und Thunderbird (umgesetzt)
 
 Chrome samt Edge/Brave/Vivaldi/Arc (Tabs, Verlauf, Lesezeichen, Profile), Firefox (Tabs aus der Sitzungssicherung, Verlauf,
-Lesezeichen), Thunderbird (Konten, Ordner, Mails über den Suchindex, Kontakte, Verfassen-Fenster). Offen: Thunderbird-Kalender,
-Mails außerhalb des Suchindex (mbox direkt lesen).
+Lesezeichen), Thunderbird (Konten, Ordner, Mails über den Suchindex oder direkt aus den Postfachdateien (mbox/maildir),
+Kontakte, Kalender mit Serienterminen, Aufgaben, Verfassen-Fenster).
 
 ## Stufe 5: Cloud-Dienste (je eigener API-Zugang nötig)
 

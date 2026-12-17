@@ -2200,13 +2200,17 @@ func firefoxAction(_ action: String, _ a: Obj) throws -> Any {
 
 // MARK: - Thunderbird (nur lesend über Kopien von Suchindex und Adressbuch)
 
-let thunderbirdBase = homeDir + "/Library/Thunderbird"
+/// Für Tests umlenkbar (MAC_MCP_THUNDERBIRD_DIR), sonst ~/Library/Thunderbird.
+let thunderbirdBase = ProcessInfo.processInfo.environment["MAC_MCP_THUNDERBIRD_DIR"].flatMap { $0.isEmpty ? nil : $0 }
+  ?? homeDir + "/Library/Thunderbird"
 
 /// Profilordner: ausdrücklich angegeben (Ordnername), sonst Default aus installs.ini bzw. profiles.ini.
 func thunderbirdProfile(_ wanted: String?) throws -> String {
   guard FileManager.default.fileExists(atPath: thunderbirdBase) else { throw HelperError("Thunderbird ist auf diesem Mac nicht eingerichtet.") }
   if let w = wanted, !w.isEmpty {
-    let p = w.hasPrefix("/") ? w : thunderbirdBase + "/Profiles/" + w
+    // Nur Ordnernamen unter Profiles/, keine Pfade
+    guard !w.contains("/"), w != "..", w != "." else { throw HelperError("Ungültiger Profilname: \(w)") }
+    let p = thunderbirdBase + "/Profiles/" + w
     guard FileManager.default.fileExists(atPath: p) else { throw HelperError("Thunderbird-Profil nicht gefunden: \(w)") }
     return p
   }
@@ -2335,6 +2339,64 @@ func thunderbirdAction(_ action: String, _ a: Obj) throws -> Any {
       }
     }
     return rows
+
+  case "calendar":
+    // Rohdaten aus calendar-data/local.sqlite; Serien klappt der Server auf. Zeiten: Mikrosekunden seit 1970.
+    let calPath = profile + "/calendar-data/local.sqlite"
+    guard FileManager.default.fileExists(atPath: calPath) else { return ["events": [] as [Obj], "todos": [] as [Obj]] as Obj }
+    let from = Int64((a.double("from") ?? 0) * 1000)
+    let to = Int64((a.double("to") ?? 0) * 1000)
+    var events: [Obj] = []
+    var todos: [Obj] = []
+    try withSnapshot(calPath, probeTable: "cal_events", what: "Thunderbird-Kalender") { db in
+      var props: [String: Obj] = [:]   // cal_id|item_id|recurrence_id → Eigenschaften
+      try db.query("""
+        SELECT cal_id, item_id, IFNULL(recurrence_id, 0), key, CAST(value AS TEXT) FROM cal_properties
+        WHERE key IN ('LOCATION', 'DESCRIPTION', 'URL', 'CATEGORIES', 'STATUS')
+        """) { st in
+        let k = "\(colText(st, 0) ?? "")|\(colText(st, 1) ?? "")|\(colInt(st, 2))"
+        var o = props[k] ?? [:]
+        o[(colText(st, 3) ?? "").lowercased()] = colText(st, 4) ?? ""
+        props[k] = o
+      }
+      var rec: [String: [String]] = [:]
+      try db.query("SELECT cal_id, item_id, icalString FROM cal_recurrence") { st in
+        rec["\(colText(st, 0) ?? "")|\(colText(st, 1) ?? "")", default: []].append(colText(st, 2) ?? "")
+      }
+      try db.query("""
+        SELECT cal_id, id, IFNULL(title, ''), event_start, event_end, IFNULL(event_start_tz, ''), IFNULL(flags, 0),
+               recurrence_id, IFNULL(ical_status, '')
+        FROM cal_events
+        WHERE (IFNULL(flags, 0) & 16) != 0 OR recurrence_id IS NOT NULL OR (event_end >= ? AND event_start <= ?)
+        LIMIT 5000
+        """, [from, to]) { st in
+        let cal = colText(st, 0) ?? "", id = colText(st, 1) ?? ""
+        let rid: Int64? = sqlite3_column_type(st, 7) == SQLITE_NULL ? nil : colInt(st, 7)
+        var o: Obj = ["calendar_id": cal, "id": id, "title": colText(st, 2) ?? "", "start": colInt(st, 3), "end": colInt(st, 4),
+                      "tz": colText(st, 5) ?? "", "flags": colInt(st, 6)]
+        if let r = rid { o["recurrence_id"] = r }
+        if let st2 = colText(st, 8), !st2.isEmpty { o["status"] = st2 }
+        if let p = props["\(cal)|\(id)|\(rid ?? 0)"] { o["props"] = p }
+        if rid == nil, let r = rec["\(cal)|\(id)"] { o["recurrence"] = r }
+        events.append(o)
+      }
+      try db.query("""
+        SELECT cal_id, id, IFNULL(title, ''), todo_entry, todo_due, todo_completed, IFNULL(todo_complete, 0),
+               IFNULL(todo_due_tz, ''), IFNULL(priority, 0), IFNULL(ical_status, '')
+        FROM cal_todos WHERE recurrence_id IS NULL LIMIT 2000
+        """) { st in
+        let cal = colText(st, 0) ?? "", id = colText(st, 1) ?? ""
+        var o: Obj = ["calendar_id": cal, "id": id, "title": colText(st, 2) ?? "", "percent": colInt(st, 6),
+                      "tz": colText(st, 7) ?? "", "priority": colInt(st, 8)]
+        for (i, key) in [(3, "entry"), (4, "due"), (5, "completed")] where sqlite3_column_type(st, Int32(i)) != SQLITE_NULL {
+          o[key] = colInt(st, Int32(i))
+        }
+        if let s2 = colText(st, 9), !s2.isEmpty { o["status"] = s2 }
+        if let p = props["\(cal)|\(id)|0"] { o["props"] = p }
+        todos.append(o)
+      }
+    }
+    return ["events": events, "todos": todos] as Obj
 
   case "contacts":
     guard let q = a.str("query")?.lowercased(), !q.isEmpty else { throw HelperError("query fehlt") }
