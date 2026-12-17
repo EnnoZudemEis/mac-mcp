@@ -296,3 +296,35 @@ describe("Cloud-Dienste", () => {
     }
   });
 });
+
+import { accountsFromPrefs, mailtoUrl, parsePrefs } from "../src/tools/thunderbird.js";
+
+describe("Thunderbird", () => {
+  it("liest Konten aus prefs.js", () => {
+    const prefs = parsePrefs([
+      'user_pref("mail.accountmanager.accounts", "account1,account2");',
+      'user_pref("mail.account.account1.server", "server1");',
+      'user_pref("mail.account.account1.identities", "id1");',
+      'user_pref("mail.server.server1.type", "imap");',
+      'user_pref("mail.server.server1.hostname", "imap.example.org");',
+      'user_pref("mail.server.server1.name", "Arbeit");',
+      'user_pref("mail.identity.id1.useremail", "test@example.org");',
+      'user_pref("mail.account.account2.server", "server2");',
+      'user_pref("mail.server.server2.type", "none");',
+      'user_pref("mail.server.server2.name", "Lokale Ordner");',
+      'user_pref("browser.cache.disk.capacity", 1024);',
+    ].join("\n"));
+    expect(prefs.get("browser.cache.disk.capacity")).toBe(1024);
+    expect(accountsFromPrefs(prefs)).toEqual([
+      { id: "account1", name: "Arbeit", type: "imap", host: "imap.example.org", emails: ["test@example.org"] },
+      { id: "account2", name: "Lokale Ordner", type: "Lokale Ordner", host: undefined, emails: [] },
+    ]);
+  });
+
+  it("baut sichere mailto-Links und lehnt Einschleusung ab", () => {
+    expect(mailtoUrl({ to: ["a@b.de"], subject: "Grüße & mehr", body: "Zeile 1\nZeile 2" }))
+      .toBe("mailto:a%40b.de?subject=Gr%C3%BC%C3%9Fe%20%26%20mehr&body=Zeile%201%0AZeile%202");
+    expect(() => mailtoUrl({ to: ["a@b.de?bcc=evil@x.de"] })).toThrow(/Ungültige Adresse/);
+    expect(() => mailtoUrl({ to: ["a@b.de,c@d.de"] })).toThrow(/Ungültige Adresse/);
+  });
+});

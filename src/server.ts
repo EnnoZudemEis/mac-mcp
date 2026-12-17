@@ -26,6 +26,7 @@ import { registerSafari } from "./tools/safari.js";
 import { registerScreen } from "./tools/screen.js";
 import { registerSearch } from "./tools/search.js";
 import { registerSystem } from "./tools/system.js";
+import { registerThunderbird } from "./tools/thunderbird.js";
 import { registerVoice } from "./tools/voice.js";
 import { registerWeather } from "./tools/weather.js";
 
@@ -44,6 +45,7 @@ const MODULES = {
   safari: registerSafari,
   chrome: registerChrome,
   firefox: registerFirefox,
+  thunderbird: registerThunderbird,
   screen: registerScreen,
   search: registerSearch,
   system: registerSystem,

@@ -60,7 +60,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 | `MAC_MCP_RATE_LIMIT_WRITE=200/10`, `MAC_MCP_RATE_LIMIT_DESTRUCTIVE=30/10` | Höchstens so viele schreibende bzw. destruktive Aktionen pro Sitzung in so vielen Minuten (`0` = aus) |
 | `MAC_MCP_MAX_OUTPUT=150000` | Längere Tool-Ergebnisse werden gekürzt (Zeichen), mit Hinweis zum Filtern |
 | `MAC_MCP_HTTP_PORT=47300`, `MAC_MCP_HTTP_TOKEN=…` | Statt stdio Streamable HTTP auf `127.0.0.1:<port>/mcp` mit Bearer-Token (mind. 24 Zeichen). In der App: Einstellungen › HTTP-Zugang |
-| `MAC_MCP_MODULES=mail,notes` | Nur diese Module laden (`brief, mail, messages, reminders, notes, calendar, contacts, files, office, photos, safari, chrome, firefox, maps, screen, search, system, voice`, dazu ausdrücklich `weather`) |
+| `MAC_MCP_MODULES=mail,notes` | Nur diese Module laden (`brief, mail, messages, reminders, notes, calendar, contacts, files, office, photos, safari, chrome, firefox, thunderbird, maps, screen, search, system, voice`, dazu ausdrücklich `weather`) |
 | `MAC_MCP_ROOTS=~/Documents:~/Desktop` | Erlaubte Verzeichnisse für Datei-Tools (Standard: Home). `.ssh`, `.gnupg`, `.aws`, Schlüsselbund und Cookies sind immer gesperrt |
 | `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR` | Pfade zu Helfer und JXA-Skripten (setzt die App) |
 
@@ -69,6 +69,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 
 - **Überblick:** daily_brief (Termine, fällige/überfällige Erinnerungen, ungelesene Mails und iMessages, verpasste Anrufe, mit Bereich Karten „wann muss ich los?“), weekly_brief (Woche mit belegter und freier Zeit, Erinnerungen; Rückblick mit week=last)
 - **Mail:** list_email_accounts, list_email_folders, list_emails, read_email, search_emails, get_email_thread, save_attachment, create_draft, send_email, reply_email, forward_email, move_email, delete_email, create_email_folder, mark_email_read, flag_email, list_mail_rules, create_mail_rule, delete_mail_rule (Regeln: verschieben, kopieren, markieren; kein Weiterleiten)
+- **Thunderbird:** thunderbird_list_accounts, thunderbird_list_folders, thunderbird_list_emails, thunderbird_search_emails, thunderbird_read_email, thunderbird_search_contacts, thunderbird_compose (öffnet nur das Fenster, senden tut der Nutzer)
 - **iMessage/SMS:** list_message_chats, read_messages, search_messages, send_message, get_message_attachment (Bilder direkt an Claude), save_message_attachment, list_calls (Anrufliste, verpasste Anrufe)
 - **Erinnerungen:** list_reminder_lists, list_reminders, create_reminder, update_reminder, complete_reminder, delete_reminder, create_reminder_list (Wiederholungen über `repeat`)
 - **Notizen:** list_note_folders, list_notes, read_note, search_notes, create_note, update_note, delete_note, create_note_folder, move_note

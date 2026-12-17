@@ -21,6 +21,7 @@ Ein Klick auf „Erlauben“ löst den macOS-Dialog aus. Bei bereits abgelehnten
 | Spracherkennung (optional) | Speech-Framework, nur auf dem Gerät | Datenschutz & Sicherheit › Spracherkennung › Mac MCP; Sprache unter Tastatur › Diktat hinzufügen |
 | Pages, Numbers, Keynote (optional) | Apple Events | Datenschutz & Sicherheit › Automation › Mac MCP › Pages/Numbers/Keynote (macOS fragt beim ersten Zugriff) |
 | Chrome-Tabs (optional) | Apple Events | Datenschutz & Sicherheit › Automation › Mac MCP › Google Chrome (Verlauf und Lesezeichen brauchen keine Freigabe) |
+| Thunderbird (optional) | Suchindex und Adressbuch, nur lesend; in Thunderbird „Globale Suche und Indexierung“ einschalten | keine Freigabe nötig |
 | Firefox (optional) | Profildateien, nur lesend | keine Freigabe nötig |
 | Safari-Tabs (optional) | Apple Events | Datenschutz & Sicherheit › Automation › Mac MCP › Safari |
 | iMessage senden (optional) | Apple Events | Automation › Mac MCP › Nachrichten |

@@ -2185,6 +2185,131 @@ func firefoxAction(_ action: String, _ a: Obj) throws -> Any {
   }
 }
 
+// MARK: - Thunderbird (nur lesend über Kopien von Suchindex und Adressbuch)
+
+let thunderbirdBase = homeDir + "/Library/Thunderbird"
+
+/// Profilordner: ausdrücklich angegeben (Ordnername), sonst Default aus installs.ini bzw. profiles.ini.
+func thunderbirdProfile(_ wanted: String?) throws -> String {
+  guard FileManager.default.fileExists(atPath: thunderbirdBase) else { throw HelperError("Thunderbird ist auf diesem Mac nicht eingerichtet.") }
+  if let w = wanted, !w.isEmpty {
+    let p = w.hasPrefix("/") ? w : thunderbirdBase + "/Profiles/" + w
+    guard FileManager.default.fileExists(atPath: p) else { throw HelperError("Thunderbird-Profil nicht gefunden: \(w)") }
+    return p
+  }
+  for ini in ["/installs.ini", "/profiles.ini"] {
+    guard let text = try? String(contentsOfFile: thunderbirdBase + ini, encoding: .utf8) else { continue }
+    if let line = text.split(separator: "\n").first(where: { $0.hasPrefix("Default=") && $0.contains("/") }) {
+      let rel = String(line.dropFirst("Default=".count))
+      let p = rel.hasPrefix("/") ? rel : thunderbirdBase + "/" + rel
+      if FileManager.default.fileExists(atPath: p) { return p }
+    }
+  }
+  throw HelperError("Kein Thunderbird-Profil gefunden.")
+}
+
+func thunderbirdAction(_ action: String, _ a: Obj) throws -> Any {
+  let profile = try thunderbirdProfile(a.str("profile"))
+  let limit = a.int("limit") ?? 25
+  let indexPath = profile + "/global-messages-db.sqlite"
+  let emptyHint = "Der Thunderbird-Suchindex ist leer. In Thunderbird › Einstellungen › Allgemein „Globale Suche und Indexierung“ einschalten und warten, bis Thunderbird indexiert hat."
+  /// Zeile aus messages + Text (Gloda: Datum in Mikrosekunden seit 1970).
+  let select = """
+    SELECT m.id, m.date, IFNULL(t.c1subject, ''), IFNULL(t.c3author, ''), IFNULL(t.c4recipients, ''), IFNULL(f.name, ''),
+           IFNULL(t.c2attachmentNames, ''), IFNULL(t.c0body, ''), IFNULL(f.folderURI, '')
+    FROM messages m LEFT JOIN messagesText_content t ON t.docid = m.id LEFT JOIN folderLocations f ON f.id = m.folderID
+    """
+  func row(_ st: OpaquePointer, full: Bool) -> Obj {
+    let body = colText(st, 7) ?? ""
+    var o: Obj = ["id": colInt(st, 0), "date": out(Date(timeIntervalSince1970: Double(colInt(st, 1)) / 1_000_000)),
+                  "subject": colText(st, 2) ?? "", "from": colText(st, 3) ?? "", "to": colText(st, 4) ?? "", "folder": colText(st, 5) ?? ""]
+    let att = colText(st, 6) ?? ""
+    if !att.isEmpty { o["attachments"] = att.split(separator: "\n").map(String.init) }
+    if full {
+      o["body"] = String(body.prefix(100_000))
+      o["account"] = (URL(string: colText(st, 8) ?? "")?.host).map { $0 } ?? ""
+    } else {
+      o["preview"] = truncate(body.replacingOccurrences(of: "\n", with: " "), 200)
+    }
+    return o
+  }
+
+  switch action {
+  case "list", "search":
+    var rows: [Obj] = []
+    var total = 0
+    try withSnapshot(indexPath, probeTable: "messages", what: "Thunderbird-Suchindex") { db in
+      try db.query("SELECT COUNT(*) FROM messages WHERE deleted = 0") { st in total = Int(colInt(st, 0)) }
+      var conds = ["m.deleted = 0"]
+      var params: [Any] = []
+      if let since = a.str("since") { conds.append("m.date >= ?"); params.append(Int64(try parseDate(since).0.timeIntervalSince1970 * 1_000_000)) }
+      if let folder = a.str("folder"), !folder.isEmpty { conds.append("LOWER(f.name) = LOWER(?)"); params.append(folder) }
+      if action == "search" {
+        guard let q = a.str("query")?.lowercased(), q.count >= 2 else { throw HelperError("Suchtext fehlt (mindestens 2 Zeichen).") }
+        let like = "%" + q + "%"
+        let field = a.str("field") ?? "any"
+        let cols = field == "subject" ? ["t.c1subject"] : field == "from" ? ["t.c3author"] : field == "to" ? ["t.c4recipients"]
+          : field == "body" ? ["t.c0body"] : ["t.c1subject", "t.c3author", "t.c4recipients", "t.c0body", "t.c2attachmentNames"]
+        conds.append("(" + cols.map { "LOWER(IFNULL(\($0), '')) LIKE ?" }.joined(separator: " OR ") + ")")
+        params += Array(repeating: like, count: cols.count)
+      }
+      params.append(limit)
+      try db.query(select + " WHERE " + conds.joined(separator: " AND ") + " ORDER BY m.date DESC LIMIT ?", params) { st in
+        rows.append(row(st, full: false))
+      }
+    }
+    if total == 0 { return ["count": 0, "messages": [] as [Obj], "note": emptyHint] as Obj }
+    return ["count": rows.count, "indexed_total": total, "messages": rows] as Obj
+
+  case "read":
+    guard let id = a.int("id") else { throw HelperError("id fehlt") }
+    var hit: Obj?
+    try withSnapshot(indexPath, probeTable: "messages", what: "Thunderbird-Suchindex") { db in
+      try db.query(select + " WHERE m.id = ?", [id]) { st in hit = row(st, full: true) }
+    }
+    guard let h = hit else { throw HelperError("Mail nicht gefunden: \(id)") }
+    return h
+
+  case "folders":
+    var rows: [Obj] = []
+    try withSnapshot(indexPath, probeTable: "folderLocations", what: "Thunderbird-Suchindex") { db in
+      try db.query("""
+        SELECT f.name, f.folderURI, (SELECT COUNT(*) FROM messages m WHERE m.folderID = f.id AND m.deleted = 0) FROM folderLocations f ORDER BY f.folderURI
+        """) { st in
+        let uri = colText(st, 1) ?? ""
+        rows.append(["name": colText(st, 0) ?? "", "account": URL(string: uri)?.host ?? "", "indexed": colInt(st, 2)])
+      }
+    }
+    return rows
+
+  case "contacts":
+    guard let q = a.str("query")?.lowercased(), !q.isEmpty else { throw HelperError("query fehlt") }
+    var cards: [String: Obj] = [:]
+    let wanted = ["DisplayName": "name", "FirstName": "first", "LastName": "last", "PrimaryEmail": "email", "SecondEmail": "email2",
+                  "CellularNumber": "mobile", "WorkPhone": "work_phone", "HomePhone": "home_phone", "Company": "company"]
+    for book in ["abook.sqlite", "history.sqlite"] where FileManager.default.fileExists(atPath: profile + "/" + book) {
+      try withSnapshot(profile + "/" + book, probeTable: "properties", what: "Thunderbird-Adressbuch") { db in
+        try db.query("SELECT card, name, value FROM properties") { st in
+          guard let card = colText(st, 0), let name = colText(st, 1), let key = wanted[name], let value = colText(st, 2), !value.isEmpty else { return }
+          var c = cards[book + card] ?? ["book": book == "abook.sqlite" ? "Persönliches Adressbuch" : "Gesammelte Adressen"]
+          c[key] = value
+          cards[book + card] = c
+        }
+      }
+    }
+    let hits = cards.values.filter { c in c.values.contains { ($0 as? String ?? "").lowercased().contains(q) } }
+      .map { c -> Obj in
+        var o = c
+        if o["name"] == nil { o["name"] = [c["first"], c["last"]].compactMap { $0 as? String }.joined(separator: " ") }
+        o.removeValue(forKey: "first"); o.removeValue(forKey: "last")
+        return o
+      }
+    return ["count": hits.count, "contacts": Array(hits.prefix(limit))] as Obj
+
+  default: throw HelperError("Unbekannte Aktion: thunderbird.\(action)")
+  }
+}
+
 let argv = CommandLine.arguments
 guard argv.count >= 2 else { fail("Aufruf: mac-mcp-helper <bereich.aktion> '<json>'") }
 let parts = argv[1].split(separator: ".", maxSplits: 1).map(String.init)
@@ -2215,6 +2340,7 @@ do {
   case "semantic": result = try semanticAction(parts[1], args)
   case "chromium": result = try chromiumAction(parts[1], args)
   case "firefox": result = try firefoxAction(parts[1], args)
+  case "thunderbird": result = try thunderbirdAction(parts[1], args)
   default: fail("Unbekannter Bereich: \(parts[0])")
   }
   let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])

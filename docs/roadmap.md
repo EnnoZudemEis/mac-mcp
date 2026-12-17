@@ -82,6 +82,12 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 | ~~Transport~~ ✓ | Streamable HTTP auf 127.0.0.1 mit Bearer-Token (Token im Schlüsselbund, App startet den Server) |
 | ~~Telefon~~ ✓ | Anrufliste `list_calls`, verpasste Anrufe im Tagesüberblick |
 
+## Browser und Thunderbird (umgesetzt)
+
+Chrome samt Edge/Brave/Vivaldi/Arc (Tabs, Verlauf, Lesezeichen, Profile), Firefox (Tabs aus der Sitzungssicherung, Verlauf,
+Lesezeichen), Thunderbird (Konten, Ordner, Mails über den Suchindex, Kontakte, Verfassen-Fenster). Offen: Thunderbird-Kalender,
+Mails außerhalb des Suchindex (mbox direkt lesen).
+
 ## Stufe 5: Cloud-Dienste (je eigener API-Zugang nötig)
 
 Umgesetzt: **Todoist** (API v1) und **Notion** mit persönlichem Token; **Microsoft 365, Google, Slack** mit Anmeldung im Browser

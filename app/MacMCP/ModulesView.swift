@@ -8,6 +8,7 @@ struct ModulesView: View {
   static let modules: [(id: String, label: String)] = [
     ("brief", "Tagesüberblick"),
     ("mail", "Mail"),
+    ("thunderbird", "Thunderbird"),
     ("messages", "Nachrichten (iMessage)"),
     ("calendar", "Kalender"),
     ("reminders", "Erinnerungen"),
