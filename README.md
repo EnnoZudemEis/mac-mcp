@@ -59,12 +59,12 @@ Im Entwicklungsmodus per Umgebungsvariable:
 | `MAC_MCP_WRITE_CALENDARS`, `MAC_MCP_WRITE_REMINDER_LISTS` | Kommagetrennte Kalender- bzw. Listen-IDs, in denen geschrieben werden darf (fehlt = alle) |
 | `MAC_MCP_RATE_LIMIT_WRITE=200/10`, `MAC_MCP_RATE_LIMIT_DESTRUCTIVE=30/10` | Höchstens so viele schreibende bzw. destruktive Aktionen pro Sitzung in so vielen Minuten (`0` = aus) |
 | `MAC_MCP_MAX_OUTPUT=150000` | Längere Tool-Ergebnisse werden gekürzt (Zeichen), mit Hinweis zum Filtern |
-| `MAC_MCP_MODULES=mail,notes` | Nur diese Module laden (`brief, mail, messages, reminders, notes, calendar, contacts, files, office, photos, safari, maps, screen, system, voice`) |
+| `MAC_MCP_MODULES=mail,notes` | Nur diese Module laden (`brief, mail, messages, reminders, notes, calendar, contacts, files, office, photos, safari, maps, screen, system, voice`, dazu ausdrücklich `weather`) |
 | `MAC_MCP_ROOTS=~/Documents:~/Desktop` | Erlaubte Verzeichnisse für Datei-Tools (Standard: Home). `.ssh`, `.gnupg`, `.aws`, Schlüsselbund und Cookies sind immer gesperrt |
 | `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR` | Pfade zu Helfer und JXA-Skripten (setzt die App) |
 
 
-## Tools (112)
+## Tools (113)
 
 - **Überblick:** daily_brief (Termine, fällige/überfällige Erinnerungen, ungelesene Mails und iMessages, verpasste Anrufe, mit Bereich Karten „wann muss ich los?“), weekly_brief (Woche mit belegter und freier Zeit, Erinnerungen; Rückblick mit week=last)
 - **Mail:** list_email_accounts, list_email_folders, list_emails, read_email, search_emails, get_email_thread, save_attachment, create_draft, send_email, reply_email, forward_email, move_email, delete_email, create_email_folder, mark_email_read, flag_email, list_mail_rules, create_mail_rule, delete_mail_rule (Regeln: verschieben, kopieren, markieren; kein Weiterleiten)
@@ -77,6 +77,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 - **Office:** word_create, word_append, excel_create, excel_read, excel_write_cell, ppt_read, ppt_create, iwork_read, iwork_export, iwork_replace_text (file_read liest auch .pptx, .numbers, .key)
 - **Sprachmemos:** list_voice_memos, transcribe_voice_memo, transcribe_audio (Spracherkennung auf dem Gerät)
 - **Karten:** maps_search (Orte, Geschäfte, Adressen, auch in der Nähe), maps_route (Auto, zu Fuß, Fahrrad, ÖPNV; zuhause/arbeit aus der eigenen Kontaktkarte). Suchbegriffe, Start und Ziel gehen wie bei der Karten-App an Apple
+- **Wetter (standardmäßig aus):** get_weather über Open-Meteo, der einzige Dienst außerhalb von Apple; in der App unter Bereiche einschalten
 - **Safari (nur lesend):** safari_list_tabs, safari_history, safari_bookmarks, safari_reading_list
 - **Fotos:** list_photo_albums, search_photos (Zeitraum, Album, Favoriten, Typ, Ort), get_photo (Bild geht direkt an Claude), export_photo
 - **Bildschirm:** list_windows, screenshot_capture (Bild geht direkt an Claude), window_focus, window_set_frame (Hälften, maximieren, Position)

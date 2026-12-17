@@ -19,6 +19,7 @@ import { registerSafari } from "./tools/safari.js";
 import { registerScreen } from "./tools/screen.js";
 import { registerSystem } from "./tools/system.js";
 import { registerVoice } from "./tools/voice.js";
+import { registerWeather } from "./tools/weather.js";
 
 const MODULES = {
   brief: registerBrief,
@@ -36,7 +37,11 @@ const MODULES = {
   screen: registerScreen,
   system: registerSystem,
   voice: registerVoice,
+  weather: registerWeather,
 } as const;
+
+/** Bereiche, die nur geladen werden, wenn MAC_MCP_MODULES sie ausdrücklich nennt (Dienste außerhalb von Apple). */
+export const DEFAULT_OFF = new Set(["weather"]);
 
 const list = (v?: string) => v?.split(",").map((s) => s.trim()).filter(Boolean);
 
@@ -68,7 +73,7 @@ export function createServer(env: NodeJS.ProcessEnv = process.env): McpServer {
   };
   const enabled = list(env.MAC_MCP_MODULES);
   ctx.modules = enabled;
-  const isEnabled = (name: string) => !enabled || enabled.includes(name);
+  const isEnabled = (name: string) => (enabled ? enabled.includes(name) : !DEFAULT_OFF.has(name));
   for (const [name, register] of Object.entries(MODULES)) {
     if (isEnabled(name)) register({ ...ctx, module: name });
   }

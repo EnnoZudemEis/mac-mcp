@@ -13,7 +13,8 @@ Diese Regeln gelten für jede Änderung.
 - **Gefährliche Aktionen markiert:** `destructiveHint` für Senden, Löschen, Überschreiben und Kurzbefehle ausführen.
   Clients wie Claude Code fragen dann nach. `MAC_MCP_READONLY=1` entfernt alle schreibenden Tools.
 - **Netzwerk:** Mac MCP ruft keine Dienste Dritter auf. Ausnahme ist der Bereich Karten: MapKit schickt Suchbegriffe, Start und Ziel
-  wie die Karten-App an Apple. Wer das nicht möchte, schaltet „Karten“ im Tool-Profil ab.
+  wie die Karten-App an Apple. Wer das nicht möchte, schaltet „Karten“ im Tool-Profil ab. Der Bereich Wetter fragt Open-Meteo
+  (Ortsname bzw. Koordinaten) und ist deshalb standardmäßig aus; er wird nur geladen, wenn er ausdrücklich eingeschaltet ist.
 - **Mail-Regeln:** `create_mail_rule` kann nur verschieben, kopieren und markieren. Weiterleiten, Umleiten, automatische Antworten,
   Löschen und Skripte sind bewusst nicht möglich, damit eine präparierte Mail keine dauerhafte Ausleitung einrichten kann.
 - **Rate-Limits:** Pro Sitzung höchstens 30 destruktive Aktionen (Senden, Löschen, Überschreiben) und 200 Änderungen in 10 Minuten

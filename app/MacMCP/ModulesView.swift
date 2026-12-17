@@ -20,7 +20,12 @@ struct ModulesView: View {
     ("maps", "Karten (fragt Apple-Server ab)"),
     ("voice", "Sprachmemos und Transkription"),
     ("screen", "Bildschirmfotos und Fenster"),
+    ("weather", "Wetter (Open-Meteo, Internet; standardmäßig aus)"),
   ]
+
+  /// Nur auf ausdrücklichen Wunsch: fragen Dienste außerhalb von Apple an.
+  static let defaultOff: Set<String> = ["weather"]
+  static var defaultOn: Set<String> { Set(modules.map(\.id)).subtracting(defaultOff) }
 
   static let presets: [(label: String, modules: [String]?)] = [
     ("Alle", nil),
@@ -41,11 +46,11 @@ struct ModulesView: View {
       }
       ForEach(Self.modules, id: \.id) { m in
         Toggle(m.label, isOn: Binding(
-          get: { state.enabledModules?.contains(m.id) ?? true },
+          get: { state.enabledModules?.contains(m.id) ?? !Self.defaultOff.contains(m.id) },
           set: { on in
-            var set = state.enabledModules ?? Set(Self.modules.map(\.id))
+            var set = state.enabledModules ?? Self.defaultOn
             if on { set.insert(m.id) } else { set.remove(m.id) }
-            state.setEnabledModules(set.count == Self.modules.count ? nil : set)
+            state.setEnabledModules(set == Self.defaultOn ? nil : set)
           }))
       }
       Text("System (Datum, Diagnose, Rückgängig, Kurzbefehle, Musik) ist immer geladen. Weniger Bereiche heißt weniger Tools im Kontext von Claude. Gilt für neue Verbindungen, also nach einem Neustart des Clients.")

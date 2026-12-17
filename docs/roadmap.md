@@ -71,7 +71,7 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 | ~~iMessage~~ ✓ | Anhänge: Bilder an Claude (`get_message_attachment`), alle Anhänge speichern |
 | ~~Karten~~ ✓ | Route, Fahrzeit (auch ÖPNV), Ort suchen über MapKit; eigener Bereich, da Anfragen an Apple gehen |
 | ~~Fenster~~ ✓ | Fenster nach vorne holen, anordnen, Größe ändern (Bedienungshilfen-API) |
-| Wetter | `get_weather`; WeatherKit braucht ein Entitlement, Open-Meteo wäre ein externer Aufruf (bewusst entscheiden) |
+| ~~Wetter~~ ✓ | `get_weather` über Open-Meteo; eigener Bereich, standardmäßig aus |
 | ~~Mail~~ ✓ | Regeln anlegen, anzeigen, löschen (ohne Weiterleiten, Auto-Antwort, Löschen, Skripte) |
 | Erinnerungen | Tags und Unteraufgaben, sobald Apple sie in EventKit anbietet |
 | ~~Sicherheit~~ ✓ | Not-Aus („Alle Schreibzugriffe stoppen“), Rate-Limits pro Sitzung |

@@ -190,3 +190,15 @@ describe("Zu große Abfragen", () => {
     expect(() => checkRange("2020-01-01", "2026-12-31", 366, "list_calendar_events")).toThrow(/Zeitraum zu lang für list_calendar_events.*höchstens 366/);
   });
 });
+
+import { weatherText } from "../src/tools/weather.js";
+
+describe("Wetter", () => {
+  it("ist standardmäßig aus und nur ausdrücklich ladbar", async () => {
+    const off = await connect({});
+    expect((await off.listTools()).tools.some((t) => t.name === "get_weather")).toBe(false);
+    const on = await connect({ MAC_MCP_MODULES: "weather" });
+    expect((await on.listTools()).tools.map((t) => t.name)).toEqual(["get_weather"]);
+    expect(weatherText(61)).toBe("leichter Regen");
+  });
+});
