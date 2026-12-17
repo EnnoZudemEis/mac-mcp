@@ -1119,8 +1119,70 @@ func photosAction(_ action: String, _ a: Obj) throws -> Any {
 
 // MARK: - System
 
+/// Stand einer Freigabe, ohne nachzufragen.
+func permissionStatus() -> Obj {
+  func ek(_ t: EKEntityType) -> String {
+    switch EKEventStore.authorizationStatus(for: t) {
+    case .fullAccess: return "erteilt"
+    case .writeOnly: return "nur schreiben (voller Zugriff nötig)"
+    case .notDetermined: return "noch nicht gefragt"
+    default: return "verweigert"
+    }
+  }
+  func automation(_ bundleID: String) -> String {
+    guard NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil else { return "App nicht installiert" }
+    guard let desc = NSAppleEventDescriptor(bundleIdentifier: bundleID).aeDesc else { return "unbekannt" }
+    switch AEDeterminePermissionToAutomateTarget(desc, typeWildCard, typeWildCard, false) {
+    case noErr: return "erteilt"
+    case OSStatus(errAEEventNotPermitted): return "verweigert"
+    case OSStatus(errAEEventWouldRequireUserConsent): return "noch nicht gefragt"
+    case OSStatus(procNotFound): return "unbekannt (App läuft nicht)"
+    case let st: return "unbekannt (\(st))"
+    }
+  }
+  let contacts: String = {
+    switch CNContactStore.authorizationStatus(for: .contacts) {
+    case .authorized: return "erteilt"
+    case .notDetermined: return "noch nicht gefragt"
+    case .denied, .restricted: return "verweigert"
+    default: return "eingeschränkt"
+    }
+  }()
+  let photos: String = {
+    switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
+    case .authorized: return "erteilt"
+    case .limited: return "nur ausgewählte Fotos"
+    case .notDetermined: return "noch nicht gefragt"
+    default: return "verweigert"
+    }
+  }()
+  let speech: String = {
+    switch SFSpeechRecognizer.authorizationStatus() {
+    case .authorized: return "erteilt"
+    case .notDetermined: return "noch nicht gefragt"
+    default: return "verweigert"
+    }
+  }()
+  let fullDisk = [homeDir + "/Library/Messages/chat.db", homeDir + "/Library/Safari/Bookmarks.plist"]
+    .contains { FileHandle(forReadingAtPath: $0) != nil } ? "erteilt" : "fehlt (oder Nachrichten/Safari nicht eingerichtet)"
+  return [
+    "calendar": ek(.event), "reminders": ek(.reminder), "contacts": contacts, "photos": photos,
+    "speech_recognition": speech, "full_disk_access": fullDisk,
+    "screen_recording": CGPreflightScreenCaptureAccess() ? "erteilt" : "fehlt",
+    "automation": [
+      "Mail": automation("com.apple.mail"), "Notizen": automation("com.apple.Notes"),
+      "Kontakte": automation("com.apple.AddressBook"), "Nachrichten": automation("com.apple.MobileSMS"),
+      "Musik": automation("com.apple.Music"), "Safari": automation("com.apple.Safari"),
+      "Pages": automation("com.apple.iWork.Pages"), "Numbers": automation("com.apple.iWork.Numbers"),
+      "Keynote": automation("com.apple.iWork.Keynote"),
+    ] as Obj,
+  ]
+}
+
 func systemAction(_ action: String, _ a: Obj) throws -> Any {
   switch action {
+  case "permissions":
+    return permissionStatus()
   case "screen_access":
     return ["granted": CGPreflightScreenCaptureAccess()] as Obj
   case "windows":

@@ -33,7 +33,7 @@ die Erfahrungen aus den ersten Tests. Reihenfolge = Priorität.
 - ~~2.8 Office~~ → `word_create`, `excel_create`, `excel_read`, `file_read` liest `.xlsx`
 - Einrichtungsfenster: optionale Freigaben (Festplattenvollzugriff, Nachrichten, Bildschirmaufnahme, Musik)
 
-## Stufe 3: geplant für 0.5.0
+## Stufe 3: erledigt in 0.5.0
 
 Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCPs, orchard-mcp).
 
@@ -47,7 +47,7 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 | ~~3.6~~ ✓ | **Bestätigungsdialog** in der App vor Senden und Löschen (Timeout, „immer erlauben“ pro Tool) | Menüleisten-App über den Socket; stärkster Schutz gegen Prompt-Injection aus Mails |
 | ~~3.7~~ ✓ | **MCP-Prompts und -Resources** (z. B. Prompt „Posteingang triagieren“, Resource „heute“) | `server.ts`, bisher keine registriert |
 
-## Stufe 4: geplant für 0.6.0
+## Stufe 4: erledigt in 0.6.0
 
 | # | Feature | Umsetzung |
 |---|---|---|
@@ -64,7 +64,7 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 | Thema | Idee |
 |---|---|
 | Überblick | Wochenüberblick, Kommunikations-Triage (`brief.ts` erweitern) |
-| Diagnose | Tool für Agenten, das fehlende Freigaben meldet (Status kennt die App bereits) |
+| ~~Diagnose~~ ✓ | `mac_mcp_doctor`: fehlende Freigaben mit betroffenen Tools, Einstellungen, Version |
 | Kurzbefehle | `shortcuts_view` (Details eines Kurzbefehls) |
 | Musik | Bibliothek durchsuchen, Playlists anzeigen und ergänzen |
 | Senden | Empfänger über Kontakte auflösen („schreib Anna“) bei `send_email`/`send_message` |

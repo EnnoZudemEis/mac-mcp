@@ -1,0 +1,78 @@
+import fs from "node:fs";
+import net from "node:net";
+import path from "node:path";
+import { auditPath } from "./audit.js";
+import { HELPER_PATH, runHelper } from "./helper.js";
+import { JXA_DIR } from "./jxa.js";
+import { allowedRoots } from "./paths.js";
+import type { ToolContext } from "./tool.js";
+import { VERSION } from "../version.js";
+
+/** Welche Tools hängen an welcher Freigabe, und wo wird sie erteilt. */
+const PERMISSIONS: Record<string, { label: string; tools: string; where: string }> = {
+  calendar: { label: "Kalender", tools: "list_calendar_events, find_free_time, create_calendar_event …", where: "Datenschutz & Sicherheit › Kalender › Mac MCP: Voller Zugriff" },
+  reminders: { label: "Erinnerungen", tools: "list_reminders, create_reminder …", where: "Datenschutz & Sicherheit › Erinnerungen › Mac MCP" },
+  contacts: { label: "Kontakte", tools: "search_contacts, Empfänger-Auflösung, Namen in iMessage", where: "Datenschutz & Sicherheit › Kontakte › Mac MCP" },
+  photos: { label: "Fotos", tools: "search_photos, get_photo, export_photo", where: "Datenschutz & Sicherheit › Fotos › Mac MCP: Voller Zugriff" },
+  speech_recognition: { label: "Spracherkennung", tools: "transcribe_voice_memo, transcribe_audio", where: "Datenschutz & Sicherheit › Spracherkennung › Mac MCP" },
+  full_disk_access: { label: "Festplattenvollzugriff", tools: "iMessage lesen, safari_history/bookmarks/reading_list, list_voice_memos", where: "Datenschutz & Sicherheit › Festplattenvollzugriff › Mac MCP, danach Mac MCP neu starten" },
+  screen_recording: { label: "Bildschirmaufnahme", tools: "screenshot_capture, list_windows (Fenstertitel)", where: "Datenschutz & Sicherheit › Bildschirm- & Systemaudioaufnahme › Mac MCP" },
+};
+
+function socketReachable(p: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const s = net.createConnection(p);
+    const done = (ok: boolean) => { s.destroy(); resolve(ok); };
+    s.on("connect", () => done(true));
+    s.on("error", () => done(false));
+    setTimeout(() => done(false), 1000);
+  });
+}
+
+/** Zustand von Server und Freigaben, mit konkreten Hinweisen für fehlende Freigaben. */
+export async function diagnose(ctx: ToolContext): Promise<Record<string, unknown>> {
+  const problems: string[] = [];
+  let permissions: Record<string, unknown> | null = null;
+  try {
+    permissions = await runHelper<Record<string, unknown>>("system.permissions", {}, 15_000);
+  } catch (e) {
+    problems.push(`Freigaben konnten nicht geprüft werden: ${(e as Error).message}`);
+  }
+  if (permissions) {
+    for (const [key, info] of Object.entries(PERMISSIONS)) {
+      const state = String(permissions[key] ?? "");
+      if (state && state !== "erteilt") problems.push(`${info.label}: ${state}. Betrifft ${info.tools}. Erteilen: Systemeinstellungen › ${info.where}.`);
+    }
+    for (const [app, state] of Object.entries((permissions.automation ?? {}) as Record<string, string>)) {
+      if (state === "verweigert") {
+        problems.push(`Automation für ${app}: verweigert. Erteilen: Systemeinstellungen › Datenschutz & Sicherheit › Automation › Mac MCP › ${app}.`);
+      }
+    }
+  }
+  const confirm = ctx.confirmSocket ? await socketReachable(ctx.confirmSocket) : null;
+  if (ctx.confirmSocket && !confirm) problems.push("Die Mac-MCP-App antwortet nicht auf Bestätigungsanfragen; Senden und Löschen werden deshalb abgelehnt.");
+  const files = {
+    helper: fs.existsSync(HELPER_PATH),
+    jxa: fs.existsSync(path.join(JXA_DIR, "mail.js")),
+  };
+  if (!files.helper) problems.push(`Helfer fehlt: ${HELPER_PATH}`);
+  if (!files.jxa) problems.push(`JXA-Skripte fehlen: ${JXA_DIR}`);
+  return {
+    version: VERSION,
+    node: process.version,
+    status: problems.length ? "Probleme gefunden" : "alles in Ordnung",
+    problems,
+    configuration: {
+      modules: ctx.modules ?? "alle",
+      read_only: ctx.readonly,
+      read_only_modules: ctx.readonlyModules ?? [],
+      write_calendars: process.env.MAC_MCP_WRITE_CALENDARS ? "eingeschränkt" : "alle",
+      write_reminder_lists: process.env.MAC_MCP_WRITE_REMINDER_LISTS ? "eingeschränkt" : "alle",
+      confirmation_dialog: ctx.confirmSocket ? (confirm ? "aktiv (App erreichbar)" : "App nicht erreichbar") : "aus (Entwicklungsmodus)",
+      file_roots: allowedRoots(),
+      audit_log: auditPath(),
+    },
+    permissions,
+    files,
+  };
+}

@@ -60,6 +60,7 @@ export function createServer(env: NodeJS.ProcessEnv = process.env): McpServer {
     readonlyModules: list(env.MAC_MCP_READONLY_MODULES),
   };
   const enabled = list(env.MAC_MCP_MODULES);
+  ctx.modules = enabled;
   const isEnabled = (name: string) => !enabled || enabled.includes(name);
   for (const [name, register] of Object.entries(MODULES)) {
     if (isEnabled(name)) register({ ...ctx, module: name });

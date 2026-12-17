@@ -13,6 +13,8 @@ export interface ToolContext {
   module?: string;
   /** Bereiche, in denen nur lesende Tools angeboten werden (MAC_MCP_READONLY_MODULES). */
   readonlyModules?: string[];
+  /** Geladene Module (MAC_MCP_MODULES); fehlt = alle. */
+  modules?: string[];
 }
 
 /** Zusätzlicher Parameter jedes destruktiven Tools: zeigt, was passieren würde, ohne es auszuführen. */

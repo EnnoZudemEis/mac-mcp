@@ -5,6 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { z } from "zod";
 import { auditPath, readAudit } from "../lib/audit.js";
+import { diagnose } from "../lib/doctor.js";
 import { findUndoable, presentAudit, runUndo, UNDO_MODULE } from "../lib/undo.js";
 import { runJxa } from "../lib/jxa.js";
 import { defineTool, type ToolContext } from "../lib/tool.js";
@@ -180,6 +181,15 @@ export function registerSystem(ctx: ToolContext): void {
       entries: presentAudit(readAudit(a.limit ?? 50, a.tool), readAudit(5000)),
       hint: "Einträge mit „undo“ lassen sich mit undo_action (id) zurücknehmen.",
     }),
+  });
+
+  defineTool(ctx, {
+    name: "mac_mcp_doctor",
+    description:
+      "Prüft Mac MCP selbst: fehlende macOS-Freigaben (mit betroffenen Tools und Ort in den Systemeinstellungen), Einstellungen " +
+      "(nur lesen, gesperrte Bereiche, Bestätigungsdialog), Version. Aufrufen, wenn ein Tool mit Freigabe- oder Zugriffsfehler scheitert.",
+    kind: "read",
+    handler: async () => diagnose(ctx),
   });
 
   defineTool(ctx, {
