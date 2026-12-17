@@ -52,28 +52,65 @@ function run(argv) {
     },
 
     replace(a) {
-      if (appName === "Pages") throw new Error("Suchen und Ersetzen ist für Pages noch nicht verfügbar.");
       const find = String(a.find);
       if (!find) throw new Error("Suchtext fehlt");
       const repl = String(a.replace === undefined ? "" : a.replace);
       const o = openDoc(a.path);
       const changes = [];
+      /** Zellwerte einer Tabelle ersetzen (Formeln bleiben unberührt). */
+      function replaceInTable(table, sheetName) {
+        const cells = table.cells();
+        const values = table.cells.value();
+        for (let i = 0; i < values.length; i++) {
+          const v = values[i];
+          if (typeof v !== "string" || v.indexOf(find) < 0) continue;
+          let f = null;
+          try { f = cells[i].formula(); } catch (e) {}
+          if (f) continue; // Formeln nicht anfassen
+          cells[i].value = v.split(find).join(repl);
+          const c = { table: table.name(), cell: cells[i].name(), before: v.slice(0, 120) };
+          if (sheetName) c.sheet = sheetName;
+          changes.push(c);
+        }
+      }
       try {
-        if (appName === "Numbers") {
+        if (appName === "Pages") {
+          // Fließtext: Zeichen für Zeichen ersetzen, damit die Formatierung drumherum erhalten bleibt.
+          // Pages zählt Zeichen als Unicode-Codepunkte, JavaScript in UTF-16-Einheiten → umrechnen.
+          let body = null;
+          try { body = o.doc.bodyText; body(); } catch (e) { body = null; } // Layout-Dokumente haben keinen Fließtext
+          if (body) {
+            const text = body();
+            const findLen = Array.from(find).length;
+            const hits = [];
+            for (let i = text.indexOf(find); i >= 0; i = text.indexOf(find, i + find.length)) hits.push(i);
+            if (hits.length > 500) throw new Error(hits.length + " Treffer im Fließtext: bitte genauer suchen (höchstens 500).");
+            for (let h = hits.length - 1; h >= 0; h--) {
+              const cp = Array.from(text.slice(0, hits[h])).length;
+              for (let k = cp + findLen - 1; k > cp; k--) app.delete(body.characters[k]);
+              if (repl) body.characters[cp].set(repl);
+              else app.delete(body.characters[cp]);
+              const start = text.lastIndexOf("\n", hits[h] - 1) + 1;
+              const end = text.indexOf("\n", hits[h] + find.length);
+              const line = text.slice(start, end < 0 ? text.length : end);
+              changes.unshift({ body: true, paragraph: text.slice(0, hits[h]).split("\n").length, before: line.slice(0, 120) });
+            }
+          }
+          // Formen samt Textfeldern (in Pages enthält shapes() auch die text items; Text wird als Ganzes gesetzt, wie bei Keynote)
+          // und Tabellen (wie bei Numbers)
+          o.doc.shapes().forEach(function (item) {
+            let t;
+            try { t = item.objectText(); } catch (e) { return; }
+            if (typeof t !== "string" || t.indexOf(find) < 0) return;
+            item.objectText = t.split(find).join(repl);
+            changes.push({ text_box: true, before: t.slice(0, 120) });
+          });
+          o.doc.tables().forEach(function (table) {
+            replaceInTable(table, null);
+          });
+        } else if (appName === "Numbers") {
           o.doc.sheets().forEach(function (sheet) {
-            sheet.tables().forEach(function (table) {
-              const cells = table.cells();
-              const values = table.cells.value();
-              for (let i = 0; i < values.length; i++) {
-                const v = values[i];
-                if (typeof v !== "string" || v.indexOf(find) < 0) continue;
-                let f = null;
-                try { f = cells[i].formula(); } catch (e) {}
-                if (f) continue; // Formeln nicht anfassen
-                cells[i].value = v.split(find).join(repl);
-                changes.push({ sheet: sheet.name(), table: table.name(), cell: cells[i].name(), before: v.slice(0, 120) });
-              }
-            });
+            sheet.tables().forEach(function (table) { replaceInTable(table, sheet.name()); });
           });
         } else {
           o.doc.slides().forEach(function (slide, si) {

@@ -395,11 +395,13 @@ export function registerOffice(ctx: ToolContext): void {
   defineTool(ctx, {
     name: "iwork_replace_text",
     description:
-      "Sucht und ersetzt Text in einem Numbers-Dokument (Zellwerte, Formeln bleiben unberührt) oder einer Keynote-Präsentation (Textfelder und Sprechernotizen aller Folien; " +
-      "gemischte Formatierung innerhalb eines geänderten Textfelds geht dabei verloren). Speichert das Dokument; war es schon geöffnet, wird nur geändert, nicht gespeichert.",
+      "Sucht und ersetzt Text (Groß-/Kleinschreibung beachten) in einem Pages-Dokument (Fließtext mit erhaltener Formatierung, dazu Textfelder und Tabellen), " +
+      "einem Numbers-Dokument (Zellwerte, Formeln bleiben unberührt) oder einer Keynote-Präsentation (Textfelder und Sprechernotizen aller Folien). " +
+      "In Textfeldern und auf Folien geht gemischte Formatierung innerhalb eines geänderten Felds verloren. " +
+      "Speichert das Dokument; war es schon geöffnet, wird nur geändert, nicht gespeichert.",
     kind: "destructive",
     input: {
-      path: z.string().describe(".numbers- oder .key-Datei"),
+      path: z.string().describe(".pages-, .numbers- oder .key-Datei"),
       find: z.string().min(1),
       replace: z.string().describe("Ersatztext (leer = löschen)"),
     },
