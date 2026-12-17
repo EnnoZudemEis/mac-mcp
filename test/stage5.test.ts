@@ -160,3 +160,24 @@ describe("Wann muss ich los?", () => {
     expect(isPhysicalLocation("Online")).toBe(false);
   });
 });
+
+import { describeAction } from "../src/lib/confirm.js";
+import { undoFor } from "../src/lib/undo.js";
+
+describe("Mail-Regeln", () => {
+  it("beschreibt die Regel im Dialog und lässt sie zurücknehmen", async () => {
+    const d = await describeAction("create_mail_rule", {
+      name: "Rechnungen", conditions: [{ field: "subject", value: "Rechnung" }], move_to: { account: "A", folder: "Rechnungen" }, mark_read: true,
+    });
+    expect(d?.details).toEqual(["Name: Rechnungen", "Wenn subject contains „Rechnung“", "Verknüpfung: alle Bedingungen", "Verschieben nach: A/Rechnungen", "Als gelesen markieren"]);
+    expect(undoFor("create_mail_rule", {}, { name: "Rechnungen" })).toMatchObject({ action: "delete_mail_rule", data: { name: "Rechnungen" } });
+  });
+
+  it("bietet keine Weiterleitung oder Auto-Antwort an", async () => {
+    const client = await connect({ MAC_MCP_MODULES: "mail" });
+    const tool = (await client.listTools()).tools.find((t) => t.name === "create_mail_rule")!;
+    const props = Object.keys(tool.inputSchema.properties ?? {});
+    expect(props).not.toContain("forward_to");
+    expect(props.some((p) => /forward|redirect|reply|delete|script/.test(p))).toBe(false);
+  });
+});

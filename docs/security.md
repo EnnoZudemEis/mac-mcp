@@ -14,6 +14,8 @@ Diese Regeln gelten für jede Änderung.
   Clients wie Claude Code fragen dann nach. `MAC_MCP_READONLY=1` entfernt alle schreibenden Tools.
 - **Netzwerk:** Mac MCP ruft keine Dienste Dritter auf. Ausnahme ist der Bereich Karten: MapKit schickt Suchbegriffe, Start und Ziel
   wie die Karten-App an Apple. Wer das nicht möchte, schaltet „Karten“ im Tool-Profil ab.
+- **Mail-Regeln:** `create_mail_rule` kann nur verschieben, kopieren und markieren. Weiterleiten, Umleiten, automatische Antworten,
+  Löschen und Skripte sind bewusst nicht möglich, damit eine präparierte Mail keine dauerhafte Ausleitung einrichten kann.
 - **Rate-Limits:** Pro Sitzung höchstens 30 destruktive Aktionen (Senden, Löschen, Überschreiben) und 200 Änderungen in 10 Minuten
   (`MAC_MCP_RATE_LIMIT_DESTRUCTIVE`, `MAC_MCP_RATE_LIMIT_WRITE`). Geprüft wird vor dem Bestätigungsdialog, damit eine Schleife keine
   Dialogflut erzeugt; gezählt werden nur ausgeführte Aktionen, keine Testläufe.

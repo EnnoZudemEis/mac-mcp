@@ -258,6 +258,49 @@ export function registerMail(ctx: ToolContext): void {
     handler: (a) => runJxa("mail", "move", a),
   });
 
+  const folderRef = z.object({ account: z.string(), folder: z.string() });
+
+  defineTool(ctx, {
+    name: "list_mail_rules",
+    description: "Listet die Regeln von Apple Mail mit Bedingungen und Aktionen.",
+    kind: "read",
+    handler: () => runJxa("mail", "rules", {}),
+  });
+
+  defineTool(ctx, {
+    name: "create_mail_rule",
+    description:
+      "Legt eine Regel in Apple Mail an, die künftig eingehende Mails automatisch verschiebt, kopiert, als gelesen markiert oder markiert. " +
+      "Weiterleiten, Umleiten, automatische Antworten, Löschen und Skripte sind aus Sicherheitsgründen nicht möglich.",
+    kind: "destructive",
+    input: {
+      name: z.string().min(1).max(100),
+      conditions: z.array(z.object({
+        field: z.enum(["from", "to", "cc", "any_recipient", "subject", "content"]),
+        operator: z.enum(["contains", "not_contains", "begins_with", "ends_with", "equals"]).optional().describe("Standard contains"),
+        value: z.string().min(1),
+      })).min(1).max(10),
+      match: z.enum(["all", "any"]).optional().describe("Alle Bedingungen (Standard) oder eine davon"),
+      move_to: folderRef.optional().describe("In diesen Ordner verschieben"),
+      copy_to: folderRef.optional().describe("In diesen Ordner kopieren"),
+      mark_read: z.boolean().optional(),
+      mark_flagged: z.boolean().optional(),
+      enabled: z.boolean().optional().describe("Standard: aktiv"),
+    },
+    handler: async (a) => {
+      if (!a.move_to && !a.copy_to && !a.mark_read && !a.mark_flagged) throw new Error("Bitte mindestens eine Aktion angeben (move_to, copy_to, mark_read, mark_flagged).");
+      return runJxa("mail", "create_rule", a);
+    },
+  });
+
+  defineTool(ctx, {
+    name: "delete_mail_rule",
+    description: "Löscht eine Regel in Apple Mail (Name aus list_mail_rules).",
+    kind: "destructive",
+    input: { name: z.string().min(1) },
+    handler: (a) => runJxa("mail", "delete_rule", a),
+  });
+
   defineTool(ctx, {
     name: "mark_email_read",
     description: "Markiert eine Mail als gelesen oder ungelesen.",

@@ -22,7 +22,8 @@ export type UndoAction =
   | "note_move_back"
   | "delete_event"
   | "delete_reminder"
-  | "delete_note";
+  | "delete_note"
+  | "delete_mail_rule";
 
 export interface UndoSpec {
   action: UndoAction;
@@ -42,6 +43,7 @@ export const UNDO_MODULE: Record<UndoAction, string> = {
   delete_event: "calendar",
   delete_reminder: "reminders",
   delete_note: "notes",
+  delete_mail_rule: "mail",
 };
 
 type R = Record<string, unknown>;
@@ -94,6 +96,9 @@ export function undoFor(tool: string, a: R, result: unknown): UndoSpec | undefin
     case "create_note":
       if (!r.id) return undefined;
       return { action: "delete_note", label: `Angelegte Notiz „${s(r.name)}“ wieder löschen`, data: { id: r.id } };
+    case "create_mail_rule":
+      if (!r.name) return undefined;
+      return { action: "delete_mail_rule", label: `Angelegte Mail-Regel „${s(r.name)}“ wieder löschen`, data: { name: r.name } };
     default:
       return undefined;
   }
@@ -156,6 +161,8 @@ export async function runUndo(spec: UndoSpec): Promise<unknown> {
       return runHelper("reminders.delete", { id: d.id });
     case "delete_note":
       return runJxa("notes", "delete", { id: d.id });
+    case "delete_mail_rule":
+      return runJxa("mail", "delete_rule", { name: d.name });
   }
 }
 

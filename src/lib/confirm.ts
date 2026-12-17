@@ -60,6 +60,19 @@ export async function describeAction(tool: string, a: Args): Promise<ConfirmRequ
     case "forward_email":
       if (!a.send) return null;
       return req("Mail weiterleiten und senden", [`An: ${list(a.to)}`, `Cc: ${list(a.cc)}`, ...(await mailLabel(a.ref)), `Text: ${preview(a.body)}`]);
+    case "create_mail_rule": {
+      const conds = Array.isArray(a.conditions) ? (a.conditions as { field: string; operator?: string; value: string }[]) : [];
+      const folder = (f: unknown) => (f && typeof f === "object" ? `${str((f as Args).account)}/${str((f as Args).folder)}` : "");
+      return req("Mail-Regel anlegen (wirkt auf künftige Mails)", [
+        `Name: ${str(a.name)}`,
+        ...conds.map((c) => `Wenn ${c.field} ${c.operator ?? "contains"} „${preview(c.value, 80)}“`),
+        `Verknüpfung: ${a.match === "any" ? "eine Bedingung reicht" : "alle Bedingungen"}`,
+        `Verschieben nach: ${folder(a.move_to)}`, `Kopieren nach: ${folder(a.copy_to)}`,
+        a.mark_read ? "Als gelesen markieren" : "", a.mark_flagged ? "Markieren" : "",
+      ]);
+    }
+    case "delete_mail_rule":
+      return req("Mail-Regel löschen", [`Regel: ${str(a.name)}`]);
     case "delete_email":
       return req("Mail in den Papierkorb legen", await mailLabel(a.ref));
     case "send_message":

@@ -72,9 +72,10 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 | ~~Karten~~ ✓ | Route, Fahrzeit (auch ÖPNV), Ort suchen über MapKit; eigener Bereich, da Anfragen an Apple gehen |
 | Fenster | Fenster fokussieren und verschieben (Bedienungshilfen-API) |
 | Wetter | `get_weather`; WeatherKit braucht ein Entitlement, Open-Meteo wäre ein externer Aufruf (bewusst entscheiden) |
-| Mail | Regeln/Filter anlegen |
+| ~~Mail~~ ✓ | Regeln anlegen, anzeigen, löschen (ohne Weiterleiten, Auto-Antwort, Löschen, Skripte) |
 | Erinnerungen | Tags und Unteraufgaben, sobald Apple sie in EventKit anbietet |
 | ~~Sicherheit~~ ✓ | Not-Aus („Alle Schreibzugriffe stoppen“), Rate-Limits pro Sitzung |
+| ~~Termine + Karten~~ ✓ | „Wann muss ich los?“ im Tagesüberblick (Fahrzeit zu Terminen mit Ort) |
 | ~~Kontext~~ ✓ | Tool-Profile in der App wählbar (`MAC_MCP_MODULES`), damit nicht alle Tools geladen werden |
 | Stabilität | ~~Ausgabe-Budget pro Ergebnis~~ ✓; offen: zu große Abfragen schon vorher ablehnen (Notizen-Volltext, sehr lange Zeiträume) |
 | Suche | Semantische Suche über Mail, Notizen, Nachrichten (lokaler Index, Embeddings auf dem Gerät) |

@@ -212,6 +212,55 @@ function run(argv) {
     },
 
     /** Kandidaten für einen Mail-Verlauf: gleicher Betreffkern in Ordner der Mail, Posteingang und Gesendet. */
+    rules() {
+      const rules = app.rules();
+      return rules.map(function (r) {
+        const out = { name: r.name(), enabled: r.enabled(), all_conditions: r.allConditionsMustBeMet() };
+        try {
+          out.conditions = r.ruleConditions().map(function (c) {
+            return { field: c.ruleType(), operator: c.qualifier(), value: c.expression() || "" };
+          });
+        } catch (e) { out.conditions = []; }
+        const actions = [];
+        try { if (r.shouldMoveMessage() && r.moveMessage()) actions.push("verschieben nach " + r.moveMessage().account().name() + "/" + r.moveMessage().name()); } catch (e) {}
+        try { if (r.copyMessage()) actions.push("kopieren nach " + r.copyMessage().account().name() + "/" + r.copyMessage().name()); } catch (e) {}
+        try { if (r.markRead()) actions.push("als gelesen markieren"); } catch (e) {}
+        try { if (r.markFlagged()) actions.push("markieren"); } catch (e) {}
+        try { if (r.deleteMessage()) actions.push("löschen"); } catch (e) {}
+        try { if (r.forwardMessage()) actions.push("weiterleiten an " + r.forwardMessage()); } catch (e) {}
+        try { if (r.redirectMessage()) actions.push("umleiten an " + r.redirectMessage()); } catch (e) {}
+        try { if (r.replyText()) actions.push("automatisch antworten"); } catch (e) {}
+        out.actions = actions;
+        return out;
+      });
+    },
+
+    create_rule(a) {
+      const FIELD = { from: "from header", to: "to header", cc: "cc header", any_recipient: "any recipient", subject: "subject header", content: "message content" };
+      const OP = { contains: "does contain value", not_contains: "does not contain value", begins_with: "begins with value", ends_with: "ends with value", equals: "equal to value" };
+      if (app.rules.whose({ name: a.name })().length) throw new Error("Es gibt schon eine Regel „" + a.name + "“.");
+      const target = a.move_to ? findMailbox(a.move_to.account, a.move_to.folder) : null;
+      const copyTarget = a.copy_to ? findMailbox(a.copy_to.account, a.copy_to.folder) : null;
+      const rule = app.Rule({ name: a.name, enabled: a.enabled !== false, allConditionsMustBeMet: a.match !== "any" });
+      app.rules.push(rule);
+      const r = app.rules.byName(a.name);
+      a.conditions.forEach(function (c) {
+        r.ruleConditions.push(app.RuleCondition({ ruleType: FIELD[c.field], qualifier: OP[c.operator || "contains"], expression: c.value }));
+      });
+      if (target) { r.shouldMoveMessage = true; r.moveMessage = target; }
+      if (copyTarget) r.copyMessage = copyTarget;
+      if (a.mark_read) r.markRead = true;
+      if (a.mark_flagged) r.markFlagged = true;
+      return H.rules().filter(function (x) { return x.name === a.name; })[0];
+    },
+
+    delete_rule(a) {
+      const hits = app.rules.whose({ name: a.name })();
+      if (!hits.length) throw new Error("Regel nicht gefunden: " + a.name);
+      app.delete(hits[0]);
+      return { deleted: true, name: a.name };
+    },
+
     thread(a) {
       const m = byRef(a.ref);
       const subject = m.subject() || "";
@@ -334,7 +383,7 @@ function run(argv) {
   };
 
   if (!H[action]) throw new Error("Unbekannte Aktion: " + action);
-  const READ = { accounts: 1, folders: 1, list: 1, read: 1, search: 1, attachments: 1, unread_summary: 1, thread: 1 };
+  const READ = { accounts: 1, folders: 1, list: 1, read: 1, search: 1, attachments: 1, unread_summary: 1, thread: 1, rules: 1 };
   if (READ[action] && args && args._launch === false && !app.running()) {
     throw new Error("Mail ist nicht geöffnet. Bitte Mail starten (oder in Mac MCP „Apps bei Bedarf starten“ einschalten).");
   }
