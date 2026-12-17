@@ -74,6 +74,14 @@ struct SettingsView: View {
       }
 
       GroupBox {
+        HttpAccessView()
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(6)
+      } label: {
+        Label("HTTP-Zugang (für Clients ohne stdio)", systemImage: "network")
+      }
+
+      GroupBox {
         VStack(alignment: .leading, spacing: 8) {
           MaintenanceItems()
         }
@@ -147,5 +155,33 @@ struct SettingsItems: View {
       get: { state.autoLaunch }, set: { state.setAutoLaunch($0) }))
     Toggle("Bei Anmeldung starten", isOn: Binding(
       get: { state.launchAtLogin }, set: { state.setLaunchAtLogin($0) }))
+  }
+}
+
+struct HttpAccessView: View {
+  @EnvironmentObject var state: AppState
+  @State private var copied = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Toggle("HTTP-Zugang auf diesem Mac einschalten", isOn: Binding(
+        get: { state.httpEnabled }, set: { state.setHttpEnabled($0) }))
+      if state.httpEnabled {
+        Text(state.http.url).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+        HStack {
+          Button(copied ? "Kopiert" : "Token kopieren") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(HttpToken.current(), forType: .string)
+            copied = true
+          }
+          Button("Neues Token") { state.renewHttpToken(); copied = false }
+        }
+        Text("Clients senden das Token als „Authorization: Bearer …“. Erreichbar nur von diesem Mac (127.0.0.1).")
+          .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      } else {
+        Text("Standard ist der Zugang über stdio (Claude Code, Claude Desktop). HTTP nur einschalten, wenn ein Client das braucht.")
+          .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      }
+    }
   }
 }

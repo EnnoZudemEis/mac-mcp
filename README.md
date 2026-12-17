@@ -59,6 +59,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 | `MAC_MCP_WRITE_CALENDARS`, `MAC_MCP_WRITE_REMINDER_LISTS` | Kommagetrennte Kalender- bzw. Listen-IDs, in denen geschrieben werden darf (fehlt = alle) |
 | `MAC_MCP_RATE_LIMIT_WRITE=200/10`, `MAC_MCP_RATE_LIMIT_DESTRUCTIVE=30/10` | Höchstens so viele schreibende bzw. destruktive Aktionen pro Sitzung in so vielen Minuten (`0` = aus) |
 | `MAC_MCP_MAX_OUTPUT=150000` | Längere Tool-Ergebnisse werden gekürzt (Zeichen), mit Hinweis zum Filtern |
+| `MAC_MCP_HTTP_PORT=47300`, `MAC_MCP_HTTP_TOKEN=…` | Statt stdio Streamable HTTP auf `127.0.0.1:<port>/mcp` mit Bearer-Token (mind. 24 Zeichen). In der App: Einstellungen › HTTP-Zugang |
 | `MAC_MCP_MODULES=mail,notes` | Nur diese Module laden (`brief, mail, messages, reminders, notes, calendar, contacts, files, office, photos, safari, maps, screen, search, system, voice`, dazu ausdrücklich `weather`) |
 | `MAC_MCP_ROOTS=~/Documents:~/Desktop` | Erlaubte Verzeichnisse für Datei-Tools (Standard: Home). `.ssh`, `.gnupg`, `.aws`, Schlüsselbund und Cookies sind immer gesperrt |
 | `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR` | Pfade zu Helfer und JXA-Skripten (setzt die App) |

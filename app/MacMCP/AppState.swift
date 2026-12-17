@@ -28,6 +28,8 @@ final class AppState: ObservableObject {
 
   let permissions = Permissions()
   let server = ServerHost()
+  let http = HttpHost()
+  @Published var httpEnabled = Settings.httpEnabled
   let confirm = ConfirmServer()
   let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
 
@@ -50,6 +52,8 @@ final class AppState: ObservableObject {
       // Ohne Bestätigungs-Socket lehnt der Server destruktive Aktionen ab (fail closed).
       server.log("Bestätigungsdialog nicht verfügbar: \(error.localizedDescription)")
     }
+    http.onLog = { [weak self] msg in self?.server.log(msg) }
+    http.start()
     permissions.refresh()
     refreshClients()
     if !Settings.onboardingDone {
@@ -65,6 +69,7 @@ final class AppState: ObservableObject {
   }
 
   func shutdown() {
+    http.stop()
     confirm.stop()
     server.stop()
   }
@@ -99,6 +104,24 @@ final class AppState: ObservableObject {
   func setReadOnly(_ on: Bool) {
     Settings.readOnly = on
     readOnly = on
+    settingsChanged()
+  }
+
+  /// Der HTTP-Server läuft dauerhaft; nach geänderten Einstellungen neu starten, damit sie dort sofort gelten.
+  private func settingsChanged() {
+    if Settings.httpEnabled { http.restart() }
+  }
+
+  func setHttpEnabled(_ on: Bool) {
+    Settings.httpEnabled = on
+    httpEnabled = on
+    if on { http.start() } else { http.stop() }
+  }
+
+  /// Neues Token: alte Verbindungen werden ungültig.
+  func renewHttpToken() {
+    _ = HttpToken.renew()
+    settingsChanged()
   }
 
   /// Not-Aus: sofort „Nur lesen“ und alle laufenden Server beenden, damit keine schreibende Aktion mehr läuft.
@@ -112,6 +135,7 @@ final class AppState: ObservableObject {
   func setAutoLaunch(_ on: Bool) {
     Settings.autoLaunch = on
     autoLaunch = on
+    settingsChanged()
   }
 
   func setConfirmDestructive(_ on: Bool) {
@@ -123,23 +147,27 @@ final class AppState: ObservableObject {
   func setModuleWritable(_ module: String, _ on: Bool) {
     if on { readOnlyModules.remove(module) } else { readOnlyModules.insert(module) }
     Settings.readOnlyModules = readOnlyModules.sorted()
+    settingsChanged()
   }
 
   /// Tool-Profil: nil = alle Bereiche (gilt ab der nächsten Client-Verbindung).
   func setEnabledModules(_ ids: Set<String>?) {
     enabledModules = ids
     Settings.enabledModules = ids.map { $0.sorted() }
+    settingsChanged()
   }
 
   /// nil = alle Kalender bzw. Listen; sonst nur die angegebenen IDs.
   func setWriteCalendars(_ ids: Set<String>?) {
     writeCalendars = ids
     Settings.writeCalendars = ids.map { $0.sorted() }
+    settingsChanged()
   }
 
   func setWriteReminderLists(_ ids: Set<String>?) {
     writeReminderLists = ids
     Settings.writeReminderLists = ids.map { $0.sorted() }
+    settingsChanged()
   }
 
   func resetAlwaysAllowed() {

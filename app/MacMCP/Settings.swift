@@ -51,6 +51,17 @@ enum Settings {
     set { if let v = newValue { d.set(v, forKey: "writeReminderLists") } else { d.removeObject(forKey: "writeReminderLists") } }
   }
 
+  /// HTTP-Zugang (Streamable HTTP auf 127.0.0.1) für Clients ohne stdio. Standard: aus.
+  static var httpEnabled: Bool {
+    get { d.bool(forKey: "httpEnabled") }
+    set { d.set(newValue, forKey: "httpEnabled") }
+  }
+
+  static var httpPort: Int {
+    get { let p = d.integer(forKey: "httpPort"); return p > 1024 ? p : 47300 }
+    set { d.set(newValue, forKey: "httpPort") }
+  }
+
   static var onboardingDone: Bool {
     get { d.bool(forKey: "onboardingDone") }
     set { d.set(newValue, forKey: "onboardingDone") }

@@ -212,3 +212,27 @@ describe("Semantische Suche", () => {
     expect(sources.description).toMatch(/Standard: alle verfügbaren \(notes\)/);
   });
 });
+
+import { hostAllowed, startHttpServer, tokenMatches } from "../src/http.js";
+
+describe("HTTP-Zugang", () => {
+  it("prüft Token und Host", () => {
+    expect(tokenMatches("Bearer abc", "abc")).toBe(true);
+    expect(tokenMatches("Bearer abd", "abc")).toBe(false);
+    expect(tokenMatches(undefined, "abc")).toBe(false);
+    expect(hostAllowed("127.0.0.1:47300", 47300)).toBe(true);
+    expect(hostAllowed("localhost:47300", 47300)).toBe(true);
+    expect(hostAllowed("evil.example:47300", 47300)).toBe(false);
+  });
+
+  it("verlangt ein langes Token und lehnt Anfragen ohne Token ab", async () => {
+    await expect(startHttpServer(47399, "kurz")).rejects.toThrow(/mindestens 24/);
+    const srv = await startHttpServer(47398, "x".repeat(32), { MAC_MCP_MODULES: "system" });
+    try {
+      const res = await fetch("http://127.0.0.1:47398/mcp", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      expect(res.status).toBe(401);
+    } finally {
+      srv.close();
+    }
+  });
+});

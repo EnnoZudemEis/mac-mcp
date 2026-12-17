@@ -79,7 +79,7 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 | ~~Kontext~~ ✓ | Tool-Profile in der App wählbar (`MAC_MCP_MODULES`), damit nicht alle Tools geladen werden |
 | ~~Stabilität~~ ✓ | Ausgabe-Budget pro Ergebnis; Zeiträume begrenzt (Termine 1 Jahr, freie Zeit 3 Monate), Notizensuche ab 2 Zeichen, nur Titel möglich |
 | ~~Suche~~ ✓ | Semantische Suche über Notizen, Mails, iMessages (NaturalLanguage-Satzvektoren, Index in SQLite, plus Wort-Bonus) |
-| Transport | Streamable HTTP auf localhost mit Bearer-Token |
+| ~~Transport~~ ✓ | Streamable HTTP auf 127.0.0.1 mit Bearer-Token (Token im Schlüsselbund, App startet den Server) |
 | ~~Telefon~~ ✓ | Anrufliste `list_calls`, verpasste Anrufe im Tagesüberblick |
 
 ## Stufe 5: Cloud-Dienste (je eigener API-Zugang nötig)

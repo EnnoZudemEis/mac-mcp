@@ -20,6 +20,9 @@ Diese Regeln gelten für jede Änderung.
 - **Suchindex:** `semantic_index_update` legt Ausschnitte (bis 1500 Zeichen) von Notizen, Mails und iMessages in
   `~/Library/Application Support/MacMCP/semantic-index.sqlite` ab (Rechte 0600). Die Vektoren berechnet NaturalLanguage auf dem Gerät,
   nichts verlässt den Mac. Löschen: Datei entfernen oder Bereich „Semantische Suche“ abschalten.
+- **HTTP-Zugang (standardmäßig aus):** nur an 127.0.0.1 gebunden, Bearer-Token (32 Zufallsbytes, im Schlüsselbund, zeitkonstant
+  verglichen), Host-Kopf geprüft gegen DNS-Rebinding. Der Server läuft als Kind der App und hat deren Freigaben; Einstellungen
+  gelten nach einem automatischen Neustart sofort, auch der Not-Aus.
 - **Rate-Limits:** Pro Sitzung höchstens 30 destruktive Aktionen (Senden, Löschen, Überschreiben) und 200 Änderungen in 10 Minuten
   (`MAC_MCP_RATE_LIMIT_DESTRUCTIVE`, `MAC_MCP_RATE_LIMIT_WRITE`). Geprüft wird vor dem Bestätigungsdialog, damit eine Schleife keine
   Dialogflut erzeugt; gezählt werden nur ausgeführte Aktionen, keine Testläufe.
