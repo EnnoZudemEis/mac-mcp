@@ -1,6 +1,7 @@
 // mac-mcp-helper: EventKit bridge for Reminders and Calendar.
 // Usage: mac-mcp-helper <action> '<json args>'   → JSON on stdout, {"error": "..."} on stderr + exit 1.
 import AppKit
+import Compression
 import CoreLocation
 import Contacts
 import CoreGraphics
@@ -2046,6 +2047,144 @@ func chromiumAction(_ action: String, _ a: Obj) throws -> Any {
   }
 }
 
+// MARK: - Firefox (nur lesend)
+
+let firefoxBase = homeDir + "/Library/Application Support/Firefox"
+
+/// Profilordner: ausdrücklich angegeben (Ordnername oder Name aus profiles.ini), sonst das zuletzt benutzte.
+func firefoxProfile(_ wanted: String?) throws -> String {
+  guard let ini = try? String(contentsOfFile: firefoxBase + "/profiles.ini", encoding: .utf8) else {
+    throw HelperError("Firefox ist auf diesem Mac nicht eingerichtet.")
+  }
+  var profiles: [(name: String, path: String)] = []
+  var name = "", path = ""
+  for line in ini.split(separator: "\n").map(String.init) + ["["] {
+    if line.hasPrefix("[") {
+      if !path.isEmpty { profiles.append((name, path.hasPrefix("/") ? path : firefoxBase + "/" + path)) }
+      name = ""; path = ""
+    } else if line.hasPrefix("Name=") { name = String(line.dropFirst(5)) }
+    else if line.hasPrefix("Path=") { path = String(line.dropFirst(5)) }
+  }
+  if let w = wanted?.lowercased(), !w.isEmpty {
+    guard let hit = profiles.first(where: { $0.name.lowercased() == w || ($0.path as NSString).lastPathComponent.lowercased() == w }) else {
+      throw HelperError("Firefox-Profil nicht gefunden: \(wanted!). Vorhanden: \(profiles.map(\.name).joined(separator: ", "))")
+    }
+    return hit.path
+  }
+  let modified = { (p: String) -> Date in
+    (try? FileManager.default.attributesOfItem(atPath: p + "/places.sqlite")[.modificationDate] as? Date) ?? .distantPast
+  }
+  guard let best = profiles.max(by: { modified($0.path) < modified($1.path) }) else { throw HelperError("Kein Firefox-Profil gefunden.") }
+  return best.path
+}
+
+/// Mozillas mozlz4: "mozLz40\0", 4 Byte Länge (little endian), LZ4-Block.
+func decodeMozLz4(_ data: Data) throws -> Data {
+  guard data.count > 12, data.prefix(8) == Data("mozLz40\0".utf8) else { throw HelperError("Unbekanntes Sitzungsformat.") }
+  let size = data.subdata(in: 8..<12).withUnsafeBytes { Int($0.loadUnaligned(as: UInt32.self).littleEndian) }
+  guard size > 0, size < 512 * 1024 * 1024 else { throw HelperError("Ungültige Sitzungsdatei.") }
+  var out = Data(count: size)
+  let src = data.subdata(in: 12..<data.count)
+  let n = out.withUnsafeMutableBytes { dst in
+    src.withUnsafeBytes { s in
+      compression_decode_buffer(dst.bindMemory(to: UInt8.self).baseAddress!, size, s.bindMemory(to: UInt8.self).baseAddress!, src.count, nil, COMPRESSION_LZ4_RAW)
+    }
+  }
+  guard n > 0 else { throw HelperError("Sitzungsdatei konnte nicht entpackt werden.") }
+  return out.prefix(n)
+}
+
+func firefoxAction(_ action: String, _ a: Obj) throws -> Any {
+  let profile = try firefoxProfile(a.str("profile"))
+  let profileName = (profile as NSString).lastPathComponent
+  let limit = a.int("limit") ?? 50
+  let q = a.str("query")?.lowercased() ?? ""
+  switch action {
+  case "tabs":
+    let candidates = ["/sessionstore-backups/recovery.jsonlz4", "/sessionstore.jsonlz4", "/sessionstore-backups/previous.jsonlz4"]
+    guard let file = candidates.map({ profile + $0 }).first(where: { FileManager.default.fileExists(atPath: $0) }),
+          let raw = FileManager.default.contents(atPath: file) else { throw HelperError("Keine Firefox-Sitzung gefunden.") }
+    guard let session = try JSONSerialization.jsonObject(with: try decodeMozLz4(raw)) as? Obj else { throw HelperError("Sitzung unlesbar.") }
+    var windows: [Obj] = []
+    var count = 0
+    for (wi, w) in (session["windows"] as? [Obj] ?? []).enumerated() {
+      let selected = w.int("selected") ?? 0
+      var tabs: [Obj] = []
+      for (ti, t) in (w["tabs"] as? [Obj] ?? []).enumerated() {
+        let entries = t["entries"] as? [Obj] ?? []
+        guard !entries.isEmpty else { continue }
+        let idx = max(1, min(entries.count, t.int("index") ?? entries.count)) - 1
+        let e = entries[idx]
+        let title = e.str("title") ?? "", url = e.str("url") ?? ""
+        if !q.isEmpty && !title.lowercased().contains(q) && !url.lowercased().contains(q) { continue }
+        tabs.append(["index": ti + 1, "title": title, "url": url, "active": ti + 1 == selected, "pinned": t.bool("pinned") ?? false])
+      }
+      count += tabs.count
+      if !tabs.isEmpty { windows.append(["window": wi + 1, "tabs": tabs]) }
+    }
+    let saved = (try? FileManager.default.attributesOfItem(atPath: file)[.modificationDate] as? Date) ?? nil
+    let running = NSRunningApplication.runningApplications(withBundleIdentifier: "org.mozilla.firefox").isEmpty == false
+      || NSWorkspace.shared.runningApplications.contains { ($0.bundleIdentifier ?? "").hasPrefix("org.mozilla.firefox") }
+    return ["profile": profileName, "running": running, "saved": out(saved), "tab_count": count, "windows": windows,
+            "note": running ? "Stand der letzten Sitzungssicherung (Firefox speichert etwa alle 15 Sekunden)." : "Letzte Sitzung; Firefox läuft nicht."] as Obj
+
+  case "history":
+    let since = try a.str("since").map { try parseDate($0).0 } ?? Date().addingTimeInterval(-7 * 86_400)
+    let until = try a.str("before").map { try parseDate($0).0 } ?? Date().addingTimeInterval(60)
+    let like = "%" + q + "%"
+    var rows: [Obj] = []
+    try withSnapshot(profile + "/places.sqlite", probeTable: "moz_places", what: "Firefox-Verlauf") { db in
+      try db.query("""
+        SELECT url, IFNULL(title, ''), visit_count, last_visit_date FROM moz_places
+        WHERE last_visit_date >= ? AND last_visit_date < ? AND hidden = 0 AND (LOWER(url) LIKE ? OR LOWER(IFNULL(title, '')) LIKE ?)
+        ORDER BY last_visit_date DESC LIMIT ?
+        """, [Int64(since.timeIntervalSince1970 * 1_000_000), Int64(until.timeIntervalSince1970 * 1_000_000), like, like, limit]) { st in
+        rows.append(["url": colText(st, 0) ?? "", "title": colText(st, 1) ?? "", "visits": colInt(st, 2),
+                     "last_visit": out(Date(timeIntervalSince1970: Double(colInt(st, 3)) / 1_000_000))])
+      }
+    }
+    return ["profile": profileName, "since": out(since), "count": rows.count, "pages": rows] as Obj
+
+  case "bookmarks":
+    let tagsRoot = "\u{1}tags"  // Schlagwörter doppeln echte Lesezeichen; werden ausgeblendet.
+    var folders: [Int64: (title: String, parent: Int64)] = [:]
+    var marks: [(title: String, url: String, parent: Int64)] = []
+    try withSnapshot(profile + "/places.sqlite", probeTable: "moz_bookmarks", what: "Firefox-Lesezeichen") { db in
+      try db.query("""
+        SELECT b.id, b.type, IFNULL(b.title, ''), b.parent, IFNULL(p.url, ''), IFNULL(b.guid, '') FROM moz_bookmarks b
+        LEFT JOIN moz_places p ON p.id = b.fk
+        """) { st in
+        let id = colInt(st, 0), type = colInt(st, 1), parent = colInt(st, 3)
+        let guid = colText(st, 5) ?? ""
+        let rootNames = ["menu________": "Lesezeichen-Menü", "toolbar_____": "Lesezeichen-Symbolleiste",
+                         "unfiled_____": "Weitere Lesezeichen", "mobile______": "Mobile Lesezeichen", "root________": "",
+                         "tags________": tagsRoot]
+        if type == 2 { folders[id] = (rootNames[guid] ?? colText(st, 2) ?? "", parent) }
+        else if type == 1, let url = colText(st, 4), !url.hasPrefix("place:") { marks.append((colText(st, 2) ?? "", url, parent)) }
+      }
+    }
+    func path(_ id: Int64) -> String {
+      var parts: [String] = []
+      var cur: Int64? = id
+      var guardCount = 0
+      while let c = cur, let f = folders[c], guardCount < 50 {
+        if !f.title.isEmpty { parts.insert(f.title, at: 0) }
+        cur = f.parent == c ? nil : f.parent
+        guardCount += 1
+      }
+      return parts.joined(separator: " › ")
+    }
+    let folder = a.str("folder")?.lowercased()
+    let hits = marks.map { ["title": $0.title, "url": $0.url, "folder": path($0.parent)] as Obj }.filter { b in
+      !(b["folder"] as? String ?? "").hasPrefix(tagsRoot) && (q.isEmpty || ((b["title"] as? String ?? "") + " " + (b["url"] as? String ?? "")).lowercased().contains(q))
+        && (folder == nil || (b["folder"] as? String ?? "").lowercased().contains(folder!))
+    }
+    return ["profile": profileName, "total": hits.count, "bookmarks": Array(hits.prefix(limit))] as Obj
+
+  default: throw HelperError("Unbekannte Aktion: firefox.\(action)")
+  }
+}
+
 let argv = CommandLine.arguments
 guard argv.count >= 2 else { fail("Aufruf: mac-mcp-helper <bereich.aktion> '<json>'") }
 let parts = argv[1].split(separator: ".", maxSplits: 1).map(String.init)
@@ -2075,6 +2214,7 @@ do {
   case "windows": result = try windowsAction(parts[1], args)
   case "semantic": result = try semanticAction(parts[1], args)
   case "chromium": result = try chromiumAction(parts[1], args)
+  case "firefox": result = try firefoxAction(parts[1], args)
   default: fail("Unbekannter Bereich: \(parts[0])")
   }
   let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])

@@ -14,6 +14,7 @@ import { registerMicrosoft } from "./tools/m365.js";
 import { registerSlack } from "./tools/slack.js";
 import { registerContacts } from "./tools/contacts.js";
 import { registerFiles } from "./tools/files.js";
+import { registerFirefox } from "./tools/firefox.js";
 import { registerMail } from "./tools/mail.js";
 import { registerMaps } from "./tools/maps.js";
 import { registerMessages } from "./tools/messages.js";
@@ -42,6 +43,7 @@ const MODULES = {
   photos: registerPhotos,
   safari: registerSafari,
   chrome: registerChrome,
+  firefox: registerFirefox,
   screen: registerScreen,
   search: registerSearch,
   system: registerSystem,

@@ -18,6 +18,7 @@ struct ModulesView: View {
     ("photos", "Fotos"),
     ("safari", "Safari"),
     ("chrome", "Chrome, Edge, Brave, Vivaldi, Arc"),
+    ("firefox", "Firefox"),
     ("maps", "Karten (fragt Apple-Server ab)"),
     ("voice", "Sprachmemos und Transkription"),
     ("screen", "Bildschirmfotos und Fenster"),
