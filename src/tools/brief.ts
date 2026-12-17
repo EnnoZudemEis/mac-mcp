@@ -95,18 +95,24 @@ export function composeBrief(
 }
 
 export function registerBrief(ctx: ToolContext): void {
+  // Fahrzeiten schicken Orte an Apple Karten: nur, wenn der Bereich Karten geladen ist.
+  const mapsOn = !ctx.modules || ctx.modules.includes("maps");
   defineTool(ctx, {
     name: "daily_brief",
     description:
       "Tagesüberblick in einem Aufruf: Termine, fällige und überfällige Erinnerungen, ungelesene Mails pro Konto (mit den neuesten Betreffzeilen) " +
-      "ungelesene iMessages und verpasste Anrufe. Erste Wahl für Fragen wie „Was steht heute an?“ oder „Was habe ich verpasst?“.",
+      "ungelesene iMessages, verpasste Anrufe und (mit Bereich Karten) wann du zu Terminen mit Ort losmusst. Erste Wahl für Fragen wie „Was steht heute an?“ oder „Was habe ich verpasst?“.",
     kind: "read",
     untrusted: true,
     input: {
       date: z.string().optional().describe("Tag als YYYY-MM-DD; Standard heute"),
       mail_limit: z.number().int().min(0).max(20).optional().describe("Neueste ungelesene Mails pro Konto (Standard 5)"),
+      travel_from: z.string().optional().describe("Startort für „Wann muss ich los?“ (Standard: zuhause aus der eigenen Kontaktkarte); nur mit Bereich Karten"),
+      transport: z.enum(["car", "walk", "bike", "transit"]).optional().describe("Verkehrsmittel für die Fahrzeit (Standard car)"),
     },
-    handler: (a) => buildBrief(a.date, a.mail_limit),
+    handler: (a) => buildBrief(a.date, a.mail_limit, mapsOn
+      ? { from: a.travel_from ?? "zuhause", transport: a.transport ?? "car" }
+      : undefined),
   });
 
   defineTool(ctx, {
@@ -122,8 +128,39 @@ export function registerBrief(ctx: ToolContext): void {
   });
 }
 
+/** Ort, zu dem man fahren kann (keine Online-Besprechung). Exportiert für Tests. */
+export function isPhysicalLocation(loc: string): boolean {
+  const l = loc.trim().toLowerCase();
+  if (l.length < 3) return false;
+  return !/(https?:\/\/|zoom|teams|meet\.|webex|skype|facetime|online|telefon|anruf|call|virtuell|virtual)/.test(l);
+}
+
+export interface TravelOptions {
+  from: string;
+  transport: "car" | "walk" | "bike" | "transit";
+  bufferMinutes?: number;
+}
+
+/** Fahrzeit zu den kommenden Terminen mit Ort und daraus die Losfahrzeit. */
+export async function travelPlan(events: EventItem[], o: TravelOptions, now = new Date()) {
+  const upcoming = events
+    .filter((e) => !e.all_day && e.location && isPhysicalLocation(e.location) && new Date(e.start) > now)
+    .slice(0, 5);
+  const buffer = o.bufferMinutes ?? 5;
+  return Promise.all(upcoming.map(async (e) => {
+    try {
+      const r = await runHelper<{ minutes: number; distance_km: number }>(
+        "maps.route", { from: o.from, to: e.location, transport: o.transport, arrive_at: e.start.slice(0, 16) }, 45_000);
+      const leave = new Date(new Date(e.start).getTime() - (r.minutes + buffer) * 60_000);
+      return { event: e.title, start: e.start, location: e.location, minutes: r.minutes, distance_km: r.distance_km, leave_at: toLocalIso(leave), late: leave < now };
+    } catch (err) {
+      return { event: e.title, start: e.start, location: e.location, error: err instanceof Error ? err.message : String(err) };
+    }
+  }));
+}
+
 /** Sammelt die Daten für den Tagesüberblick (auch für die Resource mac://today). */
-export async function buildBrief(date?: string, mailLimit = 5) {
+export async function buildBrief(date?: string, mailLimit = 5, travel?: TravelOptions) {
   const range = dayRange(date);
   const endIso = toLocalIso(range.end);
   const [events, reminders, mail, messages, calls] = await Promise.all([
@@ -133,7 +170,19 @@ export async function buildBrief(date?: string, mailLimit = 5) {
     section(runHelper<{ total: number; chats: unknown[] }>("messages.unread", { limit: 10 })),
     section(runHelper<{ missed: number; calls: unknown[] }>("calls.list", { since: range.day, missed_only: true, limit: 20 })),
   ]);
-  return composeBrief(range, events, reminders, mail, messages, calls);
+  const brief = composeBrief(range, events, reminders, mail, messages, calls);
+  if (!travel || isErr(events)) return brief;
+  const plan = await travelPlan(events.events, travel);
+  if (!plan.length) return brief;
+  // Scheitert alles am selben Grund (z. B. keine Adresse auf der eigenen Kontaktkarte), nur einmal melden.
+  const errors = new Set(plan.map((p) => ("error" in p ? p.error : null)));
+  if (errors.size === 1 && !errors.has(null)) return { ...brief, travel: { error: [...errors][0] } };
+  const next = plan.find((p) => "leave_at" in p);
+  return {
+    ...brief,
+    summary: next && "leave_at" in next ? `${brief.summary} · los um ${next.leave_at!.slice(11, 16)} zu „${next.event}“` : brief.summary,
+    travel: { from: travel.from, transport: travel.transport, buffer_minutes: travel.bufferMinutes ?? 5, events: plan },
+  };
 }
 
 // ---------- Wochenüberblick ----------

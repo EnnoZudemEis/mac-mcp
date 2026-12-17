@@ -148,3 +148,15 @@ describe("Wochenüberblick", () => {
     expect((r.free_time as { workday_hours: number }).workday_hours).toBeGreaterThan(20);
   });
 });
+
+import { isPhysicalLocation } from "../src/tools/brief.js";
+
+describe("Wann muss ich los?", () => {
+  it("unterscheidet echte Orte von Online-Terminen", () => {
+    expect(isPhysicalLocation("Hauptstraße 5, 10115 Berlin")).toBe(true);
+    expect(isPhysicalLocation("Café Einstein")).toBe(true);
+    expect(isPhysicalLocation("https://zoom.us/j/123")).toBe(false);
+    expect(isPhysicalLocation("Microsoft Teams-Besprechung")).toBe(false);
+    expect(isPhysicalLocation("Online")).toBe(false);
+  });
+});
