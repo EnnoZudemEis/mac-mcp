@@ -710,8 +710,10 @@ final class SQLiteDB {
     }
   }
 
-  init(path: String, probeTable: String, denied: String) throws {
-    if sqlite3_open_v2("file:\(path)?mode=ro", &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) != SQLITE_OK {
+  /// snapshot: private Kopie, beschreibbar geöffnet, damit SQLite ein mitkopiertes Rollback-Journal zurückspielen kann.
+  init(path: String, probeTable: String, denied: String, snapshot: Bool = false) throws {
+    let flags = snapshot ? SQLITE_OPEN_READWRITE : SQLITE_OPEN_READONLY | SQLITE_OPEN_URI
+    if sqlite3_open_v2(snapshot ? path : "file:\(path)?mode=ro", &db, flags, nil) != SQLITE_OK {
       throw HelperError(denied)
     }
     sqlite3_busy_timeout(db, 3000)
@@ -1951,10 +1953,11 @@ func withSnapshot<T>(_ path: String, probeTable: String, what: String, _ body: (
   try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
   defer { try? FileManager.default.removeItem(atPath: dir) }
   let name = (path as NSString).lastPathComponent
-  for suffix in ["", "-wal", "-shm"] where FileManager.default.fileExists(atPath: path + suffix) {
+  // -journal: Thunderbird schreibt den Suchindex mit Rollback-Journal; ohne Journal wäre eine Kopie mitten im Schreiben halb fertig.
+  for suffix in ["", "-wal", "-shm", "-journal"] where FileManager.default.fileExists(atPath: path + suffix) {
     try FileManager.default.copyItem(atPath: path + suffix, toPath: dir + "/" + name + suffix)
   }
-  let db = try SQLiteDB(path: dir + "/" + name, probeTable: probeTable, denied: "\(what) konnte nicht gelesen werden.")
+  let db = try SQLiteDB(path: dir + "/" + name, probeTable: probeTable, denied: "\(what) konnte nicht gelesen werden.", snapshot: true)
   return try body(db)
 }
 
@@ -2208,6 +2211,35 @@ func thunderbirdProfile(_ wanted: String?) throws -> String {
   throw HelperError("Kein Thunderbird-Profil gefunden.")
 }
 
+/// IMAP-Ordnernamen (modifiziertes UTF-7, RFC 3501): „Entw&APw-rfe“ → „Entwürfe“.
+func imapUTF7Decode(_ s: String) -> String {
+  guard s.contains("&") else { return s }
+  var result = ""
+  var rest = Substring(s)
+  while let amp = rest.firstIndex(of: "&") {
+    result += rest[..<amp]
+    let after = rest[rest.index(after: amp)...]
+    guard let dash = after.firstIndex(of: "-") else { result += rest[amp...]; return result }
+    let chunk = after[..<dash]
+    if chunk.isEmpty {
+      result += "&"
+    } else {
+      var b64 = chunk.replacingOccurrences(of: ",", with: "/")
+      while b64.count % 4 != 0 { b64 += "=" }
+      if let data = Data(base64Encoded: b64), let text = String(data: data, encoding: .utf16BigEndian) { result += text }
+      else { result += "&" + chunk + "-" }
+    }
+    rest = after[after.index(after: dash)...]
+  }
+  return result + rest
+}
+
+/// Anzeigename eines Thunderbird-Ordners und letzter URI-Teil (z. B. „INBOX“), beide dekodiert.
+func thunderbirdFolderNames(name: String, uri: String) -> (display: String, tail: String) {
+  let tail = uri.split(separator: "/").last.map { String($0).removingPercentEncoding ?? String($0) } ?? ""
+  return (imapUTF7Decode(name), imapUTF7Decode(tail))
+}
+
 func thunderbirdAction(_ action: String, _ a: Obj) throws -> Any {
   let profile = try thunderbirdProfile(a.str("profile"))
   let limit = a.int("limit") ?? 25
@@ -2222,7 +2254,7 @@ func thunderbirdAction(_ action: String, _ a: Obj) throws -> Any {
   func row(_ st: OpaquePointer, full: Bool) -> Obj {
     let body = colText(st, 7) ?? ""
     var o: Obj = ["id": colInt(st, 0), "date": out(Date(timeIntervalSince1970: Double(colInt(st, 1)) / 1_000_000)),
-                  "subject": colText(st, 2) ?? "", "from": colText(st, 3) ?? "", "to": colText(st, 4) ?? "", "folder": colText(st, 5) ?? ""]
+                  "subject": colText(st, 2) ?? "", "from": colText(st, 3) ?? "", "to": colText(st, 4) ?? "", "folder": imapUTF7Decode(colText(st, 5) ?? "")]
     let att = colText(st, 6) ?? ""
     if !att.isEmpty { o["attachments"] = att.split(separator: "\n").map(String.init) }
     if full {
@@ -2243,7 +2275,16 @@ func thunderbirdAction(_ action: String, _ a: Obj) throws -> Any {
       var conds = ["m.deleted = 0"]
       var params: [Any] = []
       if let since = a.str("since") { conds.append("m.date >= ?"); params.append(Int64(try parseDate(since).0.timeIntervalSince1970 * 1_000_000)) }
-      if let folder = a.str("folder"), !folder.isEmpty { conds.append("LOWER(f.name) = LOWER(?)"); params.append(folder) }
+      if let folder = a.str("folder")?.lowercased(), !folder.isEmpty {
+        // Anzeigename („Posteingang“, „Entwürfe“) oder technischer Name („INBOX“)
+        var ids: [Int64] = []
+        try db.query("SELECT id, name, folderURI FROM folderLocations") { st in
+          let n = thunderbirdFolderNames(name: colText(st, 1) ?? "", uri: colText(st, 2) ?? "")
+          if n.display.lowercased() == folder || n.tail.lowercased() == folder { ids.append(colInt(st, 0)) }
+        }
+        if ids.isEmpty { throw HelperError("Ordner nicht gefunden: \(folder). Verfügbare Ordner zeigt thunderbird_list_folders.") }
+        conds.append("m.folderID IN (" + ids.map(String.init).joined(separator: ",") + ")")
+      }
       if action == "search" {
         guard let q = a.str("query")?.lowercased(), q.count >= 2 else { throw HelperError("Suchtext fehlt (mindestens 2 Zeichen).") }
         let like = "%" + q + "%"
@@ -2277,7 +2318,10 @@ func thunderbirdAction(_ action: String, _ a: Obj) throws -> Any {
         SELECT f.name, f.folderURI, (SELECT COUNT(*) FROM messages m WHERE m.folderID = f.id AND m.deleted = 0) FROM folderLocations f ORDER BY f.folderURI
         """) { st in
         let uri = colText(st, 1) ?? ""
-        rows.append(["name": colText(st, 0) ?? "", "account": URL(string: uri)?.host ?? "", "indexed": colInt(st, 2)])
+        let n = thunderbirdFolderNames(name: colText(st, 0) ?? "", uri: uri)
+        var o: Obj = ["name": n.display, "account": URL(string: uri)?.host ?? "", "indexed": colInt(st, 2)]
+        if n.tail.lowercased() != n.display.lowercased() { o["technical_name"] = n.tail }
+        rows.append(o)
       }
     }
     return rows

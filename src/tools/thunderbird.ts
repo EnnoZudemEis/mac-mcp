@@ -100,7 +100,7 @@ export function registerThunderbird(ctx: ToolContext): void {
     untrusted: true,
     input: {
       profile: PROFILE,
-      folder: z.string().optional().describe("Ordnername, z. B. Inbox oder Sent"),
+      folder: z.string().optional().describe("Ordner: Anzeigename (z. B. Posteingang) oder technischer Name (z. B. INBOX), siehe thunderbird_list_folders"),
       since: z.string().optional().describe("Ab diesem Datum, z. B. 2026-12-01"),
       limit: z.number().int().min(1).max(200).optional().describe("Standard 25"),
     },
@@ -116,7 +116,7 @@ export function registerThunderbird(ctx: ToolContext): void {
       profile: PROFILE,
       query: z.string().min(2),
       field: z.enum(["any", "subject", "from", "to", "body"]).optional().describe("Standard any"),
-      folder: z.string().optional(),
+      folder: z.string().optional().describe("Ordner: Anzeigename oder technischer Name (z. B. INBOX)"),
       since: z.string().optional(),
       limit: z.number().int().min(1).max(200).optional().describe("Standard 25"),
     },
