@@ -80,6 +80,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 
 Vor Senden, Löschen, Überschreiben und Kurzbefehlen fragt Mac MCP in einem eigenen Dialog nach (abschaltbar im Menü, siehe docs/security.md).
 Viele Änderungen lassen sich mit `undo_action` zurücknehmen (verschobene Dateien, Mails und Notizen, Papierkorb, gelesen/Fähnchen/erledigt, gerade angelegte Termine, Erinnerungen und Notizen).
+Empfänger dürfen auch Namen aus den Kontakten sein („an Anna“): Eindeutige Namen werden zur Adresse bzw. Mobilnummer aufgelöst, bei mehreren Treffern fragt Claude nach. Dialog und Testlauf zeigen die aufgelöste Adresse.
 Jedes destruktive Tool kennt `preview: true`: Dann beschreibt es nur, was passieren würde (Empfänger, Ziel, Inhalt), und führt nichts aus.
 
 Mails werden über eine Referenz `Konto/Ordner/ID` angesprochen, die list_emails und search_emails liefern.

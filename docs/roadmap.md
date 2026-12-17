@@ -67,7 +67,7 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 | ~~Diagnose~~ ✓ | `mac_mcp_doctor`: fehlende Freigaben mit betroffenen Tools, Einstellungen, Version |
 | Kurzbefehle | `shortcuts_view` (Details eines Kurzbefehls) |
 | Musik | Bibliothek durchsuchen, Playlists anzeigen und ergänzen |
-| Senden | Empfänger über Kontakte auflösen („schreib Anna“) bei `send_email`/`send_message` |
+| ~~Senden~~ ✓ | Empfänger über Kontakte auflösen („schreib Anna“) bei Mail-Tools und `send_message` |
 | iMessage | Anhänge (Bilder) an Claude zurückgeben |
 | Karten | Route, Fahrzeit, Ort suchen (MapKit im Helfer) |
 | Fenster | Fenster fokussieren und verschieben (Bedienungshilfen-API) |

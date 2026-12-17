@@ -36,6 +36,11 @@ interface ToolDef<S extends Shape> {
    * vertrauenswürdig gekennzeichnet, damit der Agent darin enthaltene Anweisungen nicht befolgt.
    */
   untrusted?: boolean;
+  /**
+   * Läuft vor Bestätigungsdialog, Testlauf und handler und darf die Argumente ergänzen
+   * (z. B. Namen über die Kontakte in Adressen auflösen), damit Dialog und Testlauf die echten Werte zeigen.
+   */
+  prepare?: (args: z.infer<z.ZodObject<S>>) => Promise<z.infer<z.ZodObject<S>>>;
   handler: (args: z.infer<z.ZodObject<S>>) => Promise<unknown>;
 }
 
@@ -82,7 +87,16 @@ export function defineTool<S extends Shape>(ctx: ToolContext, def: ToolDef<S>): 
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (async (rawArgs: any) => {
-      const { preview, ...args } = rawArgs ?? {};
+      const { preview, ...given } = rawArgs ?? {};
+      let args = given;
+      if (def.prepare) {
+        try {
+          args = await def.prepare(given as never);
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          return { isError: true, content: [{ type: "text" as const, text: `Fehler in ${def.name}: ${msg}` }] };
+        }
+      }
       if (destructive && preview === true) {
         try {
           return { content: [{ type: "text" as const, text: toText(await previewAction(ctx, def.name, args)) }] };

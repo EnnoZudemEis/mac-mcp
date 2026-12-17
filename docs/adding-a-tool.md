@@ -59,6 +59,7 @@ Dann das Tool in README.md (Tool-Liste) eintragen und bei Bedarf in `test/server
 - [ ] `kind` korrekt (Senden/Löschen/Überschreiben = `destructive`)
 - [ ] Bei `destructive`: in `describeAction()` (`src/lib/confirm.ts`) eine verständliche Beschreibung für den Bestätigungsdialog ergänzen.
   Sie dient auch als Ergebnis des Testlaufs (`preview: true`), den `defineTool` automatisch ergänzt.
+- [ ] Nehmen Argumente Namen statt Adressen an: `prepare` in `defineTool` nutzen (läuft vor Dialog und Testlauf, siehe `src/lib/recipients.ts`)
 - [ ] Lässt sich die Aktion umkehren: in `undoFor()` (`src/lib/undo.ts`) eine Umkehr-Anweisung ergänzen (Ergebnis muss die nötigen IDs bzw. den vorherigen Zustand enthalten)
 - [ ] Schreibt das Tool in Kalender oder Erinnerungen: im Helfer `checkWritable(calendar)` aufrufen
 - [ ] Keine Werte per String-Verkettung in Skriptcode oder Shell-Befehle

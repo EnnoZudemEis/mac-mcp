@@ -2,11 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { runJxa } from "../lib/jxa.js";
+import { resolveEmails } from "../lib/recipients.js";
 import { resolveAllowed } from "../lib/paths.js";
 import { defineTool, type ToolContext } from "../lib/tool.js";
 
 const REF = "Mail-Referenz (ref) aus list_emails oder search_emails";
-const addresses = z.array(z.string().min(3));
+const addresses = z.array(z.string().min(2)).describe("E-Mail-Adressen oder Namen aus den Kontakten (eindeutige Namen werden aufgelöst)");
 
 const PREFIX = /^\s*((re|aw|wg|fwd?|fw|antw|sv|vs|tr|rif|r)(\[\d+\])?\s*:\s*)/i;
 
@@ -123,6 +124,12 @@ export function registerMail(ctx: ToolContext): void {
     from: z.string().optional().describe("Absenderadresse eines eingerichteten Kontos"),
     attachments: z.array(z.string()).optional().describe("Dateipfade für Anhänge"),
   };
+  const resolveCompose = async <T extends { to: string[]; cc?: string[]; bcc?: string[] }>(a: T): Promise<T> => ({
+    ...a,
+    to: (await resolveEmails(a.to))!,
+    cc: await resolveEmails(a.cc),
+    bcc: await resolveEmails(a.bcc),
+  });
   const checkAttachments = <T extends { attachments?: string[] }>(a: T): T => ({
     ...a,
     attachments: a.attachments?.map((p) => resolveAllowed(p)),
@@ -133,6 +140,7 @@ export function registerMail(ctx: ToolContext): void {
     description: "Erstellt einen Mail-Entwurf und öffnet ihn in Mail, ohne zu senden. Bevorzugt vor send_email.",
     kind: "write",
     input: compose,
+    prepare: resolveCompose,
     handler: (a) => runJxa("mail", "draft", checkAttachments(a)),
   });
 
@@ -141,6 +149,7 @@ export function registerMail(ctx: ToolContext): void {
     description: "Sendet eine Mail sofort. Nur nach ausdrücklicher Bestätigung des Nutzers verwenden.",
     kind: "destructive",
     input: compose,
+    prepare: resolveCompose,
     handler: (a) => runJxa("mail", "send", checkAttachments(a)),
   });
 
@@ -169,6 +178,7 @@ export function registerMail(ctx: ToolContext): void {
       body: z.string().optional().describe("Text über der weitergeleiteten Mail"),
       send: z.boolean().optional().describe("Sofort senden (nur nach Bestätigung)"),
     },
+    prepare: async (a) => ({ ...a, to: (await resolveEmails(a.to))!, cc: await resolveEmails(a.cc) }),
     handler: (a) => runJxa("mail", "forward", a),
   });
 
