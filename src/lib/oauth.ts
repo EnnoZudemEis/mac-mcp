@@ -10,6 +10,13 @@ export type OAuthService = "microsoft" | "google" | "slack";
 
 export const SERVICE_LABEL: Record<OAuthService, string> = { microsoft: "Microsoft 365", google: "Google", slack: "Slack" };
 
+/** Weg ohne Cloud-Anmeldung, für Fehlermeldungen und die Diagnose. */
+export const ALTERNATIVE: Record<OAuthService, string> = {
+  microsoft: "Ohne Anmeldung: Outlook/Exchange-Konto in Apple Mail und Kalender hinzufügen (Systemeinstellungen › Internetaccounts), dann list_emails, search_emails und list_calendar_events nutzen; OneDrive-Dateien über die OneDrive-App mit file_search/file_read.",
+  google: "Ohne Anmeldung: Google-Konto in Apple Mail und Kalender hinzufügen (Systemeinstellungen › Internetaccounts) oder in Thunderbird, dann list_emails/search_emails bzw. thunderbird_search_emails und list_calendar_events nutzen; Drive-Dateien über „Google Drive für den Desktop“ mit file_search/file_read.",
+  slack: "Für Slack gibt es keinen Weg ohne Anmeldung.",
+};
+
 type TokenSource = (service: OAuthService) => Promise<string>;
 
 let source: TokenSource | null = null;
@@ -46,8 +53,13 @@ export function socketTokenSource(socketPath: string): TokenSource {
 }
 
 export async function accessToken(service: OAuthService): Promise<string> {
-  if (!source) throw new Error(`${SERVICE_LABEL[service]} ist nicht verbunden. In Mac MCP › Einstellungen › Cloud-Dienste auf „Verbinden“ klicken.`);
-  return source(service);
+  if (!source) throw new Error(`${SERVICE_LABEL[service]} ist nicht verbunden. In Mac MCP › Einstellungen › Cloud-Dienste auf „Verbinden“ klicken. ${ALTERNATIVE[service]}`);
+  try {
+    return await source(service);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    throw new Error(/nicht verbunden|abgelaufen/.test(msg) ? `${msg} ${ALTERNATIVE[service]}` : msg);
+  }
 }
 
 type Fetch = typeof fetch;

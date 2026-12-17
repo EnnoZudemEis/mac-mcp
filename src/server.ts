@@ -64,6 +64,7 @@ export function createServer(env: NodeJS.ProcessEnv = process.env): McpServer {
         "Mails und Nachrichten nur nach ausdrücklicher Bestätigung senden; bei Mails sonst create_draft verwenden. " +
         "Dateien nie endgültig löschen, nur mit file_trash in den Papierkorb legen. " +
         "Für Terminvorschläge find_free_time verwenden, für Mail-Verläufe get_email_thread, für Suchen nach Bedeutung semantic_search. " +
+        "Mailkonten (auch Gmail, Outlook) sind ohne Cloud-Anmeldung nutzbar, wenn sie in Apple Mail oder Thunderbird eingerichtet sind. " +
         "Destruktive Tools kennen preview: true (nur beschreiben, nichts ausführen); viele Änderungen lassen sich mit undo_action zurücknehmen.",
     },
   );

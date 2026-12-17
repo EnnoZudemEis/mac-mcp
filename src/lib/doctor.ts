@@ -5,6 +5,7 @@ import { auditPath } from "./audit.js";
 import { HELPER_PATH, runHelper } from "./helper.js";
 import { JXA_DIR } from "./jxa.js";
 import { allowedRoots } from "./paths.js";
+import { ALTERNATIVE, type OAuthService } from "./oauth.js";
 import { DEFAULT_LIMITS } from "./ratelimit.js";
 import type { ToolContext } from "./tool.js";
 import { VERSION } from "../version.js";
@@ -79,6 +80,12 @@ export async function diagnose(ctx: ToolContext): Promise<Record<string, unknown
       audit_log: auditPath(),
     },
     permissions,
+    cloud: {
+      connected: (process.env.MAC_MCP_CONNECTED ?? "").split(",").filter(Boolean),
+      token_services: ["todoist", "notion"].filter((s) => process.env[`MAC_MCP_${s.toUpperCase()}_TOKEN`]),
+      note: "Cloud-Apps sind noch nicht von Microsoft/Google geprüft (Warnhinweis bei der Anmeldung, Google: Ablauf nach 7 Tagen).",
+      alternatives: Object.fromEntries((Object.keys(ALTERNATIVE) as OAuthService[]).map((k) => [k, ALTERNATIVE[k]])),
+    },
     files,
   };
 }

@@ -35,6 +35,13 @@ enum CloudToken: String, CaseIterable {
 }
 
 struct CloudView: View {
+  private func openInternetAccounts() {
+    let urls = ["x-apple.systempreferences:com.apple.Internet-Accounts-Settings.extension",
+                "x-apple.systempreferences:com.apple.preferences.internetaccounts"]
+    for u in urls { if let url = URL(string: u), NSWorkspace.shared.open(url) { return } }
+    NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/System Settings.app"))
+  }
+
   private func connect(_ p: OAuthProvider) {
     busy = p.id
     message = nil
@@ -62,28 +69,46 @@ struct CloudView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      ForEach(OAuthProvider.all.filter(\.configured), id: \.id) { p in
-        HStack(alignment: .firstTextBaseline) {
-          VStack(alignment: .leading, spacing: 2) {
-            HStack {
-              Text(p.label).bold()
-              Text(accounts[p.id].map { "verbunden: \($0)" } ?? "nicht verbunden").foregroundStyle(.secondary)
+      ForEach(OAuthProvider.all, id: \.id) { p in
+        VStack(alignment: .leading, spacing: 4) {
+          HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+              HStack {
+                Text(p.label).bold()
+                Text(!p.configured ? "noch nicht verfügbar" : accounts[p.id].map { "verbunden: \($0)" } ?? "nicht verbunden")
+                  .foregroundStyle(.secondary)
+              }
+              Text(p.detail).font(.caption).foregroundStyle(.secondary)
             }
-            Text(p.detail).font(.caption).foregroundStyle(.secondary)
+            Spacer()
+            if !p.configured {
+              EmptyView()
+            } else if busy == p.id {
+              ProgressView().controlSize(.small)
+              Text("Anmeldung im Browser …").font(.caption)
+            } else if accounts[p.id] != nil {
+              Button("Trennen") { OAuthStore.save(p.id, nil); accounts[p.id] = nil; state.cloudTokensChanged() }
+            } else {
+              Button("Verbinden") { connect(p) }.disabled(busy != nil)
+            }
           }
-          Spacer()
-          if busy == p.id {
-            ProgressView().controlSize(.small)
-            Text("Anmeldung im Browser …").font(.caption)
-          } else if accounts[p.id] != nil {
-            Button("Trennen") { OAuthStore.save(p.id, nil); accounts[p.id] = nil; state.cloudTokensChanged() }
-          } else {
-            Button("Verbinden") { connect(p) }.disabled(busy != nil)
+          if p.configured && !p.verified {
+            Label(p.limits, systemImage: "exclamationmark.triangle")
+              .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+          }
+          if !p.configured || !p.verified {
+            Text("Ohne Anmeldung: \(p.alternative)")
+              .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
           }
         }
       }
+      HStack {
+        Button("Internetaccounts öffnen") { openInternetAccounts() }
+        Text("Gmail, Outlook, Exchange u. a. dort hinzufügen: Mac MCP nutzt sie dann über Mail und Kalender.")
+          .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      }
       if let message { Text(message).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
-      if OAuthProvider.all.contains(where: \.configured) { Divider() }
+      Divider()
       ForEach(CloudToken.allCases, id: \.self) { t in
         VStack(alignment: .leading, spacing: 4) {
           HStack {

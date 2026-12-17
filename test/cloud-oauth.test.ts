@@ -46,6 +46,7 @@ describe("Cloud-Dienste mit Browser-Anmeldung", () => {
     const client = await connect({ MAC_MCP_CONNECTED: "microsoft", MAC_MCP_MODULES: "microsoft" });
     const r = await client.callTool({ name: "m365_list_emails", arguments: {} });
     expect(text(r)).toMatch(/Microsoft 365 ist nicht verbunden.*Verbinden/);
+    expect(text(r)).toMatch(/Ohne Anmeldung: .*Apple Mail/);
   });
 
   it("Microsoft 365: Mails mit Token und Graph-Abfrage", async () => {

@@ -4,6 +4,9 @@ Nutzer verbinden Microsoft 365, Google und Slack mit einem Klick auf **„Verbin
 Der Browser öffnet sich, sie melden sich an, fertig. Damit das geht, registriert der Herausgeber **einmal** je Dienst eine App
 und trägt die öffentlichen Client-IDs in `app/MacMCP/OAuth.swift` (`OAuthClients`) ein. Danach ein Release bauen.
 
+Solange die Apps nicht geprüft sind, zeigt Mac MCP die Grenzen in den Einstellungen an (`verified`, `limits`,
+`alternative` in `OAuthProvider`). Nach einer Prüfung `verified: true` setzen. Für Nutzer: docs/cloud-alternatives.md.
+
 Für alle drei gilt:
 
 - **Rückleitungsadresse (Redirect URI):** `http://localhost:47301/oauth/callback`

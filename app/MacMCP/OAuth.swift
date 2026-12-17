@@ -37,6 +37,13 @@ struct OAuthProvider {
   /// Slack erwartet die Nutzer-Berechtigungen als user_scope.
   var scopeParam = "scope"
   var extraParams: [String: String] = [:]
+  /// Von Microsoft/Google/Slack geprüft? Solange nicht, zeigt die App die Grenzen an.
+  var verified = false
+  /// Grenzen, solange die App nicht geprüft ist (für den Hinweis in den Einstellungen).
+  var limits = ""
+  /// Weg ohne Cloud-Anmeldung.
+  var alternative = ""
+
   /// Liest Tokens aus der Antwort (Slack verschachtelt sie unter authed_user).
   var parse: (_ json: [String: Any]) -> OAuthTokens? = OAuthProvider.standardParse
   /// Konto-Bezeichnung nach der Anmeldung (z. B. E-Mail-Adresse).
@@ -61,6 +68,8 @@ struct OAuthProvider {
       clientID: OAuthClients.microsoft,
       scopes: ["offline_access", "User.Read", "Mail.ReadWrite", "Mail.Send", "Calendars.ReadWrite", "Files.Read.All", "Chat.Read"],
       extraParams: ["prompt": "select_account"],
+      limits: "Noch nicht von Microsoft verifiziert: Bei der Anmeldung steht „nicht verifizierter Herausgeber“; manche Firmen erlauben solche Apps nur nach Freigabe durch die IT.",
+      alternative: "Outlook/Exchange-Konto in Apple Mail und Kalender hinzufügen (Internetaccounts), OneDrive-App installieren: Dann nutzt Mac MCP Mail, Kalender und Dateien ohne Anmeldung.",
       identity: { token in
         let j = await getJSON("https://graph.microsoft.com/v1.0/me", token)
         return (j?["mail"] as? String) ?? (j?["userPrincipalName"] as? String)
@@ -73,6 +82,8 @@ struct OAuthProvider {
       scopes: ["openid", "email", "https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.compose",
                "https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/drive.readonly"],
       extraParams: ["access_type": "offline", "prompt": "consent"],
+      limits: "Noch nicht von Google geprüft: Google zeigt „App nicht überprüft“ (über „Erweitert“ fortfahren), die Anmeldung läuft nach 7 Tagen ab und höchstens 100 Personen können sich anmelden.",
+      alternative: "Google-Konto in Apple Mail und Kalender hinzufügen (Internetaccounts) oder in Thunderbird, Google Drive für den Desktop installieren: Dann nutzt Mac MCP Gmail, Kalender und Drive-Dateien ohne Anmeldung.",
       identity: { token in (await getJSON("https://openidconnect.googleapis.com/v1/userinfo", token))?["email"] as? String }),
     OAuthProvider(
       id: "slack", label: "Slack", detail: "Kanäle, Direktnachrichten, Suche, Nachrichten senden",
@@ -82,6 +93,8 @@ struct OAuthProvider {
       scopes: ["channels:read", "channels:history", "groups:read", "groups:history", "im:read", "im:history",
                "mpim:read", "mpim:history", "users:read", "search:read", "chat:write"],
       scopeParam: "user_scope",
+      limits: "Slack-Anmeldungen laufen nach 30 Tagen ab; manche Firmen-Workspaces verlangen eine Freigabe durch Administratoren.",
+      alternative: "Ohne Anmeldung gibt es für Slack keinen Weg; Benachrichtigungen per Mail lassen sich über Apple Mail lesen.",
       parse: { j in
         guard (j["ok"] as? Bool) == true else { return nil }
         let u = (j["authed_user"] as? [String: Any]) ?? j
