@@ -548,6 +548,26 @@
         }
       }
     },
+    "Apple Intelligence": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence"
+          }
+        }
+      }
+    },
+    "Apple Intelligence (auf dem Gerät, macOS 26)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence (on device, macOS 26)"
+          }
+        }
+      }
+    },
     "Apple Mail steuern (Automation)": {
       "localizations": {
         "en": {

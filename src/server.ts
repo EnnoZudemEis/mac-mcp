@@ -29,6 +29,7 @@ import { registerThings } from "./tools/things.js";
 import { registerOmniFocus } from "./tools/omnifocus.js";
 import { registerBear } from "./tools/bear.js";
 import { registerOutlook } from "./tools/outlook.js";
+import { registerAi } from "./tools/ai.js";
 import { registerOffice } from "./tools/office.js";
 import { registerPhotos } from "./tools/photos.js";
 import { registerReminders } from "./tools/reminders.js";
@@ -52,6 +53,7 @@ const MODULES = {
   omnifocus: registerOmniFocus,
   bear: registerBear,
   outlook: registerOutlook,
+  ai: registerAi,
   calendar: registerCalendar,
   contacts: registerContacts,
   files: registerFiles,
@@ -127,7 +129,9 @@ export function createServer(env: NodeJS.ProcessEnv = process.env): McpServer {
   };
   const enabled = list(env.MAC_MCP_MODULES);
   ctx.modules = enabled;
-  const isEnabled = (name: string) => (enabled ? enabled.includes(name) : !DEFAULT_OFF.has(name) && appInstalled(name));
+  // Apple Intelligence nur, wenn die App sie als verfügbar meldet (MAC_MCP_AI=1) oder der Bereich ausdrücklich genannt ist.
+  const isEnabled = (name: string) =>
+    enabled ? enabled.includes(name) : !DEFAULT_OFF.has(name) && appInstalled(name) && (name !== "ai" || env.MAC_MCP_AI === "1");
   for (const [name, register] of Object.entries(MODULES)) {
     if (isEnabled(name)) register({ ...ctx, module: name });
   }

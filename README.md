@@ -69,6 +69,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 | `MAC_MCP_MODULES=mail,notes` | Nur diese Module laden (`brief, mail, messages, reminders, notes, calendar, contacts, files, office, photos, safari, chrome, firefox, thunderbird, maps, screen, search, system, voice`, dazu ausdrücklich `weather`) |
 | `MAC_MCP_ROOTS=~/Documents:~/Desktop` | Erlaubte Verzeichnisse für Datei-Tools (Standard: Home). `.ssh`, `.gnupg`, `.aws`, Schlüsselbund und Cookies sind immer gesperrt |
 | `MAC_MCP_OBSIDIAN_VAULTS` | Zusätzliche Obsidian- bzw. Markdown-Vaults (durch `:` getrennt), falls sie nicht in Obsidians eigener Liste stehen |
+| `MAC_MCP_AI` | `1` = Apple Intelligence ist verfügbar, die ai_*-Tools werden angeboten; setzt die App |
 | `MAC_MCP_POLICY_FILE` | JSON-Datei für Pause und Privatmodus (`paused_until`, `exclude`), wird bei jedem Aufruf gelesen; setzt die App |
 | `MAC_MCP_EVENTS_SOCKET` | Socket der App für das Aktivitätsprotokoll (nur Metadaten pro Aufruf, keine Inhalte); setzt die App |
 | `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR` | Pfade zu Helfer und JXA-Skripten (setzt die App) |
@@ -87,6 +88,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 - **OmniFocus** (Pro-Lizenz nötig): omnifocus_overview, omnifocus_list (Eingang, markiert, fällig, Projekt, Tag), omnifocus_search, omnifocus_get_task, omnifocus_add_task, omnifocus_update_task, omnifocus_complete_task, omnifocus_delete_task
 - **Bear:** bear_search (Text, Tag), bear_read, bear_tags (lesend aus der Datenbank, Festplattenvollzugriff), bear_create_note, bear_append (über Bears URL-Schema, im Hintergrund)
 - **Outlook für Mac** (nur klassisches Outlook, ohne Anmeldung): outlook_list_folders, outlook_list_emails, outlook_search_emails, outlook_read_email, outlook_list_events, outlook_create_draft (öffnet einen Entwurf, sendet nichts)
+- **Apple Intelligence** (macOS 26, auf dem Gerät): ai_status, ai_summarize (Mail, mehrere Mails, Notiz, Datei oder Text; kurz, Stichpunkte oder nur Aufgaben), ai_classify (Einordnung in vorgegebene Kategorien)
 - **Kalender:** list_calendars, list_calendar_events, get_calendar_event (Teilnehmer mit Zusage-Status, Meeting-Link), join_next_meeting (Zoom/Teams/Meet/Webex des laufenden oder nächsten Termins öffnen), find_free_time (freie Zeitfenster), create_calendar_event, update_calendar_event, delete_calendar_event (Serientermine über `repeat`)
 - **Kontakte:** search_contacts, get_contact, create_contact, update_contact, list_contact_groups, create_contact_group, add_contact_to_group
 - **Dateien:** file_list, file_read (Text, PDF mit Seitenbereich, Word, Excel, RTF, Pages, HTML; Texterkennung für Bilder und gescannte PDFs, auf dem Gerät), file_search, file_write, file_info, file_create_folder, file_move, file_copy, file_trash, file_open

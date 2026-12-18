@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
 
 /// Nutzer-Einstellungen, die an den Server weitergegeben werden.
 enum Settings {
@@ -110,6 +113,7 @@ enum Settings {
     env["MAC_MCP_CONFIRM_SOCKET"] = Paths.confirmSocket.path
     if activityLog { env["MAC_MCP_EVENTS_SOCKET"] = Paths.eventsSocket.path }
     env["MAC_MCP_POLICY_FILE"] = Paths.policyFile.path
+    if AppleIntelligenceCheck.available { env["MAC_MCP_AI"] = "1" }
     return env
   }
 }
@@ -149,5 +153,17 @@ enum PolicyFile {
     } catch {
       NSLog("Richtlinie nicht geschrieben: \(error.localizedDescription)")
     }
+  }
+}
+
+/// Ist Apple Intelligence (Foundation Models) auf diesem Mac nutzbar? Dann bietet der Server die ai_*-Tools an.
+enum AppleIntelligenceCheck {
+  static var available: Bool {
+    #if canImport(FoundationModels)
+    if #available(macOS 26.0, *) {
+      if case .available = SystemLanguageModel.default.availability { return true }
+    }
+    #endif
+    return false
   }
 }

@@ -323,4 +323,6 @@ EN = {
 "Outlook": "Outlook",
 "Outlook für Mac (klassisch)": "Outlook for Mac (legacy)",
 "Outlook: Entwürfe öffnen": "Outlook: open drafts",
+"Apple Intelligence": "Apple Intelligence",
+"Apple Intelligence (auf dem Gerät, macOS 26)": "Apple Intelligence (on device, macOS 26)",
 }

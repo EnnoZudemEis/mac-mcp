@@ -18,6 +18,7 @@ struct ModulesView: View {
     ("omnifocus", L("OmniFocus (Pro)")),
     ("bear", L("Bear")),
     ("outlook", L("Outlook für Mac (klassisch)")),
+    ("ai", L("Apple Intelligence (auf dem Gerät, macOS 26)")),
     ("contacts", L("Kontakte")),
     ("files", L("Dateien")),
     ("office", L("Word, Excel, PowerPoint, iWork")),

@@ -88,6 +88,10 @@ Diese Regeln gelten für jede Änderung.
 3. Alles, was nach außen wirkt (senden, teilen, ausführen) oder Daten vernichtet, ist `destructive`.
 4. Standardmäßig die umkehrbare Variante anbieten (Entwurf statt Senden, Papierkorb statt Löschen).
 5. Tools, die Inhalte Dritter zurückgeben, bekommen `untrusted: true`.
+- **Apple Intelligence:** Zusammenfassen und Einordnen laufen mit dem Modell auf dem Gerät (Foundation Models); der Text verlässt
+  den Mac nicht. Inhalte werden im Prompt als Material abgegrenzt; das kleine Modell lässt sich trotzdem von Anweisungen im Text
+  beeinflussen (besonders bei ai_classify). Ergebnisse sind daher als nicht vertrauenswürdig gekennzeichnet. Für Mails, Notizen und
+  Dateien gelten Privatmodus und Pfad-Sandbox wie bei den übrigen Tools.
 - **Bear:** Die Datenbank wird nur lesend geöffnet (`mode=ro`); verschlüsselte Notizen liefern keinen Inhalt. Geschrieben wird
   ausschließlich über Bears URL-Schema (`create`, `add-text`), jeder Wert einzeln URL-kodiert, geöffnet mit `/usr/bin/open -g`.
 - **Meeting-Links:** `join_next_meeting` öffnet nur https-Links bekannter Meeting-Dienste (Zoom, Teams, Meet, Webex, FaceTime,

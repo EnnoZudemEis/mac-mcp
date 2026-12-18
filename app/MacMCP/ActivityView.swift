@@ -28,7 +28,7 @@ enum ActivityText {
     "calendar": L("Kalender"), "contacts": L("Kontakte"), "files": L("Dateien"), "office": L("Office"), "photos": L("Fotos"),
     "safari": L("Safari"), "chrome": L("Chrome"), "firefox": L("Firefox"), "thunderbird": L("Thunderbird"), "maps": L("Karten"),
     "screen": L("Bildschirm"), "search": L("Suche"), "system": L("System"), "voice": L("Sprachmemos"), "weather": L("Wetter"),
-    "microsoft": L("Microsoft 365"), "google": L("Google"), "slack": L("Slack"), "todoist": L("Todoist"), "notion": L("Notion"), "obsidian": L("Obsidian"), "things": L("Things"), "omnifocus": L("OmniFocus"), "bear": L("Bear"), "outlook": L("Outlook"),
+    "microsoft": L("Microsoft 365"), "google": L("Google"), "slack": L("Slack"), "todoist": L("Todoist"), "notion": L("Notion"), "obsidian": L("Obsidian"), "things": L("Things"), "omnifocus": L("OmniFocus"), "bear": L("Bear"), "outlook": L("Outlook"), "ai": L("Apple Intelligence"),
   ]
 
   static func module(_ id: String) -> String { modules[id] ?? id }
