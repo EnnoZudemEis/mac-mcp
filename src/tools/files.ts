@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import { z } from "zod";
 import { runHelper } from "../lib/helper.js";
 import { allowedRoots, resolveAllowed } from "../lib/paths.js";
+import { isPrivatePath } from "../lib/policy.js";
 import { defineTool, type ToolContext } from "../lib/tool.js";
 import { pptxToText } from "../lib/ooxml.js";
 import { iworkToText, xlsxToText } from "./office.js";
@@ -83,6 +84,7 @@ export function registerFiles(ctx: ToolContext): void {
       const rows = await Promise.all(
         entries
           .filter((e) => a.show_hidden || !e.name.startsWith("."))
+          .filter((e) => !isPrivatePath(path.join(dir, e.name))) // Privatmodus: ausgeschlossene Ordner nicht einmal nennen
           .slice(0, a.limit ?? 500)
           .map(async (e) => {
             const full = path.join(dir, e.name);
@@ -95,7 +97,7 @@ export function registerFiles(ctx: ToolContext): void {
             };
           }),
       );
-      return { path: dir, total: entries.length, entries: rows };
+      return { path: dir, total: entries.filter((e) => !isPrivatePath(path.join(dir, e.name))).length, entries: rows };
     },
   });
 

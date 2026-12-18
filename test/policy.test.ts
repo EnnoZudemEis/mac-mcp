@@ -117,6 +117,16 @@ describe("Privatmodus", () => {
     expect(events[0]).toMatchObject({ status: "error", error: "private" });
   });
 
+  it("nennt private Ordner nicht einmal in Ordnerlisten", async () => {
+    fs.mkdirSync(path.join(dir, "Geheim"));
+    fs.mkdirSync(path.join(dir, "Offen"));
+    writePolicy({ exclude: { paths: [path.join(fs.realpathSync(dir), "Geheim")] } });
+    const client = await connect({ MAC_MCP_MODULES: "files", MAC_MCP_ROOTS: dir, MAC_MCP_POLICY_FILE: policyFile });
+    const res = await client.callTool({ name: "file_list", arguments: { path: dir } });
+    expect(text(res)).toContain("Offen");
+    expect(text(res)).not.toContain("Geheim");
+  });
+
   it("blockiert Änderungen an privaten Notizen und Kontakten über ihre ID", async () => {
     const lookups: string[] = [];
     setTargetLookup(async (module, id) => {

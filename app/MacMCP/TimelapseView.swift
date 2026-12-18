@@ -191,11 +191,18 @@ struct TimelapseFrame: View {
           .frame(height: g.size.height * 0.38)
           .contentShape(Rectangle())
           .gesture(DragGesture(minimumDistance: 0).onChanged { v in
-            onSeek?(Double((v.location.x - 90) / max(1, g.size.width - 110)))
+            onSeek?(Double((v.location.x - laneLeft) / max(1, g.size.width - laneLeft - 20)))
           })
       }
     }
     .foregroundStyle(.white)
+  }
+
+  /// Gleicher linker Rand wie in drawLanes (für das Spulen mit der Maus).
+  private var laneLeft: CGFloat {
+    // Nach der längsten Spurbeschriftung (z. B. „Apple Intelligence“), ca. 5,8 pt pro Zeichen bei 9,5 pt.
+    let widest = data.lanes.map { CGFloat(ActivityText.module($0).count) * 5.8 }.max() ?? 60
+    return max(70, widest + 18)
   }
 
   private var counters: some View {
@@ -222,7 +229,7 @@ struct TimelapseFrame: View {
 
   private func drawLanes(_ ctx: inout GraphicsContext, size: CGSize) {
     let lanes = data.lanes
-    let left: CGFloat = 90, right: CGFloat = 20, top: CGFloat = 10, bottom: CGFloat = 22
+    let left: CGFloat = laneLeft, right: CGFloat = 20, top: CGFloat = 10, bottom: CGFloat = 22
     let width = size.width - left - right
     let laneH = (size.height - top - bottom) / CGFloat(max(lanes.count, 1))
     func x(_ d: Date) -> CGFloat { left + width * CGFloat(d.timeIntervalSince(data.start) / data.span) }

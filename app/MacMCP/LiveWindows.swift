@@ -77,6 +77,18 @@ final class LivePanel: NSPanel {
   override var canBecomeMain: Bool { false }
 }
 
+/// Meldet nur das Schließen durch den Nutzer (nicht das Schließen beim Beenden der App).
+final class LivePanelDelegate: NSObject, NSWindowDelegate {
+  private let onUserClose: () -> Void
+  init(onUserClose: @escaping () -> Void) { self.onUserClose = onUserClose }
+
+  func windowShouldClose(_ sender: NSWindow) -> Bool {
+    // Erst nach dem Schließen ausschalten, damit close(kind) das Fenster nicht doppelt schließt.
+    DispatchQueue.main.async { self.onUserClose() }
+    return true
+  }
+}
+
 /// Öffnet, schließt und konfiguriert die Live-Fenster und stellt sie beim Start wieder her.
 @MainActor
 final class LiveWindowManager: ObservableObject {
@@ -88,6 +100,7 @@ final class LiveWindowManager: ObservableObject {
   private var panels: [LiveKind: LivePanel] = [:]
   private var visibility: [LiveKind: LiveVisibility] = [:]
   private var observers: [LiveKind: [NSObjectProtocol]] = [:]
+  private var delegates: [LiveKind: LivePanelDelegate] = [:]
   private var screenObserver: NSObjectProtocol?
 
   func restore() {
@@ -157,16 +170,11 @@ final class LiveWindowManager: ObservableObject {
     obs.append(NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: panel, queue: .main) { [weak panel, weak vis] _ in
       MainActor.assumeIsolated { vis?.visible = panel?.occlusionState.contains(.visible) ?? false }
     })
-    // Schließen über den roten Knopf = Ansicht ausschalten.
-    obs.append(NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: panel, queue: .main) { [weak self] _ in
-      MainActor.assumeIsolated {
-        guard let self, self.panels[kind] != nil else { return }
-        self.panels[kind] = nil
-        self.visibility[kind] = nil
-        self.observers.removeValue(forKey: kind)?.forEach(NotificationCenter.default.removeObserver)
-        self.update(kind) { $0.enabled = false }
-      }
-    })
+    // Schließen durch den Nutzer (roter Knopf, ⌘W) = Ansicht ausschalten. windowShouldClose ruft macOS nur dafür auf,
+    // nicht beim Beenden der App: So bleiben eingeschaltete Ansichten über Neustarts und Updates erhalten.
+    let closer = LivePanelDelegate { [weak self] in self?.setEnabled(kind, false) }
+    delegates[kind] = closer
+    panel.delegate = closer
     observers[kind] = obs
     panels[kind] = panel
     apply(kind)
@@ -177,6 +185,8 @@ final class LiveWindowManager: ObservableObject {
     guard let panel = panels.removeValue(forKey: kind) else { return }
     observers.removeValue(forKey: kind)?.forEach(NotificationCenter.default.removeObserver)
     visibility[kind] = nil
+    panel.delegate = nil
+    delegates[kind] = nil
     panel.close()
   }
 
