@@ -16,6 +16,7 @@ struct ToolEvent: Codable, Identifiable, Hashable {
   let bytes: Int
   let items: Int?
   let ext: String?
+  let untrusted: Bool?
   let error: String?
 
   var date: Date { EventServer.isoParser.date(from: time) ?? EventServer.isoParserNoFraction.date(from: time) ?? .distantPast }
@@ -89,6 +90,25 @@ final class EventServer {
       }
     }
     return Array(out.suffix(limit))
+  }
+
+  /// Alle Ereignisse eines Tages (für den Zeitraffer).
+  static func loadDay(_ day: Date) -> [ToolEvent] {
+    guard let text = try? String(contentsOf: fileURL(for: day), encoding: .utf8) else { return [] }
+    return text.split(separator: "\n").compactMap { try? JSONDecoder().decode(ToolEvent.self, from: Data($0.utf8)) }
+  }
+
+  /// Tage mit gespeicherten Ereignissen, neueste zuerst.
+  static func availableDays() -> [Date] {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.dateFormat = "yyyy-MM-dd"
+    let files = (try? FileManager.default.contentsOfDirectory(atPath: Paths.logDir.path)) ?? []
+    let days = files.compactMap { name -> Date? in
+      guard name.hasPrefix("events-"), name.hasSuffix(".jsonl") else { return nil }
+      return f.date(from: String(name.dropFirst(7).dropLast(6)))
+    }
+    return days.sorted(by: >)
   }
 
   static func fileURL(for day: Date) -> URL {

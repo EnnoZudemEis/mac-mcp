@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum MainTab: Hashable { case setup, activity, settings }
+enum MainTab: Hashable { case setup, activity, live, settings }
 
 /// Hauptfenster. Enthält alle Menüeinträge, damit die App auch bedienbar bleibt,
 /// wenn macOS das Symbol in einer vollen Menüleiste ausblendet.
@@ -16,6 +16,7 @@ struct MainView: View {
       Picker("Bereich", selection: $state.tab) {
         Text("Einrichtung").tag(MainTab.setup)
         Text("Aktivität").tag(MainTab.activity)
+        Text("Live").tag(MainTab.live)
         Text("Einstellungen").tag(MainTab.settings)
       }
       .pickerStyle(.segmented).labelsHidden().fixedSize()
@@ -26,6 +27,7 @@ struct MainView: View {
           switch state.tab {
           case .setup: SetupView()
           case .activity: ActivityView().environmentObject(state.activity)
+          case .live: LiveSettingsView()
           case .settings: SettingsView()
           }
         }

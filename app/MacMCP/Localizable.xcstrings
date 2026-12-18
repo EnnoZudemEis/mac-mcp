@@ -13,6 +13,7 @@
         }
       }
     },
+    "%@ ": {},
     "%@ Tsd.": {
       "localizations": {
         "en": {
@@ -29,6 +30,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ is connected and last used %@."
+          }
+        }
+      }
+    },
+    "%@ möchte:": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ wants to:"
           }
         }
       }
@@ -73,6 +84,16 @@
         }
       }
     },
+    "%@ · %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "%@ · %@ · %lld ms": {
       "localizations": {
         "en": {
@@ -103,12 +124,32 @@
         }
       }
     },
+    "%lld %%": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld %%"
+          }
+        }
+      }
+    },
     "%lld / Min.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "%lld / min"
+          }
+        }
+      }
+    },
+    "%lld Clients · %lld Tools heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld clients · %lld tools today"
           }
         }
       }
@@ -193,6 +234,8 @@
         }
       }
     },
+    "16×": {},
+    "1×": {},
     "2. In Claude eintragen": {
       "localizations": {
         "en": {
@@ -233,6 +276,17 @@
         }
       }
     },
+    "3D-Konstellation aus Clients, Bereichen und Tools": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3D constellation of clients, areas and tools"
+          }
+        }
+      }
+    },
+    "4×": {},
     "<h2>Anmeldung nicht abgeschlossen.</h2><p>Du kannst dieses Fenster schließen und es in Mac MCP erneut versuchen.</p>": {
       "localizations": {
         "en": {
@@ -383,12 +437,42 @@
         }
       }
     },
+    "Als Video exportieren …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export as video …"
+          }
+        }
+      }
+    },
     "Anmeldung im Browser …": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Signing in via browser …"
+          }
+        }
+      }
+    },
+    "Ansicht schließen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close view"
+          }
+        }
+      }
+    },
+    "Ansichten wechseln": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rotate views"
           }
         }
       }
@@ -419,6 +503,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Control Apple Mail (Automation)"
+          }
+        }
+      }
+    },
+    "Aufrufe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "calls"
+          }
+        }
+      }
+    },
+    "Aufrufe heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "calls today"
+          }
+        }
+      }
+    },
+    "Aus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        }
+      }
+    },
+    "Aus (freies Fenster)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off (free window)"
           }
         }
       }
@@ -673,6 +797,16 @@
         }
       }
     },
+    "Deckkraft": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opacity"
+          }
+        }
+      }
+    },
     "Deinstallieren": {
       "localizations": {
         "en": {
@@ -693,12 +827,32 @@
         }
       }
     },
+    "Der Mac als Kern, Apps als Monde, jeder Aufruf ein Komet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac as the core, apps as moons, every call a comet"
+          }
+        }
+      }
+    },
     "Die Einträge in Claude Code und Claude Desktop, der Start bei Anmeldung, die Protokolle und die App selbst werden entfernt. Die macOS-Freigaben lassen sich danach in den Systemeinstellungen löschen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "The entries in Claude Code and Claude Desktop, launch at login, the logs and the app itself will be removed. You can delete the macOS permissions in System Settings afterwards."
+          }
+        }
+      }
+    },
+    "Ebene": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Level"
           }
         }
       }
@@ -953,6 +1107,16 @@
         }
       }
     },
+    "Gespeichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved"
+          }
+        }
+      }
+    },
     "Gespeichert werden nur Metadaten (Tool, Client, Dauer, Anzahl), nie Inhalte. Aufbewahrung: %lld Tage.": {
       "localizations": {
         "en": {
@@ -1033,6 +1197,26 @@
         }
       }
     },
+    "Hauptbildschirm": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Main display"
+          }
+        }
+      }
+    },
+    "Heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today"
+          }
+        }
+      }
+    },
     "Hinzufügen": {
       "localizations": {
         "en": {
@@ -1053,12 +1237,42 @@
         }
       }
     },
+    "Immer im Vordergrund": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always on top"
+          }
+        }
+      }
+    },
+    "Inhalte Dritter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "third-party content"
+          }
+        }
+      }
+    },
     "Internetaccounts öffnen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Open Internet Accounts"
+          }
+        }
+      }
+    },
+    "Jede Ansicht ist ein eigenes Fenster: dorthin ziehen, wo sie laufen soll. Position, Größe und Bildschirm bleiben gespeichert. Rechtsklick in eine Ansicht öffnet dieselben Einstellungen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each view is its own window: drag it wherever it should run. Position, size and display are remembered. Right-click a view for the same settings."
           }
         }
       }
@@ -1079,6 +1293,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Channels, direct messages, search, sending messages"
+          }
+        }
+      }
+    },
+    "Kapsel oben am Bildschirm: zeigt jeden Aufruf und wartende Bestätigungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capsule at the top of the screen: shows every call and pending confirmations"
           }
         }
       }
@@ -1109,6 +1333,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "No %@ found (permission missing?)."
+          }
+        }
+      }
+    },
+    "Klickdurchlässig": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click-through"
+          }
+        }
+      }
+    },
+    "Klickdurchlässig (Klicks gehen an das Fenster darunter)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click-through (clicks go to the window below)"
           }
         }
       }
@@ -1199,6 +1443,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "limit reached"
+          }
+        }
+      }
+    },
+    "Live": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live"
+          }
+        }
+      }
+    },
+    "Live-Ansichten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live views"
+          }
+        }
+      }
+    },
+    "MAC MCP LIVE": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MAC MCP LIVE"
+          }
+        }
+      }
+    },
+    "MAC MCP · NETZ": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MAC MCP · NETWORK"
           }
         }
       }
@@ -1313,6 +1597,16 @@
         }
       }
     },
+    "NOT-AUS · nur lesen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EMERGENCY STOP · read only"
+          }
+        }
+      }
+    },
     "Nach Festplattenvollzugriff oder Bildschirmaufnahme Mac MCP einmal beenden und neu öffnen.": {
       "localizations": {
         "en": {
@@ -1369,6 +1663,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Send messages"
+          }
+        }
+      }
+    },
+    "Namen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Names"
+          }
+        }
+      }
+    },
+    "Netz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network"
           }
         }
       }
@@ -1443,12 +1757,32 @@
         }
       }
     },
+    "Normal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal"
+          }
+        }
+      }
+    },
     "Not-Aus: alle Schreibzugriffe stoppen%@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Emergency stop: block all write access%@"
+          }
+        }
+      }
+    },
+    "Notch Live": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notch Live"
           }
         }
       }
@@ -1623,6 +1957,16 @@
         }
       }
     },
+    "Orbit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orbit"
+          }
+        }
+      }
+    },
     "Ordner auf dem Mac": {
       "localizations": {
         "en": {
@@ -1649,6 +1993,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add your Outlook/Exchange account to Apple Mail and Calendar (Internet Accounts) and install the OneDrive app: Mac MCP then uses mail, calendar and files without signing in."
+          }
+        }
+      }
+    },
+    "PAUSIERT": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PAUSED"
           }
         }
       }
@@ -1719,6 +2073,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Write access"
+          }
+        }
+      }
+    },
+    "Schreibtisch (wie ein Widget)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desktop (like a widget)"
           }
         }
       }
@@ -1893,6 +2257,16 @@
         }
       }
     },
+    "Tagesrückblick zum Abspielen und als Video exportieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily replay to play back and export as video"
+          }
+        }
+      }
+    },
     "Tagesüberblick": {
       "localizations": {
         "en": {
@@ -2043,6 +2417,16 @@
         }
       }
     },
+    "Vollbild auf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full screen on"
+          }
+        }
+      }
+    },
     "Vor Senden und Löschen nachfragen": {
       "localizations": {
         "en": {
@@ -2183,6 +2567,16 @@
         }
       }
     },
+    "Zeitraffer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time-lapse"
+          }
+        }
+      }
+    },
     "Zugriff pausieren": {
       "localizations": {
         "en": {
@@ -2223,6 +2617,26 @@
         }
       }
     },
+    "alle %lld Min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "every %lld min"
+          }
+        }
+      }
+    },
+    "auf dem Mac": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "on this Mac"
+          }
+        }
+      }
+    },
     "iMessage": {
       "localizations": {
         "en": {
@@ -2259,6 +2673,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "off in tool profile"
+          }
+        }
+      }
+    },
+    "ins Internet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "to the internet"
+          }
+        }
+      }
+    },
+    "lesen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "read"
           }
         }
       }
@@ -2329,6 +2763,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "excluded as private"
+          }
+        }
+      }
+    },
+    "pro Minute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "per minute"
+          }
+        }
+      }
+    },
+    "schreiben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "write"
+          }
+        }
+      }
+    },
+    "senden/löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "send/delete"
           }
         }
       }
@@ -2413,6 +2877,16 @@
         }
       }
     },
+    "Änderungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changes"
+          }
+        }
+      }
+    },
     "Änderungsprotokoll öffnen": {
       "localizations": {
         "en": {
@@ -2463,6 +2937,16 @@
         }
       }
     },
+    "„Schreibtisch“ legt die Ansicht unter alle Fenster, auf allen Spaces, wie ein Widget; wo nichts darüber liegt, bleibt sie bedienbar. Bestätigungen erscheinen trotzdem immer ganz oben. Ist ein Fenster verdeckt, wird nicht gezeichnet; im Leerlauf läuft die Animation gedrosselt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Desktop” places the view below all windows, on all Spaces, like a widget; where nothing covers it, it stays interactive. Confirmations still always appear on top. Covered windows aren’t drawn; when idle, the animation runs throttled."
+          }
+        }
+      }
+    },
     "⏎ Erlauben · ⎋ Ablehnen": {
       "localizations": {
         "en": {
@@ -2473,6 +2957,7 @@
         }
       }
     },
+    "⏸": {},
     "⏸ Pausiert bis %@": {
       "localizations": {
         "en": {

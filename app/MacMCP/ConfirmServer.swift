@@ -35,6 +35,15 @@ final class ConfirmServer {
   private static var sessionAllowed = Set<String>()
   private static let lock = NSLock()
 
+  /// Gerade offener Dialog (für Notch-Kapsel und Orbit): Knöpfe dort beantworten denselben Dialog.
+  @MainActor private static var openButtons: (allow: Int, deny: Int)?
+
+  /// Beantwortet den offenen Dialog aus einem Live-Fenster (Panels mit worksWhenModal sind trotz Dialog klickbar).
+  @MainActor static func answer(allow: Bool) {
+    guard let b = openButtons else { return }
+    NSApp.stopModal(withCode: NSApplication.ModalResponse(rawValue: allow ? b.allow : b.deny))
+  }
+
   static func resetSessionAllowed() {
     lock.lock(); sessionAllowed.removeAll(); lock.unlock()
   }
@@ -122,6 +131,12 @@ final class ConfirmServer {
     deny.keyEquivalent = "\u{1b}"
     alert.window.level = .floating
 
+    openButtons = (allow.tag, deny.tag)
+    AppState.shared.pendingConfirmation = PendingConfirmation(client: req.client ?? "Claude", title: req.title, tool: req.tool, since: Date())
+    defer {
+      openButtons = nil
+      AppState.shared.pendingConfirmation = nil
+    }
     var timedOut = false
     let timer = Timer(timeInterval: timeout, repeats: false) { _ in
       timedOut = true
@@ -220,4 +235,12 @@ final class ConfirmServer {
     NSError(domain: NSPOSIXErrorDomain, code: Int(errno),
             userInfo: [NSLocalizedDescriptionKey: "\(what): \(String(cString: strerror(errno)))"])
   }
+}
+
+/// Wartende Bestätigung, wie sie die Live-Ansichten zeigen.
+struct PendingConfirmation: Equatable {
+  let client: String
+  let title: String
+  let tool: String
+  let since: Date
 }

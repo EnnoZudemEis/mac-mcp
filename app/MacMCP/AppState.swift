@@ -41,14 +41,18 @@ final class AppState: ObservableObject {
   /// Freigaben, die laut Aktivitätsprotokoll gerade fehlen (PermissionItem.id), für Menü und Hinweise.
   @Published var missingPermissions: [String] = []
   @Published var hotKeys = Settings.hotKeys
+  /// Offener Bestätigungsdialog (Live-Ansichten zeigen ihn und können ihn beantworten).
+  @Published var pendingConfirmation: PendingConfirmation?
   private var lastPermissionNotice: [String: Date] = [:]
-  let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+  /// Startet in startup() (nicht schon beim Anlegen), damit z. B. `--render-live` ohne Updater läuft.
+  lazy var updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
 
   var needsSetup: Bool {
     !Settings.onboardingDone || !permissions.allRequiredGranted || !clients.contains { $0.installed && $0.configured }
   }
 
   func startup() {
+    _ = updater
     server.onSessionsChanged = { [weak self] n in self?.sessions = n }
     do {
       try server.start()
@@ -68,14 +72,17 @@ final class AppState: ObservableObject {
     applyHotKeys()
     events.onEvent = { [weak self] ev in
       self?.activity.append(ev)
+      LiveFeed.shared.append(ev)
       if ev.error == "permission" { self?.permissionFailed(ev) }
     }
     activity.load()
+    LiveFeed.shared.load(activity.events)
     do { try events.start() } catch { server.log("Aktivitätsprotokoll nicht verfügbar: \(error.localizedDescription)") }
     tokens.log = { [weak self] msg in self?.server.log(msg) }
     do { try tokens.start() } catch { server.log("Token-Socket nicht verfügbar: \(error.localizedDescription)") }
     http.onLog = { [weak self] msg in self?.server.log(msg) }
     http.start()
+    LiveWindowManager.shared.restore()
     permissions.refresh()
     refreshClients()
     if !Settings.onboardingDone {
@@ -352,6 +359,11 @@ final class AppState: ObservableObject {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
   func applicationDidFinishLaunching(_ notification: Notification) {
+    // Entwicklerhilfe: Live-Ansichten mit Beispieldaten als PNG zeichnen, ohne Server zu starten.
+    if let i = CommandLine.arguments.firstIndex(of: "--render-live"), i + 1 < CommandLine.arguments.count {
+      MainActor.assumeIsolated { LiveSnapshot.run(to: URL(fileURLWithPath: CommandLine.arguments[i + 1])) }
+      exit(0)
+    }
     PermissionFix.setUp(delegate: self)
     Task { @MainActor in AppState.shared.startup() }
   }

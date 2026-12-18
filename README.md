@@ -22,6 +22,8 @@ Beim ersten Start öffnet sich die Einrichtung: Freigaben erteilen, dann „In C
 - **Pause und Privatmodus:** Zugriff für 15 Min. bis „morgen früh“ anhalten; Mailordner, Notizordner, Ordner und Kontakte ausschließen, die Claude nie sehen soll (wirkt sofort)
 - **Fehlende Freigabe mit einem Klick beheben:** Blockiert macOS einen Zugriff, meldet die App das mit dem Knopf „Freigabe öffnen“
 - **Tastenkürzel:** ⌥⌘M öffnet die Aktivität, ⌃⌥⌘M löst den Not-Aus aus (abschaltbar)
+- **Live-Ansichten:** Notch-Kapsel, Orbit, Zeitraffer (als Video exportierbar) und Netz zeigen die Datenströme in Echtzeit,
+  jede als eigenes Fenster, auch als Schreibtisch-Hintergrund oder im Vollbild auf einem Zweitbildschirm; Bestätigungen lassen sich dort direkt beantworten
 - **Aktivitätsprotokoll:** jeder Tool-Aufruf mit Client, Dauer und Anzahl (nur Metadaten), Grundlage der Live-Ansichten
 - **Menüleisten-Symbol** mit Status, Einrichtung, Updates, Protokoll, Nur-Lese-Modus und Deinstallation
   (Symbol verdeckt? App erneut öffnen, dann erscheint ein Fenster mit allen Einträgen)

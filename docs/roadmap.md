@@ -59,6 +59,30 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 | ~~4.6~~ ✓ | **Rückgängig-Log** (verschobene Mail/Datei zurücklegen) | Audit-Log um Undo-Daten erweitern |
 | ~~4.7~~ ✓ | **PowerPoint** lesen/erzeugen, `word_append`, Excel-Zelle schreiben | `pptxgenjs`, `docx`, PPTX als ZIP/XML lesen |
 
+## Stufe 6: Transparenz, Bedienung, Live-Ansichten, neue Quellen
+
+Grundlage: Marktvergleich (LMCP, AirMCP, Macuse, Orchard, applesauce, iMCP) und Usability-Recherche, Dezember 2026.
+
+| # | Thema | Stand |
+|---|---|---|
+| ~~6.1~~ ✓ | **Aktivitätsprotokoll** für alle Aufrufe mit Client-Namen (nur Metadaten, `events.sock`) | erledigt |
+| ~~6.2~~ ✓ | **Pause und Privatmodus** (Mailordner, Notizordner, Ordner, Kontakte ausschließen; wirkt sofort) | erledigt |
+| ~~6.3~~ ✓ | **Bestätigungsdialog**: Diff-Vorschau, „Für diese Sitzung erlauben“, Client-Name | erledigt |
+| ~~6.4~~ ✓ | **Fehlende Freigabe mit einem Klick** (Mitteilung, Menü, Aktivität) | erledigt |
+| ~~6.5~~ ✓ | **Einrichtung „Loslegen“**: Bereitschaft je Bereich, Beispielfragen | erledigt |
+| ~~6.6~~ ✓ | **Kontextkosten** der Tool-Profile (≈ Token je Bereich) | erledigt |
+| ~~6.7~~ ✓ | **Tastenkürzel** ⌥⌘M Aktivität, ⌃⌥⌘M Not-Aus | erledigt |
+| ~~6.8~~ ✓ | **Englische Oberfläche** der App | erledigt |
+| ~~6.9~~ ✓ | **Live-Ansichten**: Notch Live, Orbit, Zeitraffer (mit Videoexport), Netz; je eigenes Fenster mit Ebene Normal/Vordergrund/Schreibtisch, Vollbild, Deckkraft, Klickdurchlässigkeit | erledigt |
+| 6.10 | **Client-Einrichtung** für Cursor, VS Code, Codex, Zed, LM Studio, Windsurf | geplant |
+| 6.11 | **Kalender-Teilnehmer** und Meeting-Links (`join_next_meeting`) | geplant |
+| 6.12 | **Fokus/Nicht stören** im Systemstatus | geplant |
+| 6.13 | **Obsidian** (Vaults, Suche, Daily Note) | geplant |
+| 6.14 | **Things 3** und **OmniFocus** | geplant |
+| 6.15 | **Bear** (lesen per SQLite, schreiben per URL-Schema) | geplant |
+| 6.16 | **Outlook für Mac** (App, ohne Graph) | geplant |
+| 6.17 | **Apple Intelligence** on-device (Zusammenfassen, Einordnen; macOS 26) | geplant |
+
 ## Ideen für später
 
 | Thema | Idee |
@@ -81,6 +105,10 @@ Grundlage: Recherche vom 2026-12-16 (Vergleich mit LMCP, AirMCP, iMCP, Apple-MCP
 | ~~Suche~~ ✓ | Semantische Suche über Notizen, Mails, iMessages (NaturalLanguage-Satzvektoren, Index in SQLite, plus Wort-Bonus) |
 | ~~Transport~~ ✓ | Streamable HTTP auf 127.0.0.1 mit Bearer-Token (Token im Schlüsselbund, App startet den Server) |
 | ~~Telefon~~ ✓ | Anrufliste `list_calls`, verpasste Anrufe im Tagesüberblick |
+| Terminal | `run_terminal_command` mit Vorschau, Sperrliste und Bestätigung; eigener, standardmäßig ausgeschalteter Bereich |
+| Beobachter | App meldet z. B. neue Mails von VIPs oder Terminbeginn; ergänzt `daily_brief` |
+| Elicitation | MCP-Elicitation statt eigenem Dialog, wenn der Client es kann |
+| Widget | Kleines WidgetKit-Widget mit Zählern (keine Daueranimation möglich, daher nur Ergänzung zu den Live-Fenstern) |
 
 ## Browser und Thunderbird (umgesetzt)
 

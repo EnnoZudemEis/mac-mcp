@@ -26,6 +26,8 @@ export interface ToolEvent {
   bytes: number;
   /** Anzahl gelieferter Einträge, wenn erkennbar (Mails, Termine, Dateien …). */
   items?: number;
+  /** Ergebnis enthielt Inhalte Dritter (Mails, Notizen, Dateien) und wurde als nicht vertrauenswürdig gekennzeichnet. */
+  untrusted?: true;
   /** Dienst außerhalb des Macs, an den die Anfrage ging. */
   ext?: string;
   /** Grobe Fehlerart, ohne Fehlertext (der kann Inhalte enthalten). */

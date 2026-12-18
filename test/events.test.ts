@@ -71,7 +71,23 @@ describe("Ereignisstrom", () => {
     expect(JSON.stringify(events[0])).not.toContain("geheimes-projekt");
   });
 
-  it("kennzeichnet Testläufe", async () => {
+  it("markiert Ergebnisse mit Inhalten Dritter, ohne den Inhalt zu melden", async () => {
+    const events = capture();
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "macmcp-ev-"));
+    try {
+      fs.writeFileSync(path.join(dir, "brief.txt"), "streng vertraulicher Inhalt");
+      const client = await connect({ MAC_MCP_MODULES: "files,system", MAC_MCP_ROOTS: dir });
+      await client.callTool({ name: "file_read", arguments: { path: path.join(dir, "brief.txt") } });
+      await client.callTool({ name: "get_datetime", arguments: {} });
+      expect(events[0]).toMatchObject({ tool: "file_read", status: "ok", untrusted: true });
+      expect(events[1].untrusted).toBeUndefined();
+      expect(JSON.stringify(events)).not.toContain("vertraulich");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+    it("kennzeichnet Testläufe", async () => {
     const events = capture();
     const client = await connect({ MAC_MCP_MODULES: "files" });
     await client.callTool({ name: "file_trash", arguments: { path: path.join(os.tmpdir(), "gibt-es-nicht"), preview: true } });

@@ -41,6 +41,9 @@ Node-Prozess erhält über den EventKit-Helfer Kalenderzugriff, obwohl das Termi
 | `MacMCPApp.swift` | `MenuBarExtra` (Menü), Einrichtungsfenster, automatisches Öffnen beim ersten Start |
 | `AppState.swift` | zentraler Zustand, Start/Stopp, Login-Item (`SMAppService`), Deinstallation, Sparkle-Controller |
 | `ServerHost.swift` | Socket annehmen, Node-Prozess pro Verbindung, Bytes durchreichen, Protokoll `~/Library/Logs/MacMCP/server.log` (Rotation bei 5 MB) |
+| `LiveModel.swift`, `LiveWindows.swift`, `LiveSettingsView.swift` | Live-Ansichten: gemeinsamer Ereignis-Feed, ein `NSPanel` pro Ansicht (Ebene Normal/Vordergrund/Schreibtisch, Vollbild, Deckkraft, Klickdurchlässigkeit, Position per Autosave, `worksWhenModal`), Bildrate 15 fps im Leerlauf, bis 120 fps bei Aktivität, kein Zeichnen bei verdecktem Fenster |
+| `OrbitView.swift`, `NotchView.swift`, `TimelapseView.swift`, `NetworkView.swift` | Die vier Ansichten (SwiftUI `Canvas` + `TimelineView`); Zeitraffer-Export als MP4 über `AVAssetWriter` |
+| `LiveSnapshot.swift` | Entwicklerhilfe: `MacMCP --render-live <ordner>` zeichnet alle Ansichten mit erfundenen Beispieldaten als PNG und einen 3-s-Export als MP4, ohne Server oder Sockets zu starten |
 | `PermissionFix.swift` | Ordnet Ereignisse mit `error: "permission"` der fehlenden Freigabe zu; Mitteilung mit „Freigabe öffnen“, Menüeintrag und „Beheben“ im Aktivitätsprotokoll |
 | `PrivacyView.swift` | Pause und Privatmodus; schreibt `policy.json` für den Server (`src/lib/policy.ts`) |
 | `EventServer.swift`, `ActivityView.swift` | Ereignis-Socket `events.sock`: nimmt pro Tool-Aufruf eine Metadaten-Zeile an (`src/lib/events.ts`), hält die letzten 2000 im Speicher (Aktivitätsprotokoll, Live-Ansichten) und schreibt Tagesdateien `~/Library/Logs/MacMCP/events-YYYY-MM-DD.jsonl` (0600, 30 Tage) |

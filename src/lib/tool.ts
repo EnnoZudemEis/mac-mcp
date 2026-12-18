@@ -124,6 +124,7 @@ export function defineTool<S extends Shape>(ctx: ToolContext, def: ToolDef<S>): 
         bytes: res.content.reduce((n: number, p: { type: string; text?: string; data?: string }) => n + (p.text?.length ?? p.data?.length ?? 0), 0),
         ...(meta.items !== undefined ? { items: meta.items } : {}),
         ...(ext ? { ext } : {}),
+        ...(def.untrusted && !failed && meta.status !== "preview" ? { untrusted: true as const } : {}),
         ...(failed && !["denied", "timeout", "paused"].includes(meta.status ?? "") ? { error: meta.error ?? "other" } : {}),
       });
       return res;
