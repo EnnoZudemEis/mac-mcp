@@ -55,7 +55,7 @@ struct MenuContent: View {
     PauseItems()
     Divider()
     Button("Einrichtung & Freigaben …") { state.showWindow(.setup) }
-    Button("Aktivität …") { state.showWindow(.activity) }
+    Button("Aktivität …\(state.hotKeys ? "  \(HotKeys.activityLabel)" : "")") { state.showWindow(.activity) }
     MaintenanceItems()
     Divider()
     SettingsItems()

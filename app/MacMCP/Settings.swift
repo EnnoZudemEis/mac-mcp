@@ -80,6 +80,12 @@ enum Settings {
     set { d.set(try? JSONEncoder().encode(newValue), forKey: "privacy") }
   }
 
+  /// Globale Tastenkürzel (⌥⌘M Aktivität, ⌃⌥⌘M Not-Aus). Standard: an.
+  static var hotKeys: Bool {
+    get { d.object(forKey: "hotKeys") as? Bool ?? true }
+    set { d.set(newValue, forKey: "hotKeys") }
+  }
+
   static var onboardingDone: Bool {
     get { d.bool(forKey: "onboardingDone") }
     set { d.set(newValue, forKey: "onboardingDone") }

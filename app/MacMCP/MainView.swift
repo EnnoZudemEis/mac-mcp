@@ -160,7 +160,7 @@ struct SettingsItems: View {
     if state.readOnly {
       Text("Nur lesen aktiv: Claude kann nichts ändern oder senden.")
     } else {
-      Button("Not-Aus: alle Schreibzugriffe stoppen") { state.emergencyStop() }
+      Button("Not-Aus: alle Schreibzugriffe stoppen\(state.hotKeys ? "  (\(HotKeys.stopLabel))" : "")") { state.emergencyStop() }
     }
     Toggle("Nur lesen (keine Änderungen, kein Senden)", isOn: Binding(
       get: { state.readOnly }, set: { state.setReadOnly($0) }))
@@ -171,6 +171,8 @@ struct SettingsItems: View {
     }
     Toggle("Aktivitätsprotokoll (nur Metadaten, keine Inhalte)", isOn: Binding(
       get: { state.activityLog }, set: { state.setActivityLog($0) }))
+    Toggle("Tastenkürzel: \(HotKeys.activityLabel) Aktivität, \(HotKeys.stopLabel) Not-Aus", isOn: Binding(
+      get: { state.hotKeys }, set: { state.setHotKeys($0) }))
     Toggle("Mail, Notizen, Kontakte bei Bedarf starten", isOn: Binding(
       get: { state.autoLaunch }, set: { state.setAutoLaunch($0) }))
     Toggle("Bei Anmeldung starten", isOn: Binding(

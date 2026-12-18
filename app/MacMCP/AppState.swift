@@ -40,6 +40,7 @@ final class AppState: ObservableObject {
   private var pauseTimer: Timer?
   /// Freigaben, die laut Aktivitätsprotokoll gerade fehlen (PermissionItem.id), für Menü und Hinweise.
   @Published var missingPermissions: [String] = []
+  @Published var hotKeys = Settings.hotKeys
   private var lastPermissionNotice: [String: Date] = [:]
   let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
 
@@ -64,6 +65,7 @@ final class AppState: ObservableObject {
     }
     writePolicy()
     schedulePauseEnd()
+    applyHotKeys()
     events.onEvent = { [weak self] ev in
       self?.activity.append(ev)
       if ev.error == "permission" { self?.permissionFailed(ev) }
@@ -247,6 +249,26 @@ final class AppState: ObservableObject {
 
   func permissionTitle(_ id: String) -> String {
     permissions.items.first { $0.id == id }?.title ?? id
+  }
+
+  func setHotKeys(_ on: Bool) {
+    Settings.hotKeys = on
+    hotKeys = on
+    applyHotKeys()
+  }
+
+  private func applyHotKeys() {
+    if hotKeys {
+      HotKeys.shared.enable(
+        activity: { [weak self] in self?.showWindow(.activity) },
+        emergencyStop: { [weak self] in
+          guard let self, !self.readOnly else { return }
+          self.emergencyStop()
+          NSSound.beep()
+        })
+    } else {
+      HotKeys.shared.disable()
+    }
   }
 
   func clearActivity() {
