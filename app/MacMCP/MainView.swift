@@ -60,6 +60,14 @@ struct SettingsView: View {
       }
 
       GroupBox {
+        PrivacyView()
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(6)
+      } label: {
+        Label("Pause und Privatsphäre", systemImage: "eye.slash")
+      }
+
+      GroupBox {
         ModulesView()
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(6)

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { isPrivatePath, PRIVATE_PREFIX } from "./policy.js";
 
 /** Paths below these (relative to $HOME) are never served, even inside an allowed root. */
 const DENIED_RELATIVE = [".ssh", ".gnupg", ".aws", "Library/Keychains", "Library/Cookies"];
@@ -61,6 +62,9 @@ export function resolveAllowed(input: string, roots: string[] = allowedRoots()):
     if (isInside(abs, path.join(home, rel))) {
       throw new Error(`Zugriff verweigert: ${abs} ist ein geschützter Bereich.`);
     }
+  }
+  if (isPrivatePath(abs)) {
+    throw new Error(`${PRIVATE_PREFIX}: Diesen Ordner hat der Nutzer in Mac MCP als privat markiert. Bitte nicht danach suchen oder erneut versuchen.`);
   }
   return abs;
 }

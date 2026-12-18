@@ -33,8 +33,8 @@ struct MenuBarIcon: View {
   @Environment(\.openWindow) private var openWindow
 
   var body: some View {
-    Image(systemName: state.serverRunning && permissions.allRequiredGranted
-          ? "point.3.filled.connected.trianglepath.dotted" : "exclamationmark.triangle")
+    Image(systemName: !(state.serverRunning && permissions.allRequiredGranted) ? "exclamationmark.triangle"
+          : state.isPaused ? "pause.circle" : "point.3.filled.connected.trianglepath.dotted")
       .task {
         // openWindow gibt es nur in Views; so kann auch der AppDelegate das Fenster öffnen.
         state.openMainWindow = { openWindow(id: "setup") }
@@ -49,6 +49,7 @@ struct MenuContent: View {
 
   var body: some View {
     StatusItems()
+    PauseItems()
     Divider()
     Button("Einrichtung & Freigaben …") { state.showWindow(.setup) }
     Button("Aktivität …") { state.showWindow(.activity) }

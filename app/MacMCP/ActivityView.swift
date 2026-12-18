@@ -52,11 +52,13 @@ enum ActivityText {
     case "preview": return ("Testlauf", .secondary)
     case "denied": return ("abgelehnt", .orange)
     case "timeout": return ("ohne Antwort abgelehnt", .orange)
+    case "paused": return ("pausiert", .orange)
     default:
       switch ev.error {
       case "permission": return ("Freigabe fehlt", .red)
       case "ratelimit": return ("Limit erreicht", .orange)
       case "unavailable": return ("App nicht erreichbar", .orange)
+      case "private": return ("privat ausgeschlossen", .purple)
       default: return ("Fehler", .red)
       }
     }

@@ -53,6 +53,10 @@ Diese Regeln gelten für jede Änderung.
 - **Änderungsprotokoll:** Jede schreibende Aktion (auch fehlgeschlagene) wird als JSON-Zeile in
   `~/Library/Logs/MacMCP/audit.log` (0600) geschrieben. Inhalte wie Mail-Texte stehen dort nur als Länge.
   Abrufbar per `get_audit_log` oder Menü › „Änderungsprotokoll öffnen“. Abschalten: `MAC_MCP_AUDIT=0`.
+- **Pause und Privatmodus:** Die App schreibt `~/Library/Application Support/MacMCP/policy.json` (0600, atomar). Der Server liest sie
+  bei jedem Aufruf. Während einer Pause lehnt er jeden Aufruf ab. Ausgeschlossene Mailordner, Notizordner, Ordner und Kontakte werden aus allen
+  Ergebnissen entfernt (auch Suche und Tagesüberblick); Argumente, die direkt darauf zeigen, werden abgelehnt; die Pfad-Sandbox sperrt
+  ausgeschlossene Ordner. Der semantische Index kann solche Inhalte enthalten, liefert sie aber nicht aus.
 - **Aktivitätsprotokoll:** Jeder Tool-Aufruf, auch lesend, geht als Metadaten an die App (`events.sock`, 0600):
   Tool, Bereich, Art, Client-Name, Status, Dauer, Antwortgröße, Anzahl Einträge, ggf. externer Dienst und eine grobe
   Fehlerart. Nie Argumente, Inhalte oder Fehlertexte. Die App speichert sie 30 Tage in `events-*.jsonl` (0600).

@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { configureRoots } from "./lib/paths.js";
+import { configurePolicy } from "./lib/policy.js";
 import { DEFAULT_LIMITS, parseLimit, RateLimiter } from "./lib/ratelimit.js";
 import type { ToolContext } from "./lib/tool.js";
 import { registerPrompts, registerResources } from "./prompts.js";
@@ -75,6 +76,7 @@ export function createServer(env: NodeJS.ProcessEnv = process.env): McpServer {
     },
   );
   configureRoots(env);
+  configurePolicy(env);
   const ctx: ToolContext = {
     server,
     readonly: env.MAC_MCP_READONLY === "1",

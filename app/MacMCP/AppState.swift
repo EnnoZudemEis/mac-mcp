@@ -35,6 +35,9 @@ final class AppState: ObservableObject {
   let events = EventServer()
   let activity = ActivityStore()
   @Published var activityLog = Settings.activityLog
+  @Published var pausedUntil = Settings.pausedUntil
+  @Published var privacy = Settings.privacy
+  private var pauseTimer: Timer?
   let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
 
   var needsSetup: Bool {
@@ -56,6 +59,8 @@ final class AppState: ObservableObject {
       // Ohne Bestätigungs-Socket lehnt der Server destruktive Aktionen ab (fail closed).
       server.log("Bestätigungsdialog nicht verfügbar: \(error.localizedDescription)")
     }
+    writePolicy()
+    schedulePauseEnd()
     events.onEvent = { [weak self] ev in self?.activity.append(ev) }
     activity.load()
     do { try events.start() } catch { server.log("Aktivitätsprotokoll nicht verfügbar: \(error.localizedDescription)") }
@@ -156,6 +161,57 @@ final class AppState: ObservableObject {
     Settings.activityLog = on
     activityLog = on
     settingsChanged()
+  }
+
+  // MARK: Pause und Privatmodus (wirken sofort über die Richtlinien-Datei)
+
+  var isPaused: Bool { (pausedUntil ?? .distantPast) > Date() }
+
+  /// Pausiert den Zugriff für alle Clients. nil = bis morgen früh (6 Uhr).
+  func pause(minutes: Int?) {
+    let until: Date
+    if let m = minutes {
+      until = Date().addingTimeInterval(TimeInterval(m * 60))
+    } else {
+      let cal = Calendar.current
+      let tomorrow = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: Date()))!
+      until = cal.date(bySettingHour: 6, minute: 0, second: 0, of: tomorrow)!
+    }
+    pausedUntil = until
+    Settings.pausedUntil = until
+    writePolicy()
+    schedulePauseEnd()
+    server.log("Pause bis \(until.formatted(date: .omitted, time: .shortened))")
+  }
+
+  func resume() {
+    pausedUntil = nil
+    Settings.pausedUntil = nil
+    writePolicy()
+    pauseTimer?.invalidate()
+    server.log("Pause beendet")
+  }
+
+  func setPrivacy(_ p: PrivacyExclusions) {
+    privacy = p
+    Settings.privacy = p
+    writePolicy()
+  }
+
+  private func writePolicy() {
+    PolicyFile.write(pausedUntil: pausedUntil, privacy: privacy)
+  }
+
+  /// Hebt die Anzeige „pausiert“ zum Ende der Pause auf (der Server prüft die Zeit selbst).
+  private func schedulePauseEnd() {
+    pauseTimer?.invalidate()
+    guard let until = pausedUntil else { return }
+    if until <= Date() { resume(); return }
+    let t = Timer(fire: until, interval: 0, repeats: false) { [weak self] _ in
+      Task { @MainActor in self?.resume() }
+    }
+    RunLoop.main.add(t, forMode: .common)
+    pauseTimer = t
   }
 
   func clearActivity() {

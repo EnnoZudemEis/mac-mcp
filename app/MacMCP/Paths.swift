@@ -10,6 +10,8 @@ enum Paths {
   static let confirmSocket = supportDir.appendingPathComponent("confirm.sock")
   static let tokenSocket = supportDir.appendingPathComponent("token.sock")
   static let eventsSocket = supportDir.appendingPathComponent("events.sock")
+  /// Pause und Privatmodus; der Server liest die Datei bei jedem Aufruf.
+  static let policyFile = supportDir.appendingPathComponent("policy.json")
   static let logDir = home.appendingPathComponent("Library/Logs/MacMCP")
   static let serverLog = logDir.appendingPathComponent("server.log")
   static let auditLog = logDir.appendingPathComponent("audit.log")

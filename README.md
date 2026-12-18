@@ -19,6 +19,7 @@ Beim ersten Start öffnet sich die Einrichtung: Freigaben erteilen, dann „In C
 
 ## Was die App macht
 
+- **Pause und Privatmodus:** Zugriff für 15 Min. bis „morgen früh“ anhalten; Mailordner, Notizordner, Ordner und Kontakte ausschließen, die Claude nie sehen soll (wirkt sofort)
 - **Aktivitätsprotokoll:** jeder Tool-Aufruf mit Client, Dauer und Anzahl (nur Metadaten), Grundlage der Live-Ansichten
 - **Menüleisten-Symbol** mit Status, Einrichtung, Updates, Protokoll, Nur-Lese-Modus und Deinstallation
   (Symbol verdeckt? App erneut öffnen, dann erscheint ein Fenster mit allen Einträgen)
@@ -63,6 +64,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 | `MAC_MCP_HTTP_PORT=47300`, `MAC_MCP_HTTP_TOKEN=…` | Statt stdio Streamable HTTP auf `127.0.0.1:<port>/mcp` mit Bearer-Token (mind. 24 Zeichen). In der App: Einstellungen › HTTP-Zugang |
 | `MAC_MCP_MODULES=mail,notes` | Nur diese Module laden (`brief, mail, messages, reminders, notes, calendar, contacts, files, office, photos, safari, chrome, firefox, thunderbird, maps, screen, search, system, voice`, dazu ausdrücklich `weather`) |
 | `MAC_MCP_ROOTS=~/Documents:~/Desktop` | Erlaubte Verzeichnisse für Datei-Tools (Standard: Home). `.ssh`, `.gnupg`, `.aws`, Schlüsselbund und Cookies sind immer gesperrt |
+| `MAC_MCP_POLICY_FILE` | JSON-Datei für Pause und Privatmodus (`paused_until`, `exclude`), wird bei jedem Aufruf gelesen; setzt die App |
 | `MAC_MCP_EVENTS_SOCKET` | Socket der App für das Aktivitätsprotokoll (nur Metadaten pro Aufruf, keine Inhalte); setzt die App |
 | `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR` | Pfade zu Helfer und JXA-Skripten (setzt die App) |
 

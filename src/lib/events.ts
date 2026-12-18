@@ -8,8 +8,8 @@ import net from "node:net";
  * Fehler beim Senden werden verschluckt: Das Protokoll darf keinen Aufruf verzögern oder verhindern.
  */
 
-export type EventStatus = "ok" | "error" | "denied" | "timeout" | "preview";
-export type ErrorKind = "permission" | "ratelimit" | "unavailable" | "other";
+export type EventStatus = "ok" | "error" | "denied" | "timeout" | "preview" | "paused";
+export type ErrorKind = "permission" | "ratelimit" | "unavailable" | "private" | "other";
 
 export interface ToolEvent {
   v: 1;

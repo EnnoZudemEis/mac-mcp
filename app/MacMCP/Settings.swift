@@ -68,6 +68,18 @@ enum Settings {
     set { d.set(newValue, forKey: "activityLog") }
   }
 
+  /// Pause: bis zu diesem Zeitpunkt lehnt der Server jeden Aufruf ab.
+  static var pausedUntil: Date? {
+    get { d.object(forKey: "pausedUntil") as? Date }
+    set { if let v = newValue { d.set(v, forKey: "pausedUntil") } else { d.removeObject(forKey: "pausedUntil") } }
+  }
+
+  /// Privatmodus: Einträge, die Claude nie zu sehen bekommt.
+  static var privacy: PrivacyExclusions {
+    get { (d.data(forKey: "privacy")).flatMap { try? JSONDecoder().decode(PrivacyExclusions.self, from: $0) } ?? PrivacyExclusions() }
+    set { d.set(try? JSONEncoder().encode(newValue), forKey: "privacy") }
+  }
+
   static var onboardingDone: Bool {
     get { d.bool(forKey: "onboardingDone") }
     set { d.set(newValue, forKey: "onboardingDone") }
@@ -91,6 +103,45 @@ enum Settings {
     // Der Socket wird immer übergeben; ob gefragt wird, entscheidet die App pro Anfrage (Schalter wirkt sofort).
     env["MAC_MCP_CONFIRM_SOCKET"] = Paths.confirmSocket.path
     if activityLog { env["MAC_MCP_EVENTS_SOCKET"] = Paths.eventsSocket.path }
+    env["MAC_MCP_POLICY_FILE"] = Paths.policyFile.path
     return env
+  }
+}
+
+/// Ausschlüsse des Privatmodus (gleiche Schlüssel wie src/lib/policy.ts).
+struct PrivacyExclusions: Codable, Equatable {
+  var mailFolders: [String] = []
+  var noteFolders: [String] = []
+  var paths: [String] = []
+  var contacts: [String] = []
+
+  enum CodingKeys: String, CodingKey {
+    case mailFolders = "mail_folders", noteFolders = "note_folders", paths, contacts
+  }
+
+  var isEmpty: Bool { mailFolders.isEmpty && noteFolders.isEmpty && paths.isEmpty && contacts.isEmpty }
+}
+
+/// Schreibt die Richtlinie für den Server (nur für den Nutzer lesbar). Wirkt sofort, ohne Neustart der Clients.
+enum PolicyFile {
+  static func write(pausedUntil: Date?, privacy: PrivacyExclusions) {
+    var obj: [String: Any] = [:]
+    if let until = pausedUntil, until > Date() {
+      obj["paused_until"] = ISO8601DateFormatter().string(from: until)
+    }
+    if !privacy.isEmpty, let data = try? JSONEncoder().encode(privacy),
+       let ex = try? JSONSerialization.jsonObject(with: data) {
+      obj["exclude"] = ex
+    }
+    do {
+      try Paths.ensurePrivateDir(Paths.supportDir)
+      let data = try JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys])
+      let tmp = Paths.policyFile.appendingPathExtension("tmp")
+      FileManager.default.createFile(atPath: tmp.path, contents: data, attributes: [.posixPermissions: 0o600])
+      // rename(2) ersetzt atomar, der Server liest nie eine halbe Datei.
+      if rename(tmp.path, Paths.policyFile.path) != 0 { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+    } catch {
+      NSLog("Richtlinie nicht geschrieben: \(error.localizedDescription)")
+    }
   }
 }

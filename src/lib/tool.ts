@@ -3,6 +3,7 @@ import { z } from "zod";
 import { writeAudit } from "./audit.js";
 import { classifyError, countItems, emitEvent, type ErrorKind, type EventStatus, externalFor } from "./events.js";
 import { askConfirmation, DECISION_ERRORS, describeAction, genericAction } from "./confirm.js";
+import { checkArgs, checkPaused, currentPolicy, filterResult, PAUSED_PREFIX, PRIVATE_PREFIX } from "./policy.js";
 import type { RateLimiter } from "./ratelimit.js";
 import { undoFor } from "./undo.js";
 
@@ -120,7 +121,7 @@ export function defineTool<S extends Shape>(ctx: ToolContext, def: ToolDef<S>): 
         bytes: res.content.reduce((n: number, p: { type: string; text?: string; data?: string }) => n + (p.text?.length ?? p.data?.length ?? 0), 0),
         ...(meta.items !== undefined ? { items: meta.items } : {}),
         ...(ext ? { ext } : {}),
-        ...(failed && meta.status !== "denied" && meta.status !== "timeout" ? { error: meta.error ?? "other" } : {}),
+        ...(failed && !["denied", "timeout", "paused"].includes(meta.status ?? "") ? { error: meta.error ?? "other" } : {}),
       });
       return res;
     }) as never,
@@ -130,6 +131,18 @@ export function defineTool<S extends Shape>(ctx: ToolContext, def: ToolDef<S>): 
   async function run(rawArgs: any, meta: CallMeta) {
     const { preview, ...given } = rawArgs ?? {};
     let args = given;
+    // Pause und Privatmodus (Einstellung in der App, wirkt sofort).
+    const policy = currentPolicy();
+    const module = ctx.module ?? "system";
+    try {
+      checkPaused(policy);
+      checkArgs(module, given, policy);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (msg.startsWith(PAUSED_PREFIX)) meta.status = "paused";
+      else meta.error = "private";
+      return { isError: true, content: [{ type: "text" as const, text: `Fehler in ${def.name}: ${msg}` }] };
+    }
     if (def.prepare) {
       try {
         args = await def.prepare(given as never);
@@ -163,7 +176,11 @@ export function defineTool<S extends Shape>(ctx: ToolContext, def: ToolDef<S>): 
         }
       }
       limiter?.record();
-      const result = await def.handler(args as never);
+      const raw = await def.handler(args as never);
+      const { result, removed } = raw instanceof ToolContent ? { result: raw, removed: 0 } : filterResult(module, raw, policy);
+      if (removed > 0 && result && typeof result === "object" && !Array.isArray(result)) {
+        Object.assign(result as object, { private_hidden: removed });
+      }
       meta.items = countItems(result instanceof ToolContent ? undefined : result);
       if (audited) {
         const undo = undoFor(def.name, args, result);
@@ -184,7 +201,7 @@ export function defineTool<S extends Shape>(ctx: ToolContext, def: ToolDef<S>): 
       return { content: [{ type: "text" as const, text: def.untrusted ? wrapUntrusted(def.name, text) : text }] };
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      meta.error ??= classifyError(msg);
+      meta.error ??= msg.startsWith(PRIVATE_PREFIX) ? "private" : classifyError(msg);
       if (audited) writeAudit({ tool: def.name, kind: def.kind, ok: false, args, error: msg });
       return { isError: true, content: [{ type: "text" as const, text: `Fehler in ${def.name}: ${msg}` }] };
     }
