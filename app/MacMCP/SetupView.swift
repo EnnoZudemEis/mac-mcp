@@ -73,7 +73,7 @@ struct SetupView: View {
 
       GroupBox {
         VStack(alignment: .leading, spacing: 8) {
-          ForEach(state.clients) { client in
+          ForEach(state.clients.filter { $0.installed || $0.configured }) { client in
             HStack {
               Image(systemName: client.configured ? "checkmark.circle.fill" : "circle")
                 .foregroundStyle(client.configured ? .green : .secondary)
@@ -83,19 +83,27 @@ struct SetupView: View {
                   .font(.caption).foregroundStyle(.secondary)
               }
               Spacer()
+              Button { state.copySnippet(client) } label: { Image(systemName: "doc.on.doc") }
+                .buttonStyle(.borderless)
+                .help(L("Konfiguration kopieren (zum Selbst-Einfügen)"))
               if client.configured {
                 Button("Austragen") { state.remove(client) }
               } else {
-                Button("Eintragen") { state.configure(client) }.disabled(!client.installed)
+                Button("Eintragen") { state.configure(client) }
               }
             }
+          }
+          let missing = state.clients.filter { !$0.installed && !$0.configured }.map(\.name)
+          if !missing.isEmpty {
+            Text(L("Nicht gefunden: \(missing.joined(separator: ", "))"))
+              .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
           }
           if let msg = state.clientMessage {
             Text(msg).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
           }
         }.padding(6)
       } label: {
-        Label("2. In Claude eintragen", systemImage: "link")
+        Label("2. In Claude und andere Clients eintragen", systemImage: "link")
       }
 
       GroupBox {

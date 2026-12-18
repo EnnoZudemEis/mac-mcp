@@ -24,6 +24,26 @@
         }
       }
     },
+    "%@ enthält Kommentare oder ist kein reines JSON. Damit nichts verloren geht, bitte „Konfiguration kopieren“ nutzen und den Eintrag in Zed unter „context_servers“ selbst einfügen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ contains comments or isn’t plain JSON. To avoid losing anything, use “Copy configuration” and paste the entry into Zed under “context_servers” yourself."
+          }
+        }
+      }
+    },
+    "%@ ist kein gültiges JSON. Bitte von Hand prüfen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is not valid JSON. Please check it manually."
+          }
+        }
+      }
+    },
     "%@ ist verbunden und hat zuletzt %@ genutzt.": {
       "localizations": {
         "en": {
@@ -50,6 +70,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ wants to: %@"
+          }
+        }
+      }
+    },
+    "%@ neu starten bzw. die MCP-Server dort neu laden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restart %@ or reload its MCP servers."
           }
         }
       }
@@ -100,6 +130,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · %@ · %lld ms"
+          }
+        }
+      }
+    },
+    "%@: Eintrag kopiert. In %@ einfügen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: entry copied. Paste it into %@."
           }
         }
       }
@@ -237,11 +277,22 @@
     "16×": {},
     "1×": {},
     "2. In Claude eintragen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "2. Add to Claude"
+          }
+        }
+      }
+    },
+    "2. In Claude und andere Clients eintragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2. Add to Claude and other clients"
           }
         }
       }
@@ -838,11 +889,22 @@
       }
     },
     "Die Einträge in Claude Code und Claude Desktop, der Start bei Anmeldung, die Protokolle und die App selbst werden entfernt. Die macOS-Freigaben lassen sich danach in den Systemeinstellungen löschen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "The entries in Claude Code and Claude Desktop, launch at login, the logs and the app itself will be removed. You can delete the macOS permissions in System Settings afterwards."
+          }
+        }
+      }
+    },
+    "Die Einträge in allen MCP-Clients (Claude, Cursor, VS Code …), der Start bei Anmeldung, die Protokolle und die App selbst werden entfernt. Die macOS-Freigaben lassen sich danach in den Systemeinstellungen löschen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The entries in all MCP clients (Claude, Cursor, VS Code …), launch at login, the logs and the app itself will be removed. You can delete the macOS permissions in System Settings afterwards."
           }
         }
       }
@@ -1247,6 +1309,16 @@
         }
       }
     },
+    "In VS Code den Agent-Modus von Copilot öffnen; der Server erscheint unter „MCP-Server“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Copilot’s agent mode in VS Code; the server appears under “MCP Servers”."
+          }
+        }
+      }
+    },
     "Inhalte Dritter": {
       "localizations": {
         "en": {
@@ -1363,6 +1435,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Communication"
+          }
+        }
+      }
+    },
+    "Konfiguration kopieren (zum Selbst-Einfügen)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy configuration (to paste yourself)"
           }
         }
       }
@@ -1687,6 +1769,16 @@
         }
       }
     },
+    "Neue Codex-Sitzung starten; „codex mcp list“ zeigt den Eintrag.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start a new Codex session; “codex mcp list” shows the entry."
+          }
+        }
+      }
+    },
     "Neues Token": {
       "localizations": {
         "en": {
@@ -1713,6 +1805,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not found"
+          }
+        }
+      }
+    },
+    "Nicht gefunden: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not found: %@"
           }
         }
       }

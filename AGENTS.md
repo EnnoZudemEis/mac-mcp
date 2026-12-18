@@ -21,6 +21,7 @@ scripts/package-app.sh             # komplette App bauen, signieren, zip + dmg �
 node scripts/smoke.mjs --bridge    # Test über die installierte /Applications/MacMCP.app
 scripts/release.sh X.Y.Z           # Release: Version setzen, taggen, pushen, lokal bauen und auf GitHub hochladen
 scripts/release-local.sh           # nur bauen und hochladen (für einen vorhandenen, ausgecheckten Tag)
+scripts/check-client-setup.sh      # Eintragen in Client-Konfigurationen prüfen (Temp-Ordner, keine echten Dateien)
 ```
 
 Nach Änderungen an `src/jxa/*.js` oder `app/Helper/main.swift` immer `npm run build` ausführen. Der Entwicklungsserver lädt die Dateien aus `dist/`.

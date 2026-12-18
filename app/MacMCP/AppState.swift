@@ -117,6 +117,12 @@ final class AppState: ObservableObject {
     refreshClients()
   }
 
+  func copySnippet(_ client: MCPClient) {
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(ClientSetup.snippet(client.kind), forType: .string)
+    clientMessage = L("\(client.name): Eintrag kopiert. In \(ClientSetup.configFile(client.kind).path) einfügen.")
+  }
+
   func remove(_ client: MCPClient) {
     ClientSetup.uninstall(client.kind)
     clientMessage = L("\(client.name): ausgetragen.")
@@ -338,14 +344,13 @@ final class AppState: ObservableObject {
     NSApp.activate(ignoringOtherApps: true)
     let alert = NSAlert()
     alert.messageText = L("Mac MCP deinstallieren?")
-    alert.informativeText = L("Die Einträge in Claude Code und Claude Desktop, der Start bei Anmeldung, die Protokolle und die App selbst werden entfernt. Die macOS-Freigaben lassen sich danach in den Systemeinstellungen löschen.")
+    alert.informativeText = L("Die Einträge in allen MCP-Clients (Claude, Cursor, VS Code …), der Start bei Anmeldung, die Protokolle und die App selbst werden entfernt. Die macOS-Freigaben lassen sich danach in den Systemeinstellungen löschen.")
     alert.addButton(withTitle: L("Deinstallieren"))
     alert.addButton(withTitle: L("Abbrechen"))
     alert.alertStyle = .warning
     guard alert.runModal() == .alertFirstButtonReturn else { return }
 
-    ClientSetup.uninstall(.claudeCode)
-    ClientSetup.uninstall(.claudeDesktop)
+    for kind in MCPClient.Kind.allCases where ClientSetup.isConfigured(kind) { ClientSetup.uninstall(kind) }
     try? SMAppService.mainApp.unregister()
     server.stop()
     try? FileManager.default.removeItem(at: Paths.supportDir)
