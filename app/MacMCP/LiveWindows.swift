@@ -59,6 +59,8 @@ struct LiveWindowConfig: Codable, Equatable {
   var rotateMinutes = 0
   /// Notch: Bildschirm, an dessen oberem Rand die Kapsel sitzt (nil = Hauptbildschirm).
   var screen: String?
+  /// Zuletzt gesetzter Fensterrahmen (Bildschirmkoordinaten), wird bei jedem Verschieben und Ändern der Größe gespeichert.
+  var frame: [Double]?
 
   static func load(_ kind: LiveKind) -> LiveWindowConfig {
     guard let data = UserDefaults.standard.data(forKey: "live.\(kind.rawValue)"),
@@ -80,7 +82,19 @@ final class LivePanel: NSPanel {
 /// Meldet nur das Schließen durch den Nutzer (nicht das Schließen beim Beenden der App).
 final class LivePanelDelegate: NSObject, NSWindowDelegate {
   private let onUserClose: () -> Void
-  init(onUserClose: @escaping () -> Void) { self.onUserClose = onUserClose }
+  private let onFrameChange: (NSRect) -> Void
+  init(onUserClose: @escaping () -> Void, onFrameChange: @escaping (NSRect) -> Void) {
+    self.onUserClose = onUserClose
+    self.onFrameChange = onFrameChange
+  }
+
+  func windowDidMove(_ notification: Notification) {
+    if let w = notification.object as? NSWindow { onFrameChange(w.frame) }
+  }
+
+  func windowDidEndLiveResize(_ notification: Notification) {
+    if let w = notification.object as? NSWindow { onFrameChange(w.frame) }
+  }
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {
     // Erst nach dem Schließen ausschalten, damit close(kind) das Fenster nicht doppelt schließt.
@@ -161,10 +175,7 @@ final class LiveWindowManager: ObservableObject {
       .environmentObject(self)
     panel.contentView = NSHostingView(rootView: root)
 
-    if kind != .notch {
-      panel.setFrameAutosaveName("live.\(kind.rawValue)")
-      if !panel.setFrameUsingName("live.\(kind.rawValue)") { panel.center() }
-    }
+    if kind != .notch { restoreFrame(kind, panel) }
 
     var obs: [NSObjectProtocol] = []
     obs.append(NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: panel, queue: .main) { [weak panel, weak vis] _ in
@@ -172,13 +183,50 @@ final class LiveWindowManager: ObservableObject {
     })
     // Schließen durch den Nutzer (roter Knopf, ⌘W) = Ansicht ausschalten. windowShouldClose ruft macOS nur dafür auf,
     // nicht beim Beenden der App: So bleiben eingeschaltete Ansichten über Neustarts und Updates erhalten.
-    let closer = LivePanelDelegate { [weak self] in self?.setEnabled(kind, false) }
+    let closer = LivePanelDelegate(
+      onUserClose: { [weak self] in self?.setEnabled(kind, false) },
+      onFrameChange: { [weak self] f in self?.frameChanged(kind, f) })
     delegates[kind] = closer
     panel.delegate = closer
     observers[kind] = obs
     panels[kind] = panel
     apply(kind)
     panel.orderFrontRegardless()
+    // SwiftUI passt die Größe nach dem ersten Layout an; danach den gespeicherten Rahmen noch einmal setzen.
+    if kind != .notch {
+      DispatchQueue.main.async { [weak self, weak panel] in
+        guard let self, let panel, self.config(kind).fullscreenScreen == nil else { return }
+        self.restoreFrame(kind, panel)
+      }
+    }
+  }
+
+  /// Gespeicherten Rahmen setzen, wenn er noch auf einem angeschlossenen Bildschirm liegt; sonst mittig auf dem Hauptbildschirm.
+  private func restoreFrame(_ kind: LiveKind, _ panel: NSPanel) {
+    isRestoring = true
+    defer { isRestoring = false }
+    if let f = config(kind).frame, f.count == 4 {
+      let rect = NSRect(x: f[0], y: f[1], width: max(f[2], 200), height: max(f[3], 150))
+      if NSScreen.screens.contains(where: { $0.visibleFrame.intersects(rect.insetBy(dx: 40, dy: 40)) }) {
+        panel.setFrame(rect, display: true)
+        return
+      }
+    }
+    panel.setContentSize(kind.defaultSize)
+    panel.center()
+  }
+
+  private var isRestoring = false
+
+  /// Neuer Rahmen nach Verschieben oder Größenänderung durch den Nutzer (nicht im Vollbild, nicht beim Wiederherstellen).
+  fileprivate func frameChanged(_ kind: LiveKind, _ f: NSRect) {
+    guard !isRestoring, kind != .notch, panels[kind] != nil, config(kind).fullscreenScreen == nil else { return }
+    var c = config(kind)
+    let v = [f.origin.x, f.origin.y, f.width, f.height].map { Double($0.rounded()) }
+    guard c.frame != v else { return }
+    c.frame = v
+    configs[kind] = c
+    c.save(kind)
   }
 
   private func close(_ kind: LiveKind) {
@@ -234,10 +282,7 @@ final class LiveWindowManager: ObservableObject {
         panel.styleMask.insert(.titled)
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
-        if !panel.setFrameUsingName("live.\(kind.rawValue)") {
-          panel.setContentSize(kind.defaultSize)
-          panel.center()
-        }
+        restoreFrame(kind, panel)
       }
       panel.isMovableByWindowBackground = true
     }
