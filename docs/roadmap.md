@@ -79,7 +79,7 @@ Grundlage: Marktvergleich (LMCP, AirMCP, Macuse, Orchard, applesauce, iMCP) und 
 | ~~6.12~~ ✓ | **Fokus/Nicht stören** im Systemstatus (lesend; Umschalten über Kurzbefehle) | erledigt |
 | ~~6.13~~ ✓ | **Obsidian** (Vaults, Suche, Lesen mit Rückverweisen, Anlegen, Daily Note) | erledigt |
 | ~~6.14~~ ✓ | **Things 3** und **OmniFocus** (nur geladen, wenn installiert; ungetestet gegen die echten Apps) | erledigt |
-| 6.15 | **Bear** (lesen per SQLite, schreiben per URL-Schema) | geplant |
+| ~~6.15~~ ✓ | **Bear** (lesen per SQLite, schreiben per URL-Schema; Leser gegen nachgebaute Datenbank getestet) | erledigt |
 | 6.16 | **Outlook für Mac** (App, ohne Graph) | geplant |
 | 6.17 | **Apple Intelligence** on-device (Zusammenfassen, Einordnen; macOS 26) | geplant |
 

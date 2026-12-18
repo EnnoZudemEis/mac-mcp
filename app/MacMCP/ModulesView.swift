@@ -16,6 +16,7 @@ struct ModulesView: View {
     ("obsidian", L("Obsidian (Markdown-Vaults)")),
     ("things", L("Things 3")),
     ("omnifocus", L("OmniFocus (Pro)")),
+    ("bear", L("Bear")),
     ("contacts", L("Kontakte")),
     ("files", L("Dateien")),
     ("office", L("Word, Excel, PowerPoint, iWork")),

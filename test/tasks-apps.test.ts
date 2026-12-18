@@ -59,3 +59,19 @@ describe("Things und OmniFocus", () => {
     }
   });
 });
+
+import { bearUrl } from "../src/tools/bear.js";
+
+describe("Bear", () => {
+  it("kodiert jeden Wert einzeln und öffnet im Hintergrund", () => {
+    const u = bearUrl("create", { title: "A&B=C?", text: "Zeile 1\nZeile 2 #x", tags: "arbeit,privat/haus" });
+    expect(u.startsWith("bear://x-callback-url/create?")).toBe(true);
+    const p = new URL(u).searchParams;
+    expect(p.get("title")).toBe("A&B=C?");
+    expect(p.get("text")).toBe("Zeile 1\nZeile 2 #x");
+    expect(p.get("tags")).toBe("arbeit,privat/haus");
+    expect(p.get("open_note")).toBe("no");
+    expect(p.get("show_window")).toBe("no");
+    expect(bearUrl("add-text", { id: "X", text: "t", mode: "append", tags: undefined })).not.toContain("tags=");
+  });
+});

@@ -1752,6 +1752,115 @@ func mapsAction(_ action: String, _ a: Obj) throws -> Any {
 
 // MARK: - Anrufliste (CallHistory, nur lesend, Festplattenvollzugriff)
 
+// MARK: - Bear (nur lesend aus der Datenbank; schreiben geht über das URL-Schema im Server)
+
+func bearAction(_ action: String, _ a: Obj) throws -> Any {
+  // MAC_MCP_BEAR_DB: anderer Pfad der Datenbank (für Tests).
+  let path = ProcessInfo.processInfo.environment["MAC_MCP_BEAR_DB"]
+    ?? homeDir + "/Library/Group Containers/9K33E3U3T4.net.shinyfrog.bear/Application Data/database.sqlite"
+  let dir = (path as NSString).deletingLastPathComponent
+  guard FileManager.default.fileExists(atPath: dir) else {
+    throw HelperError("Bear ist nicht installiert oder hat noch keine Notizen auf diesem Mac.")
+  }
+  let db = try SQLiteDB(path: path, probeTable: "ZSFNOTE", denied: fullDiskMessage("die Bear-Notizen"))
+  var cols = Set<String>()
+  try db.query("PRAGMA table_info(ZSFNOTE)") { st in if let n = colText(st, 1) { cols.insert(n) } }
+  guard cols.contains("ZTITLE"), cols.contains("ZUNIQUEIDENTIFIER") else { throw HelperError("Unbekanntes Format der Bear-Datenbank.") }
+  func col(_ c: String, _ fallback: String = "0") -> String { cols.contains(c) ? c : fallback }
+  let visible = "\(col("ZTRASHED")) = 0 AND \(col("ZPERMANENTLYDELETED")) = 0"
+
+  // Verknüpfung Notiz ↔ Tag: Tabelle Z_<n>TAGS mit Spalten Z_<n>NOTES und Z_<m>TAGS (Nummern je nach Version).
+  var join: (table: String, note: String, tag: String)?
+  var tables: [String] = []
+  try db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'Z\\_%TAGS' ESCAPE '\\'") { st in
+    if let n = colText(st, 0) { tables.append(n) }
+  }
+  for t in tables where t.range(of: "^Z_[0-9]+TAGS$", options: .regularExpression) != nil {
+    var c: [String] = []
+    try db.query("PRAGMA table_info(\(t))") { st in if let n = colText(st, 1) { c.append(n) } }
+    if let n = c.first(where: { $0.hasSuffix("NOTES") }), let g = c.first(where: { $0.hasSuffix("TAGS") }) { join = (t, n, g) }
+  }
+  func tagsOf(_ pk: Int64) throws -> [String] {
+    guard let j = join else { return [] }
+    var out: [String] = []
+    try db.query("SELECT t.ZTITLE FROM \(j.table) j JOIN ZSFNOTETAG t ON t.Z_PK = j.\(j.tag) WHERE j.\(j.note) = ? ORDER BY t.ZTITLE", [pk]) { st in
+      if let s = colText(st, 0) { out.append(s) }
+    }
+    return out
+  }
+  func date(_ st: OpaquePointer, _ i: Int32) -> Any {
+    sqlite3_column_type(st, i) == SQLITE_NULL ? NSNull() : out(Date(timeIntervalSinceReferenceDate: sqlite3_column_double(st, i)))
+  }
+  let base = "SELECT Z_PK, ZUNIQUEIDENTIFIER, ZTITLE, \(col("ZTEXT", "''")), \(col("ZCREATIONDATE", "NULL")), \(col("ZMODIFICATIONDATE", "NULL")), \(col("ZPINNED")), \(col("ZARCHIVED")), \(col("ZENCRYPTED")) FROM ZSFNOTE"
+
+  switch action {
+  case "tags":
+    guard let j = join else { return ["tags": [Obj]()] as Obj }
+    var out: [Obj] = []
+    try db.query("""
+      SELECT t.ZTITLE, COUNT(n.Z_PK) FROM ZSFNOTETAG t JOIN \(j.table) j ON j.\(j.tag) = t.Z_PK
+      JOIN ZSFNOTE n ON n.Z_PK = j.\(j.note) AND \(visible.replacingOccurrences(of: "ZTRASHED", with: "n.ZTRASHED").replacingOccurrences(of: "ZPERMANENTLYDELETED", with: "n.ZPERMANENTLYDELETED"))
+      GROUP BY t.ZTITLE ORDER BY t.ZTITLE
+      """) { st in out.append(["tag": colText(st, 0) ?? "", "notes": colInt(st, 1)]) }
+    return ["tags": out] as Obj
+
+  case "search":
+    let q = (a.str("query") ?? "").trimmingCharacters(in: .whitespaces)
+    let words = q.split(separator: " ").map(String.init)
+    let tag = a.str("tag")?.trimmingCharacters(in: CharacterSet(charactersIn: "# ")).lowercased()
+    let limit = a.int("limit") ?? 20
+    let archived = a.bool("include_archived") ?? false
+    var rows: [Obj] = []
+    var total = 0
+    try db.query("\(base) WHERE \(visible)\(archived ? "" : " AND \(col("ZARCHIVED")) = 0") ORDER BY \(col("ZMODIFICATIONDATE", "Z_PK")) DESC") { st in
+      let title = colText(st, 2) ?? "", text = colText(st, 3) ?? ""
+      let encrypted = sqlite3_column_int(st, 8) == 1
+      let hay = encrypted ? title : title + "\n" + text
+      guard words.allSatisfy({ hay.localizedCaseInsensitiveContains($0) }) else { return }
+      let pk = colInt(st, 0)
+      let tags = (try? tagsOf(pk)) ?? []
+      if let t = tag, !tags.contains(where: { $0.lowercased() == t || $0.lowercased().hasPrefix(t + "/") }) { return }
+      total += 1
+      guard rows.count < limit else { return }
+      var snippet = ""
+      if !encrypted, let w = words.first, let r = text.range(of: w, options: .caseInsensitive) {
+        let start = text.index(r.lowerBound, offsetBy: -80, limitedBy: text.startIndex) ?? text.startIndex
+        let end = text.index(r.upperBound, offsetBy: 160, limitedBy: text.endIndex) ?? text.endIndex
+        snippet = String(text[start..<end])
+      } else if !encrypted {
+        snippet = String(text.prefix(200))
+      }
+      rows.append([
+        "id": colText(st, 1) ?? "", "title": title, "tags": tags, "modified": date(st, 5),
+        "pinned": sqlite3_column_int(st, 6) == 1, "archived": sqlite3_column_int(st, 7) == 1, "encrypted": encrypted,
+        "snippet": snippet.replacingOccurrences(of: "\n", with: " "),
+      ])
+    }
+    return ["total": total, "notes": rows] as Obj
+
+  case "read":
+    guard let id = a.str("id") else { throw HelperError("id fehlt") }
+    let max = a.int("max_chars") ?? 50_000
+    var found: Obj?
+    try db.query("\(base) WHERE ZUNIQUEIDENTIFIER = ? AND \(visible)", [id]) { st in
+      let encrypted = sqlite3_column_int(st, 8) == 1
+      let text = colText(st, 3) ?? ""
+      found = [
+        "id": id, "title": colText(st, 2) ?? "", "created": date(st, 4), "modified": date(st, 5),
+        "pinned": sqlite3_column_int(st, 6) == 1, "archived": sqlite3_column_int(st, 7) == 1, "encrypted": encrypted,
+        "tags": (try? tagsOf(colInt(st, 0))) ?? [],
+        "text": encrypted ? "" : String(text.prefix(max)),
+        "truncated": !encrypted && text.count > max,
+      ]
+    }
+    guard var note = found else { throw HelperError("Bear-Notiz nicht gefunden (oder im Papierkorb): \(id)") }
+    if note["encrypted"] as? Bool == true { note["note"] = "Verschlüsselte Notiz: Inhalt nur in Bear lesbar." }
+    return note
+
+  default: throw HelperError("Unbekannte Aktion: bear.\(action)")
+  }
+}
+
 func callsAction(_ action: String, _ a: Obj) throws -> Any {
   guard action == "list" else { throw HelperError("Unbekannte Aktion: calls.\(action)") }
   let path = homeDir + "/Library/Application Support/CallHistoryDB/CallHistory.storedata"
@@ -2590,6 +2699,7 @@ do {
   case "chromium": result = try chromiumAction(parts[1], args)
   case "firefox": result = try firefoxAction(parts[1], args)
   case "thunderbird": result = try thunderbirdAction(parts[1], args)
+  case "bear": result = try bearAction(parts[1], args)
   default: fail("Unbekannter Bereich: \(parts[0])")
   }
   let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])

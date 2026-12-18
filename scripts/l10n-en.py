@@ -318,4 +318,6 @@ EN = {
 "Things": "Things",
 "Things 3": "Things 3",
 "Things 3: Aufgaben anlegen, ändern, löschen": "Things 3: create, change, delete to-dos",
+"Bear": "Bear",
+"Bear: Notizen anlegen und ergänzen": "Bear: create and append notes",
 }

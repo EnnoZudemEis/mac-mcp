@@ -27,6 +27,7 @@ import { registerNotes } from "./tools/notes.js";
 import { registerObsidian } from "./tools/obsidian.js";
 import { registerThings } from "./tools/things.js";
 import { registerOmniFocus } from "./tools/omnifocus.js";
+import { registerBear } from "./tools/bear.js";
 import { registerOffice } from "./tools/office.js";
 import { registerPhotos } from "./tools/photos.js";
 import { registerReminders } from "./tools/reminders.js";
@@ -48,6 +49,7 @@ const MODULES = {
   obsidian: registerObsidian,
   things: registerThings,
   omnifocus: registerOmniFocus,
+  bear: registerBear,
   calendar: registerCalendar,
   contacts: registerContacts,
   files: registerFiles,
@@ -74,6 +76,7 @@ export const DEFAULT_OFF = new Set(["weather"]);
 const APP_PATHS: Record<string, string[]> = {
   things: ["Things3.app", "Setapp/Things.app"],
   omnifocus: ["OmniFocus.app", "OmniFocus 4.app", "OmniFocus 3.app", "Setapp/OmniFocus.app"],
+  bear: ["Bear.app", "Setapp/Bear.app"],
 };
 
 /** Ist die App eines Bereichs installiert (in /Applications oder ~/Applications)? Exportiert für Tests. */

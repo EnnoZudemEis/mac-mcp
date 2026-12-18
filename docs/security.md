@@ -88,6 +88,8 @@ Diese Regeln gelten für jede Änderung.
 3. Alles, was nach außen wirkt (senden, teilen, ausführen) oder Daten vernichtet, ist `destructive`.
 4. Standardmäßig die umkehrbare Variante anbieten (Entwurf statt Senden, Papierkorb statt Löschen).
 5. Tools, die Inhalte Dritter zurückgeben, bekommen `untrusted: true`.
+- **Bear:** Die Datenbank wird nur lesend geöffnet (`mode=ro`); verschlüsselte Notizen liefern keinen Inhalt. Geschrieben wird
+  ausschließlich über Bears URL-Schema (`create`, `add-text`), jeder Wert einzeln URL-kodiert, geöffnet mit `/usr/bin/open -g`.
 - **Meeting-Links:** `join_next_meeting` öffnet nur https-Links bekannter Meeting-Dienste (Zoom, Teams, Meet, Webex, FaceTime,
   GoTo, Whereby, Jitsi) bzw. deren App-Schemata, nie beliebige Links aus Einladungen (die stammen von Dritten). Geöffnet wird
   über `/usr/bin/open` mit dem Link als einzelnem Argument.

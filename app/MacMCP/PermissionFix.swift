@@ -25,7 +25,7 @@ enum PermissionFix {
     case "reminders": return "reminders"
     case "contacts": return "contacts"
     case "photos": return "photos"
-    case "messages", "voice": return "fulldisk"
+    case "messages", "voice", "bear": return "fulldisk"
     case "screen": return "screen"
     case "brief": return "calendar"
     default: return nil

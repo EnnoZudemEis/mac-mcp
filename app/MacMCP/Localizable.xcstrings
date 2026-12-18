@@ -638,6 +638,26 @@
         }
       }
     },
+    "Bear": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bear"
+          }
+        }
+      }
+    },
+    "Bear: Notizen anlegen und ergänzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bear: create and append notes"
+          }
+        }
+      }
+    },
     "Bedienungshilfen": {
       "localizations": {
         "en": {
