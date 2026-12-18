@@ -320,4 +320,7 @@ EN = {
 "Things 3: Aufgaben anlegen, ändern, löschen": "Things 3: create, change, delete to-dos",
 "Bear": "Bear",
 "Bear: Notizen anlegen und ergänzen": "Bear: create and append notes",
+"Outlook": "Outlook",
+"Outlook für Mac (klassisch)": "Outlook for Mac (legacy)",
+"Outlook: Entwürfe öffnen": "Outlook: open drafts",
 }

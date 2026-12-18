@@ -18,6 +18,7 @@ struct WriteAccessView: View {
     ("things", L("Things 3: Aufgaben anlegen, ändern, löschen")),
     ("omnifocus", L("OmniFocus: Aufgaben anlegen, ändern, löschen")),
     ("bear", L("Bear: Notizen anlegen und ergänzen")),
+    ("outlook", L("Outlook: Entwürfe öffnen")),
     ("contacts", L("Kontakte")),
     ("files", L("Dateien")),
     ("office", L("Word und Excel erstellen")),

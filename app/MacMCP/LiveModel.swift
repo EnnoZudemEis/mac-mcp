@@ -103,7 +103,7 @@ enum LiveStyle {
 
   static func symbol(_ module: String) -> String {
     switch module {
-    case "mail", "thunderbird", "microsoft", "google": return "envelope.fill"
+    case "mail", "thunderbird", "microsoft", "google", "outlook": return "envelope.fill"
     case "calendar": return "calendar"
     case "reminders", "todoist", "things", "omnifocus": return "checklist"
     case "notes", "notion": return "note.text"

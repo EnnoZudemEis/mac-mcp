@@ -75,3 +75,23 @@ describe("Bear", () => {
     expect(bearUrl("add-text", { id: "X", text: "t", mode: "append", tags: undefined })).not.toContain("tags=");
   });
 });
+
+import { parseNewOutlook } from "../src/tools/outlook.js";
+
+describe("Outlook", () => {
+  it("erkennt das neue Outlook (ohne AppleScript)", () => {
+    expect(parseNewOutlook("1\n")).toBe(true);
+    expect(parseNewOutlook("0\n")).toBe(false);
+    expect(parseNewOutlook("")).toBe(false);
+  });
+
+  it("bietet kein Senden an, nur Entwürfe", async () => {
+    const server = createServer({ MAC_MCP_MODULES: "outlook" });
+    const client = new Client({ name: "t", version: "0" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const names = (await client.listTools()).tools.map((t) => t.name);
+    expect(names).toContain("outlook_create_draft");
+    expect(names.some((n) => n.startsWith("outlook_") && n.includes("send"))).toBe(false);
+  });
+});

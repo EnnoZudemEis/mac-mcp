@@ -2159,6 +2159,26 @@
         }
       }
     },
+    "Outlook": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outlook"
+          }
+        }
+      }
+    },
+    "Outlook für Mac (klassisch)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outlook for Mac (legacy)"
+          }
+        }
+      }
+    },
     "Outlook-Mail, Kalender, OneDrive, Teams-Chats": {
       "localizations": {
         "en": {
@@ -2175,6 +2195,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add your Outlook/Exchange account to Apple Mail and Calendar (Internet Accounts) and install the OneDrive app: Mac MCP then uses mail, calendar and files without signing in."
+          }
+        }
+      }
+    },
+    "Outlook: Entwürfe öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outlook: open drafts"
           }
         }
       }
