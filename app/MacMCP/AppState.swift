@@ -38,6 +38,9 @@ final class AppState: ObservableObject {
   @Published var pausedUntil = Settings.pausedUntil
   @Published var privacy = Settings.privacy
   private var pauseTimer: Timer?
+  /// Freigaben, die laut Aktivitätsprotokoll gerade fehlen (PermissionItem.id), für Menü und Hinweise.
+  @Published var missingPermissions: [String] = []
+  private var lastPermissionNotice: [String: Date] = [:]
   let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
 
   var needsSetup: Bool {
@@ -61,7 +64,10 @@ final class AppState: ObservableObject {
     }
     writePolicy()
     schedulePauseEnd()
-    events.onEvent = { [weak self] ev in self?.activity.append(ev) }
+    events.onEvent = { [weak self] ev in
+      self?.activity.append(ev)
+      if ev.error == "permission" { self?.permissionFailed(ev) }
+    }
     activity.load()
     do { try events.start() } catch { server.log("Aktivitätsprotokoll nicht verfügbar: \(error.localizedDescription)") }
     tokens.log = { [weak self] msg in self?.server.log(msg) }
@@ -215,6 +221,34 @@ final class AppState: ObservableObject {
     pauseTimer = t
   }
 
+  // MARK: Fehlende Freigaben (Ein-Klick-Lösung)
+
+  private func permissionFailed(_ ev: ToolEvent) {
+    guard let id = PermissionFix.itemID(tool: ev.tool, module: ev.module) else { return }
+    permissions.refresh()
+    guard let item = permissions.items.first(where: { $0.id == id }), item.state != .granted else { return }
+    if !missingPermissions.contains(id) { missingPermissions.append(id) }
+    // Höchstens eine Mitteilung pro Freigabe alle 10 Minuten.
+    if let last = lastPermissionNotice[id], Date().timeIntervalSince(last) < 600 { return }
+    lastPermissionNotice[id] = Date()
+    PermissionFix.notify(item: item, client: ev.client)
+  }
+
+  /// Öffnet die passende Freigabe (Systemdialog oder Systemeinstellungen).
+  func fixPermission(_ id: String) {
+    guard let item = permissions.items.first(where: { $0.id == id }) else { return }
+    NSApp.activate(ignoringOtherApps: true)
+    Task {
+      await permissions.request(item)
+      permissions.refresh()
+      missingPermissions.removeAll { pid in permissions.items.first { $0.id == pid }?.state == .granted }
+    }
+  }
+
+  func permissionTitle(_ id: String) -> String {
+    permissions.items.first { $0.id == id }?.title ?? id
+  }
+
   func clearActivity() {
     EventServer.deleteAll()
     activity.clear()
@@ -296,6 +330,7 @@ final class AppState: ObservableObject {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
   func applicationDidFinishLaunching(_ notification: Notification) {
+    PermissionFix.setUp(delegate: self)
     Task { @MainActor in AppState.shared.startup() }
   }
 

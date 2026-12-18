@@ -40,6 +40,8 @@ Node-Prozess erhält über den EventKit-Helfer Kalenderzugriff, obwohl das Termi
 | `MacMCPApp.swift` | `MenuBarExtra` (Menü), Einrichtungsfenster, automatisches Öffnen beim ersten Start |
 | `AppState.swift` | zentraler Zustand, Start/Stopp, Login-Item (`SMAppService`), Deinstallation, Sparkle-Controller |
 | `ServerHost.swift` | Socket annehmen, Node-Prozess pro Verbindung, Bytes durchreichen, Protokoll `~/Library/Logs/MacMCP/server.log` (Rotation bei 5 MB) |
+| `PermissionFix.swift` | Ordnet Ereignisse mit `error: "permission"` der fehlenden Freigabe zu; Mitteilung mit „Freigabe öffnen“, Menüeintrag und „Beheben“ im Aktivitätsprotokoll |
+| `PrivacyView.swift` | Pause und Privatmodus; schreibt `policy.json` für den Server (`src/lib/policy.ts`) |
 | `EventServer.swift`, `ActivityView.swift` | Ereignis-Socket `events.sock`: nimmt pro Tool-Aufruf eine Metadaten-Zeile an (`src/lib/events.ts`), hält die letzten 2000 im Speicher (Aktivitätsprotokoll, Live-Ansichten) und schreibt Tagesdateien `~/Library/Logs/MacMCP/events-YYYY-MM-DD.jsonl` (0600, 30 Tage) |
 | `ConfirmServer.swift` | Bestätigungs-Socket `confirm.sock`: Dialog vor destruktiven Aktionen (Erlauben / Ablehnen / Immer erlauben, 2 Minuten Zeitlimit, ein Dialog gleichzeitig) |
 | `Permissions.swift` | Status und Abfrage: EventKit, `CNContactStore`, Automation über `AEDeterminePermissionToAutomateTarget` |

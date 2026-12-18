@@ -49,6 +49,9 @@ struct MenuContent: View {
 
   var body: some View {
     StatusItems()
+    ForEach(state.missingPermissions, id: \.self) { id in
+      Button("⚠︎ Freigabe fehlt: \(state.permissionTitle(id)) – beheben …") { state.fixPermission(id) }
+    }
     PauseItems()
     Divider()
     Button("Einrichtung & Freigaben …") { state.showWindow(.setup) }

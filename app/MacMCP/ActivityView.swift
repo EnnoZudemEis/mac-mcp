@@ -123,6 +123,10 @@ struct ActivityView: View {
                 if let (label, color) = ActivityText.status(ev) {
                   Text(label).foregroundStyle(color)
                 }
+                if ev.error == "permission", let id = PermissionFix.itemID(tool: ev.tool, module: ev.module),
+                   state.missingPermissions.contains(id) {
+                  Button("Beheben") { state.fixPermission(id) }.controlSize(.small)
+                }
               }
               Text("\(Self.timeFormat.string(from: ev.date)) · \(ev.tool) · \(ev.ms) ms")
                 .font(.caption.monospaced())
