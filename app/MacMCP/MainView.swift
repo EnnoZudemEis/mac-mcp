@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum MainTab: Hashable { case setup, settings }
+enum MainTab: Hashable { case setup, activity, settings }
 
 /// Hauptfenster. Enthält alle Menüeinträge, damit die App auch bedienbar bleibt,
 /// wenn macOS das Symbol in einer vollen Menüleiste ausblendet.
@@ -15,6 +15,7 @@ struct MainView: View {
     VStack(spacing: 0) {
       Picker("Bereich", selection: $state.tab) {
         Text("Einrichtung").tag(MainTab.setup)
+        Text("Aktivität").tag(MainTab.activity)
         Text("Einstellungen").tag(MainTab.settings)
       }
       .pickerStyle(.segmented).labelsHidden().fixedSize()
@@ -24,6 +25,7 @@ struct MainView: View {
         Group {
           switch state.tab {
           case .setup: SetupView()
+          case .activity: ActivityView().environmentObject(state.activity)
           case .settings: SettingsView()
           }
         }
@@ -159,6 +161,8 @@ struct SettingsItems: View {
     if state.alwaysAllowedCount > 0 {
       Button("„Immer erlauben“ zurücksetzen (\(state.alwaysAllowedCount))") { state.resetAlwaysAllowed() }
     }
+    Toggle("Aktivitätsprotokoll (nur Metadaten, keine Inhalte)", isOn: Binding(
+      get: { state.activityLog }, set: { state.setActivityLog($0) }))
     Toggle("Mail, Notizen, Kontakte bei Bedarf starten", isOn: Binding(
       get: { state.autoLaunch }, set: { state.setAutoLaunch($0) }))
     Toggle("Bei Anmeldung starten", isOn: Binding(

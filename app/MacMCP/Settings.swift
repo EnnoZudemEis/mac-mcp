@@ -62,6 +62,12 @@ enum Settings {
     set { d.set(newValue, forKey: "httpPort") }
   }
 
+  /// Aktivitätsprotokoll: jeder Tool-Aufruf als Metadaten (ohne Inhalte), Grundlage der Live-Ansicht. Standard: an.
+  static var activityLog: Bool {
+    get { d.object(forKey: "activityLog") as? Bool ?? true }
+    set { d.set(newValue, forKey: "activityLog") }
+  }
+
   static var onboardingDone: Bool {
     get { d.bool(forKey: "onboardingDone") }
     set { d.set(newValue, forKey: "onboardingDone") }
@@ -84,6 +90,7 @@ enum Settings {
     if !connected.isEmpty { env["MAC_MCP_CONNECTED"] = connected.joined(separator: ",") }
     // Der Socket wird immer übergeben; ob gefragt wird, entscheidet die App pro Anfrage (Schalter wirkt sofort).
     env["MAC_MCP_CONFIRM_SOCKET"] = Paths.confirmSocket.path
+    if activityLog { env["MAC_MCP_EVENTS_SOCKET"] = Paths.eventsSocket.path }
     return env
   }
 }

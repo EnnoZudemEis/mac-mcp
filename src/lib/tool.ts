@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { writeAudit } from "./audit.js";
+import { classifyError, countItems, emitEvent, type ErrorKind, type EventStatus, externalFor } from "./events.js";
 import { askConfirmation, DECISION_ERRORS, describeAction, genericAction } from "./confirm.js";
 import type { RateLimiter } from "./ratelimit.js";
 import { undoFor } from "./undo.js";
@@ -101,62 +102,126 @@ export function defineTool<S extends Shape>(ctx: ToolContext, def: ToolDef<S>): 
       },
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (async (rawArgs: any) => {
-      const { preview, ...given } = rawArgs ?? {};
-      let args = given;
-      if (def.prepare) {
-        try {
-          args = await def.prepare(given as never);
-        } catch (e) {
-          const msg = e instanceof Error ? e.message : String(e);
-          return { isError: true, content: [{ type: "text" as const, text: `Fehler in ${def.name}: ${msg}` }] };
-        }
-      }
-      if (destructive && preview === true) {
-        try {
-          return { content: [{ type: "text" as const, text: toText(await previewAction(ctx, def.name, args)) }] };
-        } catch (e) {
-          const msg = e instanceof Error ? e.message : String(e);
-          return { isError: true, content: [{ type: "text" as const, text: `Fehler in ${def.name}: ${msg}` }] };
-        }
-      }
-      const audited = def.kind !== "read";
-      try {
-        const limiter = def.kind === "read" ? undefined : ctx.limits?.[def.kind];
-        limiter?.check();
-        if (destructive && ctx.confirmSocket) {
-          const req = await describeAction(def.name, args);
-          if (req) {
-            const decision = await askConfirmation(ctx.confirmSocket, req);
-            if (decision !== "allow") throw new Error(DECISION_ERRORS[decision]);
-          }
-        }
-        limiter?.record();
-        const result = await def.handler(args as never);
-        if (audited) {
-          const undo = undoFor(def.name, args, result);
-          const undoOf = (result as { undo_of?: unknown } | null)?.undo_of;
-          const id = writeAudit({ tool: def.name, kind: def.kind, ok: true, args, ...(undo ? { undo } : {}), ...(typeof undoOf === "string" ? { undo_of: undoOf } : {}) });
-          // Dem Agenten sagen, dass und wie sich die Aktion zurücknehmen lässt.
-          if (undo && id && result && typeof result === "object" && !(result instanceof ToolContent) && !Array.isArray(result)) {
-            Object.assign(result as object, { undo_id: id });
-          }
-        }
-        if (result instanceof ToolContent) {
-          const content = result.parts.map((p) =>
-            p.type === "text" && def.untrusted ? { ...p, text: wrapUntrusted(def.name, p.text) } : p,
-          );
-          return { content };
-        }
-        const text = limitOutput(toText(result), maxOutput());
-        return { content: [{ type: "text" as const, text: def.untrusted ? wrapUntrusted(def.name, text) : text }] };
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        if (audited) writeAudit({ tool: def.name, kind: def.kind, ok: false, args, error: msg });
-        return { isError: true, content: [{ type: "text" as const, text: `Fehler in ${def.name}: ${msg}` }] };
-      }
+    (async (rawArgs: any, extra: any) => {
+      // Ereignis für Aktivitätsprotokoll und Live-Ansicht: nur Metadaten, nie Argumente oder Inhalte.
+      const started = Date.now();
+      const meta: CallMeta = {};
+      const res = await run(rawArgs, meta);
+      const failed = "isError" in res && !!res.isError;
+      const module = ctx.module ?? "system";
+      const ext = externalFor(module);
+      emitEvent({
+        client: clientName(ctx, extra),
+        tool: def.name,
+        module,
+        kind: def.kind,
+        status: meta.status ?? (failed ? "error" : "ok"),
+        ms: Date.now() - started,
+        bytes: res.content.reduce((n: number, p: { type: string; text?: string; data?: string }) => n + (p.text?.length ?? p.data?.length ?? 0), 0),
+        ...(meta.items !== undefined ? { items: meta.items } : {}),
+        ...(ext ? { ext } : {}),
+        ...(failed && meta.status !== "denied" && meta.status !== "timeout" ? { error: meta.error ?? "other" } : {}),
+      });
+      return res;
     }) as never,
   );
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  async function run(rawArgs: any, meta: CallMeta) {
+    const { preview, ...given } = rawArgs ?? {};
+    let args = given;
+    if (def.prepare) {
+      try {
+        args = await def.prepare(given as never);
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        return { isError: true, content: [{ type: "text" as const, text: `Fehler in ${def.name}: ${msg}` }] };
+      }
+    }
+    if (destructive && preview === true) {
+      meta.status = "preview";
+      try {
+        return { content: [{ type: "text" as const, text: toText(await previewAction(ctx, def.name, args)) }] };
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        return { isError: true, content: [{ type: "text" as const, text: `Fehler in ${def.name}: ${msg}` }] };
+      }
+    }
+    const audited = def.kind !== "read";
+    try {
+      const limiter = def.kind === "read" ? undefined : ctx.limits?.[def.kind];
+      limiter?.check();
+      if (destructive && ctx.confirmSocket) {
+        const req = await describeAction(def.name, args);
+        if (req) {
+          const decision = await askConfirmation(ctx.confirmSocket, req);
+          if (decision !== "allow") {
+            if (decision === "deny" || decision === "timeout") meta.status = decision === "deny" ? "denied" : "timeout";
+            else meta.error = "unavailable";
+            throw new Error(DECISION_ERRORS[decision]);
+          }
+        }
+      }
+      limiter?.record();
+      const result = await def.handler(args as never);
+      meta.items = countItems(result instanceof ToolContent ? undefined : result);
+      if (audited) {
+        const undo = undoFor(def.name, args, result);
+        const undoOf = (result as { undo_of?: unknown } | null)?.undo_of;
+        const id = writeAudit({ tool: def.name, kind: def.kind, ok: true, args, ...(undo ? { undo } : {}), ...(typeof undoOf === "string" ? { undo_of: undoOf } : {}) });
+        // Dem Agenten sagen, dass und wie sich die Aktion zurücknehmen lässt.
+        if (undo && id && result && typeof result === "object" && !(result instanceof ToolContent) && !Array.isArray(result)) {
+          Object.assign(result as object, { undo_id: id });
+        }
+      }
+      if (result instanceof ToolContent) {
+        const content = result.parts.map((p) =>
+          p.type === "text" && def.untrusted ? { ...p, text: wrapUntrusted(def.name, p.text) } : p,
+        );
+        return { content };
+      }
+      const text = limitOutput(toText(result), maxOutput());
+      return { content: [{ type: "text" as const, text: def.untrusted ? wrapUntrusted(def.name, text) : text }] };
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      meta.error ??= classifyError(msg);
+      if (audited) writeAudit({ tool: def.name, kind: def.kind, ok: false, args, error: msg });
+      return { isError: true, content: [{ type: "text" as const, text: `Fehler in ${def.name}: ${msg}` }] };
+    }
+  }
+}
+
+interface CallMeta {
+  status?: EventStatus;
+  items?: number;
+  error?: ErrorKind;
+}
+
+/** Name des MCP-Clients aus dem initialize-Handshake (z. B. „claude-code“); bei HTTP pro Sitzung. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function clientName(ctx: ToolContext, extra: any): string {
+  try {
+    const info = ctx.server.server.getClientVersion();
+    return clientLabel(info?.name) ?? (extra?.sessionId ? `HTTP ${String(extra.sessionId).slice(0, 6)}` : "unbekannt");
+  } catch {
+    return "unbekannt";
+  }
+}
+
+/** Lesbare Namen für bekannte Clients. */
+export function clientLabel(name?: string): string | undefined {
+  if (!name) return undefined;
+  const n = name.toLowerCase();
+  if (n.includes("claude-code") || n === "claude code") return "Claude Code";
+  if (n.includes("claude-ai") || n.includes("claude desktop") || n === "claude") return "Claude Desktop";
+  if (n.includes("cursor")) return "Cursor";
+  if (n.includes("visual studio code") || n.includes("vscode")) return "VS Code";
+  if (n.includes("codex")) return "Codex";
+  if (n.includes("zed")) return "Zed";
+  if (n.includes("lm studio") || n.includes("lmstudio")) return "LM Studio";
+  if (n.includes("windsurf")) return "Windsurf";
+  if (n.includes("inspector")) return "MCP Inspector";
+  return name;
 }
 
 /** Testlauf eines destruktiven Tools: beschreibt die Aktion, führt nichts aus und protokolliert nichts. */

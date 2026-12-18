@@ -51,6 +51,7 @@ struct MenuContent: View {
     StatusItems()
     Divider()
     Button("Einrichtung & Freigaben …") { state.showWindow(.setup) }
+    Button("Aktivität …") { state.showWindow(.activity) }
     MaintenanceItems()
     Divider()
     SettingsItems()

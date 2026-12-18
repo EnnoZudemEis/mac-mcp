@@ -40,6 +40,7 @@ Node-Prozess erhält über den EventKit-Helfer Kalenderzugriff, obwohl das Termi
 | `MacMCPApp.swift` | `MenuBarExtra` (Menü), Einrichtungsfenster, automatisches Öffnen beim ersten Start |
 | `AppState.swift` | zentraler Zustand, Start/Stopp, Login-Item (`SMAppService`), Deinstallation, Sparkle-Controller |
 | `ServerHost.swift` | Socket annehmen, Node-Prozess pro Verbindung, Bytes durchreichen, Protokoll `~/Library/Logs/MacMCP/server.log` (Rotation bei 5 MB) |
+| `EventServer.swift`, `ActivityView.swift` | Ereignis-Socket `events.sock`: nimmt pro Tool-Aufruf eine Metadaten-Zeile an (`src/lib/events.ts`), hält die letzten 2000 im Speicher (Aktivitätsprotokoll, Live-Ansichten) und schreibt Tagesdateien `~/Library/Logs/MacMCP/events-YYYY-MM-DD.jsonl` (0600, 30 Tage) |
 | `ConfirmServer.swift` | Bestätigungs-Socket `confirm.sock`: Dialog vor destruktiven Aktionen (Erlauben / Ablehnen / Immer erlauben, 2 Minuten Zeitlimit, ein Dialog gleichzeitig) |
 | `Permissions.swift` | Status und Abfrage: EventKit, `CNContactStore`, Automation über `AEDeterminePermissionToAutomateTarget` |
 | `ClientSetup.swift` | Eintrag in `~/.claude.json` (über das `claude`-CLI, sonst direkt) und `claude_desktop_config.json`, mit Tagessicherung |
@@ -65,7 +66,7 @@ bei Löschungen der nachgeschlagene Titel) und schickt sie als JSON-Zeile `{tool
 Antwort: `{decision: allow | deny | timeout}`. Ist der Socket nicht erreichbar, wird abgelehnt. Ohne die Variable
 (Entwicklung) gibt es keine Rückfrage. Harmlose Varianten fragen nicht (Antwort nur öffnen, Datei anhängen, Notiz ergänzen).
 
-**Umgebungsvariablen, die die App setzt:** `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR`, `PATH`, `MAC_MCP_CONFIRM_SOCKET`, ggf. `MAC_MCP_READONLY`, `MAC_MCP_MODULES`, `MAC_MCP_READONLY_MODULES`, `MAC_MCP_WRITE_CALENDARS`, `MAC_MCP_WRITE_REMINDER_LISTS` und `MAC_MCP_AUTOLAUNCH=0`.
+**Umgebungsvariablen, die die App setzt:** `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR`, `PATH`, `MAC_MCP_CONFIRM_SOCKET`, `MAC_MCP_EVENTS_SOCKET` (wenn das Aktivitätsprotokoll an ist), ggf. `MAC_MCP_READONLY`, `MAC_MCP_MODULES`, `MAC_MCP_READONLY_MODULES`, `MAC_MCP_WRITE_CALENDARS`, `MAC_MCP_WRITE_REMINDER_LISTS` und `MAC_MCP_AUTOLAUNCH=0`.
 
 **Querschnitt in `defineTool`:** Nur-Lese-Filter (global und pro Modul), Parameter `preview` und Bestätigungsdialog für `destructive`, Umkehr-Anweisung (`undoFor`, Ergebnisfeld `undo_id`), Fehler → `isError`, Änderungsprotokoll für `write`/`destructive`,
 Rahmung `<untrusted_content>` für Tools mit `untrusted: true`. `runJxa` ergänzt `_launch` und rechnet Zeitstempel in lokale Zeit um.

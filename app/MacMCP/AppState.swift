@@ -32,6 +32,9 @@ final class AppState: ObservableObject {
   let tokens = TokenServer()
   @Published var httpEnabled = Settings.httpEnabled
   let confirm = ConfirmServer()
+  let events = EventServer()
+  let activity = ActivityStore()
+  @Published var activityLog = Settings.activityLog
   let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
 
   var needsSetup: Bool {
@@ -53,6 +56,9 @@ final class AppState: ObservableObject {
       // Ohne Bestätigungs-Socket lehnt der Server destruktive Aktionen ab (fail closed).
       server.log("Bestätigungsdialog nicht verfügbar: \(error.localizedDescription)")
     }
+    events.onEvent = { [weak self] ev in self?.activity.append(ev) }
+    activity.load()
+    do { try events.start() } catch { server.log("Aktivitätsprotokoll nicht verfügbar: \(error.localizedDescription)") }
     tokens.log = { [weak self] msg in self?.server.log(msg) }
     do { try tokens.start() } catch { server.log("Token-Socket nicht verfügbar: \(error.localizedDescription)") }
     http.onLog = { [weak self] msg in self?.server.log(msg) }
@@ -75,6 +81,7 @@ final class AppState: ObservableObject {
     http.stop()
     tokens.stop()
     confirm.stop()
+    events.stop()
     server.stop()
   }
 
@@ -142,6 +149,18 @@ final class AppState: ObservableObject {
     Settings.autoLaunch = on
     autoLaunch = on
     settingsChanged()
+  }
+
+  /// Gilt ab der nächsten Client-Verbindung; der Socket bleibt offen, damit laufende Sitzungen nicht ins Leere senden.
+  func setActivityLog(_ on: Bool) {
+    Settings.activityLog = on
+    activityLog = on
+    settingsChanged()
+  }
+
+  func clearActivity() {
+    EventServer.deleteAll()
+    activity.clear()
   }
 
   func setConfirmDestructive(_ on: Bool) {
