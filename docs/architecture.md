@@ -30,6 +30,7 @@ Node-Prozess erhält über den EventKit-Helfer Kalenderzugriff, obwohl das Termi
 | Bridge | `app/Bridge/main.swift` | stdio ↔ Socket; startet die App mit `open -g`, wenn der Socket fehlt (wartet bis zu 15 s) |
 | Helfer | `app/Helper/main.swift` | EventKit und PDFKit, Aufruf `mac-mcp-helper <bereich.aktion> '<json>'` |
 | MCP-Server | `src/` (TypeScript) → `build/server/server.mjs` (esbuild) | Tool-Definitionen und -Logik |
+| Tool-Kosten | `scripts/tool-costs.ts` → `build/server/tool-costs.json` (bei `npm run bundle`) | Größe der Tool-Definitionen je Bereich (≈ Token), angezeigt bei den Tool-Profilen |
 | JXA-Skripte | `src/jxa/*.js` | Mail, Notizen, Kontakte, Musik |
 | Node-Laufzeit | `build/runtime/node` (Universal, aus `scripts/fetch-node.sh`) | eingebettet, Nutzer brauchen kein Node |
 

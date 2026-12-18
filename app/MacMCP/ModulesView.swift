@@ -50,21 +50,64 @@ struct ModulesView: View {
             .tint(isCurrent(p.modules) ? .accentColor : nil)
         }
       }
+      if let costs = ToolCosts.shared {
+        let total = activeModules.compactMap { costs.modules[$0]?.tokens }.reduce(0, +)
+        let tools = activeModules.compactMap { costs.modules[$0]?.tools }.reduce(0, +)
+        Text("Aktuell \(tools) Tools, ≈ \(ToolCosts.format(total)) Token Kontext pro Gespräch")
+          .font(.callout.weight(.medium))
+          .foregroundStyle(total > 20_000 ? .orange : .primary)
+      }
       ForEach(Self.modules, id: \.id) { m in
-        Toggle(m.label, isOn: Binding(
+        Toggle(isOn: Binding(
           get: { state.enabledModules?.contains(m.id) ?? !Self.defaultOff.contains(m.id) },
           set: { on in
             var set = state.enabledModules ?? Self.defaultOn
             if on { set.insert(m.id) } else { set.remove(m.id) }
             state.setEnabledModules(set == Self.defaultOn ? nil : set)
-          }))
+          })) {
+          HStack {
+            Text(m.label)
+            Spacer()
+            if let c = ToolCosts.shared?.modules[m.id] {
+              Text("\(c.tools) · ≈ \(ToolCosts.format(c.tokens))")
+                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                .help("\(c.tools) Tools, etwa \(c.tokens) Token Tool-Beschreibungen")
+            }
+          }
+        }
       }
       Text("System (Datum, Diagnose, Rückgängig, Kurzbefehle, Musik) ist immer geladen. Weniger Bereiche heißt weniger Tools im Kontext von Claude. Gilt für neue Verbindungen, also nach einem Neustart des Clients.")
         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
   }
 
+  /// Bereiche, die eine neue Verbindung tatsächlich lädt (inkl. System und verbundener Cloud-Dienste).
+  private var activeModules: [String] {
+    var set = state.enabledModules ?? Self.defaultOn
+    set.insert("system")
+    for t in CloudToken.allCases where t.value == nil { set.remove(t.rawValue) }
+    for id in OAuthStore.connected where state.enabledModules?.contains(id) ?? true { set.insert(id) }
+    return Array(set)
+  }
+
   private func isCurrent(_ modules: [String]?) -> Bool {
     modules.map(Set.init) == state.enabledModules
+  }
+}
+
+/// Kontextkosten der Tool-Definitionen je Bereich (build/server/tool-costs.json, beim Bündeln gemessen).
+struct ToolCosts: Decodable {
+  struct Cost: Decodable { let tools: Int; let chars: Int; let tokens: Int }
+  let modules: [String: Cost]
+
+  static let shared: ToolCosts? = {
+    let url = Paths.serverDir.appendingPathComponent("tool-costs.json")
+    guard let data = try? Data(contentsOf: url) else { return nil }
+    return try? JSONDecoder().decode(ToolCosts.self, from: data)
+  }()
+
+  static func format(_ tokens: Int) -> String {
+    guard tokens >= 1000 else { return "\(tokens)" }
+    return String(format: "%.1f", Double(tokens) / 1000).replacingOccurrences(of: ".", with: ",") + " Tsd."
   }
 }

@@ -15,7 +15,8 @@
     "build:helper": "mkdir -p dist/bin && swiftc -O -target $(uname -m)-apple-macos14 app/Helper/main.swift -o dist/bin/mac-mcp-helper",
     "smoke": "node scripts/smoke.mjs",
     "prebuild": "node scripts/write-version.mjs",
-    "bundle": "node scripts/write-version.mjs && rm -rf build/server && esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=build/server/server.mjs --banner:js=\"import{createRequire as __macmcpRequire}from'node:module';const require=__macmcpRequire(import.meta.url);\" --log-level=warning && cp -R src/jxa build/server/jxa",
+    "bundle": "node scripts/write-version.mjs && rm -rf build/server && esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=build/server/server.mjs --banner:js=\"import{createRequire as __macmcpRequire}from'node:module';const require=__macmcpRequire(import.meta.url);\" --log-level=warning && cp -R src/jxa build/server/jxa && npm run tool-costs",
+    "tool-costs": "esbuild scripts/tool-costs.ts --bundle --platform=node --format=esm --target=node20 --outfile=build/tool-costs.mjs --banner:js=\"import{createRequire as __macmcpRequire}from'node:module';const require=__macmcpRequire(import.meta.url);\" --log-level=warning && node build/tool-costs.mjs build/server/tool-costs.json",
     "pretest": "node scripts/write-version.mjs",
     "package": "scripts/package-app.sh"
   },
