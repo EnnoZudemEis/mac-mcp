@@ -1,6 +1,9 @@
+import fs from "node:fs/promises";
 import net from "node:net";
+import { type DiffLine, lineDiff } from "./diff.js";
 import { runHelper } from "./helper.js";
 import { runJxa } from "./jxa.js";
+import { resolveAllowed } from "./paths.js";
 import { findUndoable } from "./undo.js";
 
 /**
@@ -14,6 +17,26 @@ export interface ConfirmRequest {
   tool: string;
   title: string;
   details: string[];
+  /** Was sich ändert (Notiz ersetzen, Datei überschreiben): Zeilen mit op " ", "-", "+" oder "…". */
+  diff?: DiffLine[];
+  /** Anzeigename des Clients („Claude Code“) und Kennung der Sitzung (für „Für diese Sitzung erlauben“). */
+  client?: string;
+  session?: string;
+}
+
+/** Bestehenden Textinhalt einer Datei für die Diff-Vorschau lesen (nur kleine Textdateien). */
+async function readTextForDiff(input: string): Promise<string | null> {
+  try {
+    // Nur innerhalb der Pfad-Sandbox (und außerhalb privater Ordner); sonst gibt es eben keine Vorschau.
+    const file = resolveAllowed(input);
+    const st = await fs.stat(file);
+    if (!st.isFile() || st.size > 512_000) return null;
+    const buf = await fs.readFile(file);
+    if (buf.subarray(0, 8000).includes(0)) return null;
+    return buf.toString("utf8");
+  } catch {
+    return null;
+  }
 }
 
 export type Decision = "allow" | "deny" | "timeout" | "unavailable";
@@ -98,15 +121,21 @@ export async function describeAction(tool: string, a: Args): Promise<ConfirmRequ
     case "delete_note":
     case "update_note": {
       if (tool === "update_note" && a.mode !== "replace") return null;
-      const n = await lookup(runJxa<{ name: string; folder: string }>("notes", "read", { id: a.id, max_chars: 1 }, 30_000));
+      const n = await lookup(runJxa<{ name: string; folder: string; text?: string }>(
+        "notes", "read", { id: a.id, max_chars: tool === "update_note" ? 60_000 : 1 }, 30_000,
+      ));
       const label = n ? [`Notiz: ${n.name}`, `Ordner: ${n.folder}`] : [`Notiz: ${str(a.id)}`];
-      return tool === "delete_note"
-        ? req("Notiz löschen", label)
-        : req("Notiz-Inhalt ersetzen", [...label, `Neuer Text: ${preview(a.body)}`]);
+      if (tool === "delete_note") return req("Notiz löschen", label);
+      if (n?.text !== undefined) return { ...req("Notiz-Inhalt ersetzen", label), diff: lineDiff(n.text, str(a.body)) };
+      return req("Notiz-Inhalt ersetzen", [...label, `Neuer Text: ${preview(a.body)}`]);
     }
     case "file_write":
       if (!a.overwrite || a.mode === "append") return null;
-      return req("Datei überschreiben", [`Datei: ${str(a.path)}`, `Neuer Inhalt: ${preview(a.content, 200)}`]);
+      {
+        const old = await readTextForDiff(str(a.path));
+        if (old !== null) return { ...req("Datei überschreiben", [`Datei: ${str(a.path)}`]), diff: lineDiff(old, str(a.content)) };
+        return req("Datei überschreiben", [`Datei: ${str(a.path)}`, `Neuer Inhalt: ${preview(a.content, 200)}`]);
+      }
     case "iwork_replace_text":
       return req("Text im Dokument ersetzen", [`Datei: ${str(a.path)}`, `Suchen: ${preview(a.find, 100)}`, `Ersetzen durch: ${preview(a.replace, 100) || "(nichts)"}`]);
     case "excel_write_cell": {

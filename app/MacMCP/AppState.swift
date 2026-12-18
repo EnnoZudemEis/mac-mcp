@@ -146,6 +146,7 @@ final class AppState: ObservableObject {
   /// Clients verbinden sich neu und bekommen nur noch lesende Tools. Aufheben über den Schalter „Nur lesen“.
   func emergencyStop() {
     setReadOnly(true)
+    ConfirmServer.resetSessionAllowed()
     server.log("Not-Aus: alle Schreibzugriffe gestoppt, Sitzungen beendet")
     server.terminateSessions()
   }
@@ -252,6 +253,7 @@ final class AppState: ObservableObject {
   }
 
   func resetAlwaysAllowed() {
+    ConfirmServer.resetSessionAllowed()
     Settings.alwaysAllowed = []
     alwaysAllowedCount = 0
   }

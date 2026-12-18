@@ -6,13 +6,14 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { askConfirmation, describeAction, preview } from "../src/lib/confirm.js";
+import { diffStats, lineDiff } from "../src/lib/diff.js";
 import { createServer } from "../src/server.js";
 
 let dir: string;
 let sockPath: string;
 let fake: net.Server;
 let answer = "deny";
-const seen: { tool: string; title: string; details: string[] }[] = [];
+const seen: { tool: string; title: string; details: string[]; diff?: { op: string; text: string }[]; client?: string; session?: string }[] = [];
 
 beforeAll(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "macmcp-confirm-"));
@@ -133,5 +134,59 @@ describe("Schreibrechte pro Bereich", () => {
     expect(names).not.toContain("delete_email");
     expect(names).toContain("file_write");
     expect(names).toContain("file_trash");
+  });
+
+  it("schickt Diff, Client und Sitzung an den Dialog", async () => {
+    const file = path.join(dir, "liste.txt");
+    fs.writeFileSync(file, "eins\nzwei\ndrei\n");
+    const client = await connect({ MAC_MCP_MODULES: "files", MAC_MCP_ROOTS: dir, MAC_MCP_CONFIRM_SOCKET: sockPath });
+    answer = "deny";
+    await client.callTool({ name: "file_write", arguments: { path: file, content: "eins\nZWEI\ndrei\n", overwrite: true } });
+    const req = seen.at(-1)!;
+    expect(req.client).toBe("t");
+    expect(req.session).toMatch(/^[0-9a-f]{8}/);
+    expect(req.diff).toEqual([
+      { op: " ", text: "eins" },
+      { op: "-", text: "zwei" },
+      { op: "+", text: "ZWEI" },
+      { op: " ", text: "drei" },
+      { op: " ", text: "" },
+    ]);
+  });
+
+  it("liest für die Vorschau keine Dateien außerhalb der Sandbox und gibt das Diff im Testlauf nicht heraus", async () => {
+    const outside = path.join(os.tmpdir(), `macmcp-aussen-${process.pid}.txt`);
+    fs.writeFileSync(outside, "geheimer inhalt");
+    try {
+      const sandboxed = path.join(dir, "sandbox");
+      fs.mkdirSync(sandboxed, { recursive: true });
+      const client = await connect({ MAC_MCP_MODULES: "files", MAC_MCP_ROOTS: sandboxed, MAC_MCP_CONFIRM_SOCKET: sockPath });
+      const res = await client.callTool({ name: "file_write", arguments: { path: outside, content: "x", overwrite: true, preview: true } });
+      expect(JSON.stringify(res)).not.toContain("geheimer");
+      const inside = path.join(sandboxed, "a.txt");
+      fs.writeFileSync(inside, "vertraulich");
+      const res2 = await client.callTool({ name: "file_write", arguments: { path: inside, content: "neu", overwrite: true, preview: true } });
+      expect(JSON.stringify(res2)).not.toContain("vertraulich");
+    } finally {
+      fs.rmSync(outside, { force: true });
+    }
+  });
+});
+
+describe("Zeilen-Diff", () => {
+  it("fasst lange unveränderte Strecken zusammen", () => {
+    const old = Array.from({ length: 30 }, (_, i) => `Zeile ${i}`).join("\n");
+    const neu = old.replace("Zeile 15", "Zeile fünfzehn");
+    const d = lineDiff(old, neu);
+    expect(diffStats(d)).toEqual({ removed: 1, added: 1 });
+    expect(d[0]).toEqual({ op: "…", text: "13 unveränderte Zeilen" });
+    expect(d.at(-1)).toEqual({ op: "…", text: "12 unveränderte Zeilen" });
+    expect(d.length).toBe(8);
+  });
+
+  it("begrenzt die Ausgabe", () => {
+    const d = lineDiff("", Array.from({ length: 500 }, (_, i) => `n${i}`).join("\n"), 50);
+    expect(d.length).toBe(51);
+    expect(d.at(-1)!.op).toBe("…");
   });
 });

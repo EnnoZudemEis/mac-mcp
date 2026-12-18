@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { writeAudit } from "./audit.js";
-import { classifyError, countItems, emitEvent, type ErrorKind, type EventStatus, externalFor } from "./events.js";
+import { classifyError, countItems, emitEvent, type ErrorKind, type EventStatus, externalFor, SESSION_ID } from "./events.js";
 import { askConfirmation, DECISION_ERRORS, describeAction, genericAction } from "./confirm.js";
 import { checkArgs, checkPaused, currentPolicy, filterResult, PAUSED_PREFIX, PRIVATE_PREFIX } from "./policy.js";
 import type { RateLimiter } from "./ratelimit.js";
@@ -107,12 +107,15 @@ export function defineTool<S extends Shape>(ctx: ToolContext, def: ToolDef<S>): 
       // Ereignis für Aktivitätsprotokoll und Live-Ansicht: nur Metadaten, nie Argumente oder Inhalte.
       const started = Date.now();
       const meta: CallMeta = {};
-      const res = await run(rawArgs, meta);
+      const client = clientName(ctx, extra);
+      // Bei HTTP laufen mehrere Sitzungen in einem Prozess.
+      const session = extra?.sessionId ? `${SESSION_ID}-${String(extra.sessionId).slice(0, 8)}` : SESSION_ID;
+      const res = await run(rawArgs, meta, client, session);
       const failed = "isError" in res && !!res.isError;
       const module = ctx.module ?? "system";
       const ext = externalFor(module);
       emitEvent({
-        client: clientName(ctx, extra),
+        client,
         tool: def.name,
         module,
         kind: def.kind,
@@ -128,7 +131,7 @@ export function defineTool<S extends Shape>(ctx: ToolContext, def: ToolDef<S>): 
   );
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  async function run(rawArgs: any, meta: CallMeta) {
+  async function run(rawArgs: any, meta: CallMeta, client: string, session: string) {
     const { preview, ...given } = rawArgs ?? {};
     let args = given;
     // Pause und Privatmodus (Einstellung in der App, wirkt sofort).
@@ -167,7 +170,7 @@ export function defineTool<S extends Shape>(ctx: ToolContext, def: ToolDef<S>): 
       if (destructive && ctx.confirmSocket) {
         const req = await describeAction(def.name, args);
         if (req) {
-          const decision = await askConfirmation(ctx.confirmSocket, req);
+          const decision = await askConfirmation(ctx.confirmSocket, { ...req, client, session });
           if (decision !== "allow") {
             if (decision === "deny" || decision === "timeout") meta.status = decision === "deny" ? "denied" : "timeout";
             else meta.error = "unavailable";

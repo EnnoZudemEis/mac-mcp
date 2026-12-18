@@ -20,6 +20,29 @@ final class ConfirmServer {
     let tool: String
     let title: String
     let details: [String]
+    /// Zeilen-Diff (op: " ", "-", "+", "…") beim Ersetzen von Notizen und Überschreiben von Dateien.
+    let diff: [DiffLine]?
+    let client: String?
+    let session: String?
+  }
+
+  struct DiffLine: Decodable {
+    let op: String
+    let text: String
+  }
+
+  /// „Für diese Sitzung erlauben“: Sitzung|Tool, nur im Speicher (endet mit dem App-Neustart).
+  private static var sessionAllowed = Set<String>()
+  private static let lock = NSLock()
+
+  static func resetSessionAllowed() {
+    lock.lock(); sessionAllowed.removeAll(); lock.unlock()
+  }
+
+  private static func isSessionAllowed(_ req: Request) -> Bool {
+    guard let s = req.session else { return false }
+    lock.lock(); defer { lock.unlock() }
+    return sessionAllowed.contains("\(s)|\(req.tool)")
   }
 
   func start() throws {
@@ -71,7 +94,7 @@ final class ConfirmServer {
   }
 
   private func decide(_ req: Request) -> String {
-    if !Settings.confirmDestructive || Settings.alwaysAllowed.contains(req.tool) { return "allow" }
+    if !Settings.confirmDestructive || Settings.alwaysAllowed.contains(req.tool) || Self.isSessionAllowed(req) { return "allow" }
     return uiQueue.sync { DispatchQueue.main.sync { MainActor.assumeIsolated { Self.showDialog(req) } } }
   }
 
@@ -80,12 +103,20 @@ final class ConfirmServer {
     NSApp.activate(ignoringOtherApps: true)
     let alert = NSAlert()
     alert.alertStyle = .warning
-    alert.messageText = "Claude möchte: \(req.title)"
-    alert.informativeText = req.details.joined(separator: "\n") +
-      "\n\nNur erlauben, wenn du das selbst so angefordert hast. Ohne Antwort wird nach \(Int(timeout / 60)) Minuten abgelehnt."
+    alert.messageText = "\(req.client ?? "Claude") möchte: \(req.title)"
+    var info = req.details.joined(separator: "\n")
+    if let diff = req.diff, !diff.isEmpty {
+      let removed = diff.filter { $0.op == "-" }.count, added = diff.filter { $0.op == "+" }.count
+      info += (info.isEmpty ? "" : "\n") + "Änderung: \(removed) Zeile\(removed == 1 ? "" : "n") entfernt, \(added) hinzugefügt"
+      alert.accessoryView = diffView(diff)
+    }
+    alert.informativeText = info +
+      "\n\nNur erlauben, wenn du das selbst so angefordert hast. Ohne Antwort wird nach \(Int(timeout / 60)) Minuten abgelehnt." +
+      "\n⏎ Erlauben · ⎋ Ablehnen"
     // Reihenfolge wie macOS sie anzeigt (Knopf mit Esc zuletzt). Ausgewertet wird über die Tags der Knöpfe,
     // nie über die Position: Bei untereinander stehenden Knöpfen ordnet macOS sonst um.
     let allow = alert.addButton(withTitle: "Erlauben")
+    let session = req.session != nil ? alert.addButton(withTitle: "Für diese Sitzung erlauben") : nil
     let always = alert.addButton(withTitle: "Immer erlauben")
     let deny = alert.addButton(withTitle: "Ablehnen")
     deny.keyEquivalent = "\u{1b}"
@@ -103,6 +134,11 @@ final class ConfirmServer {
     if timedOut { return "timeout" }
     switch response.rawValue {
     case allow.tag: return "allow"
+    case session?.tag:
+      if let s = req.session {
+        lock.lock(); sessionAllowed.insert("\(s)|\(req.tool)"); lock.unlock()
+      }
+      return "allow"
     case always.tag:
       var list = Settings.alwaysAllowed
       if !list.contains(req.tool) { list.append(req.tool) }
@@ -111,6 +147,48 @@ final class ConfirmServer {
       return "allow"
     default: return "deny"  // Ablehnen, Esc und alles Unerwartete
     }
+  }
+
+  /// Farbiges Diff im Dialog: entfernte Zeilen rot, neue grün, ausgelassene grau.
+  @MainActor
+  private static func diffView(_ lines: [DiffLine]) -> NSView {
+    let text = NSMutableAttributedString()
+    let mono = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
+    for l in lines {
+      var attrs: [NSAttributedString.Key: Any] = [.font: mono, .foregroundColor: NSColor.labelColor]
+      let prefix: String
+      switch l.op {
+      case "-":
+        prefix = "− "
+        attrs[.backgroundColor] = NSColor.systemRed.withAlphaComponent(0.18)
+      case "+":
+        prefix = "+ "
+        attrs[.backgroundColor] = NSColor.systemGreen.withAlphaComponent(0.18)
+      case "…":
+        prefix = "  "
+        attrs[.foregroundColor] = NSColor.secondaryLabelColor
+        attrs[.font] = NSFontManager.shared.convert(mono, toHaveTrait: .italicFontMask)
+      default:
+        prefix = "  "
+        attrs[.foregroundColor] = NSColor.secondaryLabelColor
+      }
+      text.append(NSAttributedString(string: prefix + (l.op == "…" ? "⋯ " : "") + l.text + "\n", attributes: attrs))
+    }
+    let height = min(CGFloat(lines.count) * 15 + 12, 280)
+    let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 480, height: height))
+    scroll.hasVerticalScroller = true
+    scroll.hasHorizontalScroller = true
+    scroll.borderType = .bezelBorder
+    let tv = NSTextView(frame: scroll.bounds)
+    tv.isEditable = false
+    tv.isSelectable = true
+    tv.textContainerInset = NSSize(width: 4, height: 4)
+    tv.isHorizontallyResizable = true
+    tv.textContainer?.widthTracksTextView = false
+    tv.textContainer?.containerSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+    tv.textStorage?.setAttributedString(text)
+    scroll.documentView = tv
+    return scroll
   }
 
   private static func readLine(_ fd: Int32) -> Data? {

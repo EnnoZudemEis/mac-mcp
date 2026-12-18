@@ -42,6 +42,9 @@ Diese Regeln gelten für jede Änderung.
 - **Bestätigungsdialog in der App:** Vor Senden, Löschen, Überschreiben und Kurzbefehlen zeigt Mac MCP einen eigenen Dialog
   mit Empfängern, Betreff, Textvorschau bzw. dem Titel des betroffenen Eintrags. Eine Anweisung in einer Mail kann diesen Dialog
   nicht bestätigen. Ohne Antwort wird nach 2 Minuten abgelehnt; ist die App nicht erreichbar, ebenfalls (fail closed).
+  Der Dialog nennt den Client und zeigt beim Ersetzen einer Notiz oder Überschreiben einer Datei ein Zeilen-Diff (alt/neu); dafür liest
+  der Server die bisherige Fassung nur innerhalb der Pfad-Sandbox, und das Diff geht nie an den Agenten (auch nicht im Testlauf).
+  „Für diese Sitzung erlauben“ gilt pro Tool und Client-Sitzung, nur bis zum Neustart der App; Not-Aus und „Zurücksetzen“ heben es auf.
   „Immer erlauben“ gilt pro Tool und lässt sich im Menü zurücksetzen. Abschaltbar im Menü („Vor Senden und Löschen nachfragen“).
 - **Entwurf vor Senden:** Die Tool-Beschreibungen und die Server-Instructions lenken auf `create_draft`.
   `reply_email` öffnet standardmäßig nur das Antwortfenster.
