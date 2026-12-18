@@ -35,7 +35,7 @@ describe.skipIf(!ready)("Bear-Datenbank (Helfer)", () => {
   if (ready) execFileSync("sqlite3", [db], { input: SCHEMA });
   const call = (action: string, args: object) => {
     try {
-      return JSON.parse(execFileSync(HELPER_PATH, [action, JSON.stringify(args)], { env: { ...process.env, MAC_MCP_BEAR_DB: db } }).toString());
+      return JSON.parse(execFileSync(HELPER_PATH, [action, JSON.stringify(args)], { env: { ...process.env, MAC_MCP_BEAR_DB: db }, stdio: ["ignore", "pipe", "pipe"] }).toString());
     } catch (e) {
       // Bei Fehlern endet der Helfer mit Exit-Code ≠ 0 und schreibt {"error": …} nach stderr.
       const err = e as { stdout?: Buffer; stderr?: Buffer };
