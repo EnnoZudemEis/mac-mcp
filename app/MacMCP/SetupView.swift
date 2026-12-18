@@ -98,6 +98,15 @@ struct SetupView: View {
         Label("2. In Claude eintragen", systemImage: "link")
       }
 
+      GroupBox {
+        ReadinessView()
+          .environmentObject(state.activity)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(6)
+      } label: {
+        Label("3. Loslegen", systemImage: "sparkles")
+      }
+
       HStack {
         Text(permissions.allRequiredGranted ? "Alles bereit." : "Ohne Freigaben funktionieren die jeweiligen Tools nicht.")
           .font(.caption).foregroundStyle(.secondary)
