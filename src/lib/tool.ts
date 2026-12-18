@@ -3,7 +3,7 @@ import { z } from "zod";
 import { writeAudit } from "./audit.js";
 import { classifyError, countItems, emitEvent, type ErrorKind, type EventStatus, externalFor, SESSION_ID } from "./events.js";
 import { askConfirmation, DECISION_ERRORS, describeAction, genericAction } from "./confirm.js";
-import { checkArgs, checkPaused, currentPolicy, filterResult, PAUSED_PREFIX, PRIVATE_PREFIX } from "./policy.js";
+import { checkArgs, checkPaused, checkTarget, currentPolicy, filterResult, PAUSED_PREFIX, PRIVATE_PREFIX } from "./policy.js";
 import type { RateLimiter } from "./ratelimit.js";
 import { undoFor } from "./undo.js";
 
@@ -153,6 +153,13 @@ export function defineTool<S extends Shape>(ctx: ToolContext, def: ToolDef<S>): 
         const msg = e instanceof Error ? e.message : String(e);
         return { isError: true, content: [{ type: "text" as const, text: `Fehler in ${def.name}: ${msg}` }] };
       }
+    }
+    try {
+      await checkTarget(module, def.kind, args, policy);
+    } catch (e) {
+      meta.error = "private";
+      const msg = e instanceof Error ? e.message : String(e);
+      return { isError: true, content: [{ type: "text" as const, text: `Fehler in ${def.name}: ${msg}` }] };
     }
     if (destructive && preview === true) {
       meta.status = "preview";

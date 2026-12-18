@@ -58,7 +58,8 @@ Diese Regeln gelten für jede Änderung.
   Abrufbar per `get_audit_log` oder Menü › „Änderungsprotokoll öffnen“. Abschalten: `MAC_MCP_AUDIT=0`.
 - **Pause und Privatmodus:** Die App schreibt `~/Library/Application Support/MacMCP/policy.json` (0600, atomar). Der Server liest sie
   bei jedem Aufruf. Während einer Pause lehnt er jeden Aufruf ab. Ausgeschlossene Mailordner, Notizordner, Ordner und Kontakte werden aus allen
-  Ergebnissen entfernt (auch Suche und Tagesüberblick); Argumente, die direkt darauf zeigen, werden abgelehnt; die Pfad-Sandbox sperrt
+  Ergebnissen entfernt (auch Suche und Tagesüberblick); Argumente, die direkt darauf zeigen, werden abgelehnt. Schreibende Tools, die eine
+  Notiz oder einen Kontakt nur über die ID ansprechen, schlagen vorher Ordner bzw. Namen nach. Die Pfad-Sandbox sperrt
   ausgeschlossene Ordner. Der semantische Index kann solche Inhalte enthalten, liefert sie aber nicht aus.
 - **Aktivitätsprotokoll:** Jeder Tool-Aufruf, auch lesend, geht als Metadaten an die App (`events.sock`, 0600):
   Tool, Bereich, Art, Client-Name, Status, Dauer, Antwortgröße, Anzahl Einträge, ggf. externer Dienst und eine grobe

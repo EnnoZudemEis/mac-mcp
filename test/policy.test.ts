@@ -5,7 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setEventSink, type ToolEvent } from "../src/lib/events.js";
-import { checkArgs, checkPaused, configurePolicy, filterResult, type Policy } from "../src/lib/policy.js";
+import { checkArgs, checkPaused, checkTarget, configurePolicy, filterResult, type Policy, setTargetLookup } from "../src/lib/policy.js";
 import { createServer } from "../src/server.js";
 
 let dir: string;
@@ -18,6 +18,7 @@ beforeEach(() => {
 
 afterEach(() => {
   setEventSink(null);
+  setTargetLookup(undefined);
   configurePolicy({});
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -114,5 +115,35 @@ describe("Privatmodus", () => {
     expect(res.isError).toBe(true);
     expect(text(res)).not.toContain("geheim\n");
     expect(events[0]).toMatchObject({ status: "error", error: "private" });
+  });
+
+  it("blockiert Änderungen an privaten Notizen und Kontakten über ihre ID", async () => {
+    const lookups: string[] = [];
+    setTargetLookup(async (module, id) => {
+      lookups.push(`${module}:${id}`);
+      if (module === "notes") return { id, name: "x", folder: id === "geheim" ? "Tagebuch" : "Notizen" };
+      return { id, name: id === "k1" ? "Max Muster" : "Erika Beispiel" };
+    });
+    await expect(checkTarget("notes", "destructive", { id: "geheim" }, policy)).rejects.toThrow(/Diese Notiz/);
+    await expect(checkTarget("notes", "write", { id: "offen" }, policy)).resolves.toBeUndefined();
+    await expect(checkTarget("contacts", "write", { id: "k1" }, policy)).rejects.toThrow(/Diesen Kontakt/);
+    await expect(checkTarget("contacts", "write", { contact_id: "k1", group: "g" }, policy)).rejects.toThrow(/Diesen Kontakt/);
+    // Lesende Tools und Bereiche ohne Ausschluss schlagen nichts nach.
+    const n = lookups.length;
+    await checkTarget("notes", "read", { id: "geheim" }, policy);
+    await checkTarget("notes", "destructive", { id: "geheim" }, { exclude: { mail_folders: ["x"] } });
+    expect(lookups.length).toBe(n);
+  });
+
+  it("bricht einen schreibenden Aufruf auf eine private Notiz vor dem Ausführen ab", async () => {
+    writePolicy({ exclude: { note_folders: ["Tagebuch"] } });
+    const events: ToolEvent[] = [];
+    setEventSink({ send: (e) => events.push(e) });
+    const client = await connect({ MAC_MCP_MODULES: "notes", MAC_MCP_POLICY_FILE: policyFile });
+    setTargetLookup(async (_m, id) => ({ id, folder: "Tagebuch" }));
+    const res = await client.callTool({ name: "delete_note", arguments: { id: "x-coredata://abc", preview: true } });
+    expect(res.isError).toBe(true);
+    expect(text(res)).toContain("Privat ausgeschlossen");
+    expect(events[0]).toMatchObject({ tool: "delete_note", error: "private" });
   });
 });

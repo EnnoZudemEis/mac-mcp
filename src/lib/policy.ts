@@ -201,3 +201,28 @@ export function filterResult<T>(module: string, result: T, policy: Policy): { re
   }
   return { result: walk(result, 0) as T, removed };
 }
+
+/** Schlägt einen Eintrag über seine ID nach (Notiz → Ordner, Kontakt → Name). Austauschbar für Tests. */
+export type TargetLookup = (module: "notes" | "contacts", id: string) => Promise<Record<string, unknown> | null>;
+let lookup: TargetLookup | undefined;
+export function setTargetLookup(fn: TargetLookup | undefined): void {
+  lookup = fn;
+}
+
+/**
+ * Schreibende Tools, die einen Eintrag nur über seine ID ansprechen (Notiz ändern, verschieben, löschen;
+ * Kontakt ändern): vorher nachschlagen, ob er ausgeschlossen ist. Ohne Ausschlüsse in diesem Bereich kein Nachschlagen.
+ */
+export async function checkTarget(module: string, kind: string, args: Record<string, unknown>, policy: Policy): Promise<void> {
+  if (kind === "read" || !lookup || !args) return;
+  const ex = policy.exclude;
+  if (module === "notes" && ex?.note_folders?.some((f) => f.trim()) && typeof args.id === "string") {
+    const note = await lookup("notes", args.id).catch(() => null);
+    if (note && isExcluded("notes", note, policy)) throw privateError("Diese Notiz");
+  }
+  const contactId = typeof args.id === "string" ? args.id : typeof args.contact_id === "string" ? args.contact_id : undefined;
+  if (module === "contacts" && ex?.contacts?.some((c) => c.trim()) && contactId) {
+    const c = await lookup("contacts", contactId).catch(() => null);
+    if (c && isExcluded("contacts", c, policy)) throw privateError("Diesen Kontakt");
+  }
+}
