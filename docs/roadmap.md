@@ -76,7 +76,7 @@ Grundlage: Marktvergleich (LMCP, AirMCP, Macuse, Orchard, applesauce, iMCP) und 
 | ~~6.9~~ ✓ | **Live-Ansichten**: Notch Live, Orbit, Zeitraffer (mit Videoexport), Netz; je eigenes Fenster mit Ebene Normal/Vordergrund/Schreibtisch, Vollbild, Deckkraft, Klickdurchlässigkeit | erledigt |
 | ~~6.10~~ ✓ | **Client-Einrichtung** für Cursor, VS Code, Codex, Zed, LM Studio, Windsurf | erledigt |
 | ~~6.11~~ ✓ | **Kalender-Teilnehmer** und Meeting-Links (`join_next_meeting`) | erledigt |
-| 6.12 | **Fokus/Nicht stören** im Systemstatus | geplant |
+| ~~6.12~~ ✓ | **Fokus/Nicht stören** im Systemstatus (lesend; Umschalten über Kurzbefehle) | erledigt |
 | 6.13 | **Obsidian** (Vaults, Suche, Daily Note) | geplant |
 | 6.14 | **Things 3** und **OmniFocus** | geplant |
 | 6.15 | **Bear** (lesen per SQLite, schreiben per URL-Schema) | geplant |

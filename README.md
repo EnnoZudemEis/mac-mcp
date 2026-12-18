@@ -96,7 +96,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 - **Safari (nur lesend):** safari_list_tabs, safari_history, safari_bookmarks, safari_reading_list
 - **Fotos:** list_photo_albums, search_photos (Zeitraum, Album, Favoriten, Typ, Ort), get_photo (Bild geht direkt an Claude), export_photo
 - **Bildschirm:** list_windows, screenshot_capture (Bild geht direkt an Claude), window_focus, window_set_frame (Hälften, maximieren, Position)
-- **System:** get_datetime, get_system_status (Akku, WLAN, Lautstärke, Dunkelmodus, Speicher), system_set, show_notification, clipboard_read, clipboard_write, get_audit_log, undo_action, mac_mcp_doctor (fehlende Freigaben und Einstellungen), shortcuts_list, shortcuts_view, shortcuts_run, music_now_playing, music_control, music_search_library, music_list_playlists, music_add_to_playlist
+- **System:** get_datetime, get_system_status (Akku, WLAN, Lautstärke, Dunkelmodus, Fokus/„Nicht stören“, Speicher), system_set, show_notification, clipboard_read, clipboard_write, get_audit_log, undo_action, mac_mcp_doctor (fehlende Freigaben und Einstellungen), shortcuts_list, shortcuts_view, shortcuts_run, music_now_playing, music_control, music_search_library, music_list_playlists, music_add_to_playlist
 
 Im Notfall stoppt „Not-Aus“ im Menü sofort alle Schreibzugriffe.
 Vor Senden, Löschen, Überschreiben und Kurzbefehlen fragt Mac MCP in einem eigenen Dialog nach (abschaltbar im Menü, siehe docs/security.md).

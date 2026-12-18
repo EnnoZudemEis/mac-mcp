@@ -17,7 +17,7 @@ const PERMISSIONS: Record<string, { label: string; tools: string; where: string 
   contacts: { label: "Kontakte", tools: "search_contacts, Empfänger-Auflösung, Namen in iMessage", where: "Datenschutz & Sicherheit › Kontakte › Mac MCP" },
   photos: { label: "Fotos", tools: "search_photos, get_photo, export_photo", where: "Datenschutz & Sicherheit › Fotos › Mac MCP: Voller Zugriff" },
   speech_recognition: { label: "Spracherkennung", tools: "transcribe_voice_memo, transcribe_audio", where: "Datenschutz & Sicherheit › Spracherkennung › Mac MCP" },
-  full_disk_access: { label: "Festplattenvollzugriff", tools: "iMessage lesen, list_calls, safari_history/bookmarks/reading_list, list_voice_memos", where: "Datenschutz & Sicherheit › Festplattenvollzugriff › Mac MCP, danach Mac MCP neu starten" },
+  full_disk_access: { label: "Festplattenvollzugriff", tools: "iMessage lesen, list_calls, safari_history/bookmarks/reading_list, list_voice_memos, Fokus in get_system_status", where: "Datenschutz & Sicherheit › Festplattenvollzugriff › Mac MCP, danach Mac MCP neu starten" },
   accessibility: { label: "Bedienungshilfen", tools: "window_focus, window_set_frame", where: "Datenschutz & Sicherheit › Bedienungshilfen › Mac MCP" },
   screen_recording: { label: "Bildschirmaufnahme", tools: "screenshot_capture, list_windows (Fenstertitel)", where: "Datenschutz & Sicherheit › Bildschirm- & Systemaudioaufnahme › Mac MCP" },
 };

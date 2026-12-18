@@ -1,3 +1,4 @@
+import { readFocus } from "../lib/focus.js";
 import { execFile, spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -78,10 +79,12 @@ export function registerSystem(ctx: ToolContext): void {
 
   defineTool(ctx, {
     name: "get_system_status",
-    description: "Systemzustand dieses Macs: Akku, WLAN, Lautstärke, Dunkelmodus, freier Speicherplatz, macOS-Version, Laufzeit.",
+    description:
+      "Systemzustand dieses Macs: Akku, WLAN, Lautstärke, Dunkelmodus, Fokus/„Nicht stören“ (focus), freier Speicherplatz, macOS-Version, Laufzeit. " +
+      "Ist ein Fokus aktiv, den Nutzer nicht mit unnötigen Mitteilungen stören.",
     kind: "read",
     handler: async () => {
-      const [battery, volume, dark, version, wifi, disk] = await Promise.all([
+      const [battery, volume, dark, version, wifi, disk, focus] = await Promise.all([
         settle(exec("pmset", ["-g", "batt"]).then((r) => parseBattery(r.stdout))),
         settle(osa("get volume settings").then(parseVolume)),
         exec("defaults", ["read", "-g", "AppleInterfaceStyle"]).then((r) => r.stdout.trim() === "Dark", () => false),
@@ -99,6 +102,7 @@ export function registerSystem(ctx: ToolContext): void {
             total_gb: Math.round((st.blocks * st.bsize) / 1e9),
           })),
         ),
+        readFocus(),
       ]);
       return {
         macos: version,
@@ -108,6 +112,7 @@ export function registerSystem(ctx: ToolContext): void {
         wifi,
         volume,
         dark_mode: dark,
+        focus,
         disk,
       };
     },
