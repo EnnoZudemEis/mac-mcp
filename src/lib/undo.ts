@@ -23,7 +23,8 @@ export type UndoAction =
   | "delete_event"
   | "delete_reminder"
   | "delete_note"
-  | "delete_mail_rule";
+  | "delete_mail_rule"
+  | "trash_file";
 
 export interface UndoSpec {
   action: UndoAction;
@@ -44,6 +45,7 @@ export const UNDO_MODULE: Record<UndoAction, string> = {
   delete_reminder: "reminders",
   delete_note: "notes",
   delete_mail_rule: "mail",
+  trash_file: "obsidian",
 };
 
 type R = Record<string, unknown>;
@@ -67,6 +69,9 @@ export function undoFor(tool: string, a: R, result: unknown): UndoSpec | undefin
     case "file_move":
       if (!r.moved || !r.to) return undefined;
       return { action: "file_move_back", label: `„${path.basename(s(r.to))}“ zurück nach ${path.dirname(s(r.moved))} verschieben`, data: { from: r.moved, to: r.to } };
+    case "obsidian_create_note":
+      if (!r.file) return undefined;
+      return { action: "trash_file", label: `Notiz „${path.basename(s(r.file))}“ in den Papierkorb legen`, data: { path: r.file } };
     case "file_trash":
       if (!r.trash_path) return undefined;
       return { action: "restore_trash", label: `„${path.basename(s(r.path))}“ aus dem Papierkorb zurücklegen`, data: { path: r.path, trash_path: r.trash_path } };
@@ -163,6 +168,11 @@ export async function runUndo(spec: UndoSpec): Promise<unknown> {
       return runJxa("notes", "delete", { id: d.id });
     case "delete_mail_rule":
       return runJxa("mail", "delete_rule", { name: d.name });
+    case "trash_file": {
+      const file = resolveAllowed(s(d.path));
+      if (!(await exists(file))) throw new Error(`Nicht mehr vorhanden: ${file}`);
+      return runHelper("files.trash", { path: file });
+    }
   }
 }
 

@@ -14,6 +14,7 @@ struct WriteAccessView: View {
     ("calendar", L("Kalender")),
     ("reminders", L("Erinnerungen")),
     ("notes", L("Notizen")),
+    ("obsidian", L("Obsidian: Notizen anlegen und ergänzen")),
     ("contacts", L("Kontakte")),
     ("files", L("Dateien")),
     ("office", L("Word und Excel erstellen")),

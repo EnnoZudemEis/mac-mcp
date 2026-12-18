@@ -21,6 +21,7 @@ import { registerMail } from "./tools/mail.js";
 import { registerMaps } from "./tools/maps.js";
 import { registerMessages } from "./tools/messages.js";
 import { registerNotes } from "./tools/notes.js";
+import { registerObsidian } from "./tools/obsidian.js";
 import { registerOffice } from "./tools/office.js";
 import { registerPhotos } from "./tools/photos.js";
 import { registerReminders } from "./tools/reminders.js";
@@ -39,6 +40,7 @@ const MODULES = {
   messages: registerMessages,
   reminders: registerReminders,
   notes: registerNotes,
+  obsidian: registerObsidian,
   calendar: registerCalendar,
   contacts: registerContacts,
   files: registerFiles,

@@ -107,6 +107,7 @@ enum LiveStyle {
     case "calendar": return "calendar"
     case "reminders", "todoist": return "checklist"
     case "notes", "notion": return "note.text"
+    case "obsidian": return "diamond.fill"
     case "contacts": return "person.crop.circle.fill"
     case "files": return "folder.fill"
     case "messages", "slack": return "message.fill"

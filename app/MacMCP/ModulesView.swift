@@ -13,6 +13,7 @@ struct ModulesView: View {
     ("calendar", L("Kalender")),
     ("reminders", L("Erinnerungen")),
     ("notes", L("Notizen")),
+    ("obsidian", L("Obsidian (Markdown-Vaults)")),
     ("contacts", L("Kontakte")),
     ("files", L("Dateien")),
     ("office", L("Word, Excel, PowerPoint, iWork")),

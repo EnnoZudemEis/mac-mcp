@@ -309,4 +309,7 @@ EN = {
 "Konfiguration kopieren (zum Selbst-Einfügen)": "Copy configuration (to paste yourself)",
 "Neue Codex-Sitzung starten; „codex mcp list“ zeigt den Eintrag.": "Start a new Codex session; “codex mcp list” shows the entry.",
 "Nicht gefunden: %@": "Not found: %@",
+"Obsidian": "Obsidian",
+"Obsidian (Markdown-Vaults)": "Obsidian (Markdown vaults)",
+"Obsidian: Notizen anlegen und ergänzen": "Obsidian: create and append notes",
 }

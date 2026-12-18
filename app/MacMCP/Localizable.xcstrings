@@ -1999,6 +1999,36 @@
         }
       }
     },
+    "Obsidian": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obsidian"
+          }
+        }
+      }
+    },
+    "Obsidian (Markdown-Vaults)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obsidian (Markdown vaults)"
+          }
+        }
+      }
+    },
+    "Obsidian: Notizen anlegen und ergänzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obsidian: create and append notes"
+          }
+        }
+      }
+    },
     "Offene Tabs lesen (Automation)": {
       "localizations": {
         "en": {

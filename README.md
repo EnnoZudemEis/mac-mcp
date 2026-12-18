@@ -68,6 +68,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 | `MAC_MCP_HTTP_PORT=47300`, `MAC_MCP_HTTP_TOKEN=…` | Statt stdio Streamable HTTP auf `127.0.0.1:<port>/mcp` mit Bearer-Token (mind. 24 Zeichen). In der App: Einstellungen › HTTP-Zugang |
 | `MAC_MCP_MODULES=mail,notes` | Nur diese Module laden (`brief, mail, messages, reminders, notes, calendar, contacts, files, office, photos, safari, chrome, firefox, thunderbird, maps, screen, search, system, voice`, dazu ausdrücklich `weather`) |
 | `MAC_MCP_ROOTS=~/Documents:~/Desktop` | Erlaubte Verzeichnisse für Datei-Tools (Standard: Home). `.ssh`, `.gnupg`, `.aws`, Schlüsselbund und Cookies sind immer gesperrt |
+| `MAC_MCP_OBSIDIAN_VAULTS` | Zusätzliche Obsidian- bzw. Markdown-Vaults (durch `:` getrennt), falls sie nicht in Obsidians eigener Liste stehen |
 | `MAC_MCP_POLICY_FILE` | JSON-Datei für Pause und Privatmodus (`paused_until`, `exclude`), wird bei jedem Aufruf gelesen; setzt die App |
 | `MAC_MCP_EVENTS_SOCKET` | Socket der App für das Aktivitätsprotokoll (nur Metadaten pro Aufruf, keine Inhalte); setzt die App |
 | `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR` | Pfade zu Helfer und JXA-Skripten (setzt die App) |
@@ -81,6 +82,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 - **iMessage/SMS:** list_message_chats, read_messages, search_messages, send_message, get_message_attachment (Bilder direkt an Claude), save_message_attachment, list_calls (Anrufliste, verpasste Anrufe)
 - **Erinnerungen:** list_reminder_lists, list_reminders, create_reminder, update_reminder, complete_reminder, delete_reminder, create_reminder_list (Wiederholungen über `repeat`)
 - **Notizen:** list_note_folders, list_notes, read_note, search_notes, create_note, update_note, delete_note, create_note_folder, move_note
+- **Obsidian:** obsidian_list_vaults, obsidian_search (Text, Tag, Ordner), obsidian_read (Frontmatter, Tags, Links, Rückverweise, Daily Note), obsidian_create_note, obsidian_append (auch an die Daily Note)
 - **Kalender:** list_calendars, list_calendar_events, get_calendar_event (Teilnehmer mit Zusage-Status, Meeting-Link), join_next_meeting (Zoom/Teams/Meet/Webex des laufenden oder nächsten Termins öffnen), find_free_time (freie Zeitfenster), create_calendar_event, update_calendar_event, delete_calendar_event (Serientermine über `repeat`)
 - **Kontakte:** search_contacts, get_contact, create_contact, update_contact, list_contact_groups, create_contact_group, add_contact_to_group
 - **Dateien:** file_list, file_read (Text, PDF mit Seitenbereich, Word, Excel, RTF, Pages, HTML; Texterkennung für Bilder und gescannte PDFs, auf dem Gerät), file_search, file_write, file_info, file_create_folder, file_move, file_copy, file_trash, file_open
