@@ -8,7 +8,11 @@ struct WriteAccessView: View {
   @State private var calendars: [CalendarChoice] = []
   @State private var lists: [CalendarChoice] = []
 
-  static let modules: [(id: String, label: String)] = [
+  static var modules: [(id: String, label: String)] {
+    baseModules + (Cockpit.installed ? [("cockpit", L("Cockpit: Zeiten starten und stoppen, Projekte anlegen"))] : [])
+  }
+
+  private static let baseModules: [(id: String, label: String)] = [
     ("mail", L("Mail: Entwürfe, senden, verschieben, löschen")),
     ("messages", L("Nachrichten senden")),
     ("calendar", L("Kalender")),

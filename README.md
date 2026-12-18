@@ -73,6 +73,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 | `MAC_MCP_POLICY_FILE` | JSON-Datei für Pause und Privatmodus (`paused_until`, `exclude`), wird bei jedem Aufruf gelesen; setzt die App |
 | `MAC_MCP_EVENTS_SOCKET` | Socket der App für das Aktivitätsprotokoll (nur Metadaten pro Aufruf, keine Inhalte); setzt die App |
 | `MAC_MCP_HELPER`, `MAC_MCP_JXA_DIR` | Pfade zu Helfer und JXA-Skripten (setzt die App) |
+| `MAC_MCP_COCKPIT_CLI` | Pfad zur Cockpit-CLI `cockpit-time` (Standard: `~/Library/Application Support/Die Partner - Cockpit/bin/cockpit-time`); ohne diese Datei wird der Bereich nie geladen |
 
 
 ## Tools (132; mit Wetter +1, mit Todoist +4, mit Notion +3)
@@ -87,6 +88,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 - **Things 3:** things_overview, things_list (Heute, Eingang, Geplant … oder Projekt/Bereich/Tag), things_search, things_get_todo, things_add_todo, things_update_todo, things_complete_todo, things_delete_todo
 - **OmniFocus** (Pro-Lizenz nötig): omnifocus_overview, omnifocus_list (Eingang, markiert, fällig, Projekt, Tag), omnifocus_search, omnifocus_get_task, omnifocus_add_task, omnifocus_update_task, omnifocus_complete_task, omnifocus_delete_task
 - **Bear:** bear_search (Text, Tag), bear_read, bear_tags (lesend aus der Datenbank, Festplattenvollzugriff), bear_create_note, bear_append (über Bears URL-Schema, im Hintergrund)
+- **Die Partner - Cockpit** (Zeiterfassung des Agentur-Widgets; erscheint nur, wenn das Cockpit auf dem Mac installiert ist): cockpit_time_status, cockpit_list_projects, cockpit_time_report, cockpit_time_start, cockpit_time_stop, cockpit_time_comment, cockpit_create_project, cockpit_create_task, cockpit_add_entry
 - **Outlook für Mac** (nur klassisches Outlook, ohne Anmeldung): outlook_list_folders, outlook_list_emails, outlook_search_emails, outlook_read_email, outlook_list_events, outlook_create_draft (öffnet einen Entwurf, sendet nichts)
 - **Apple Intelligence** (macOS 26, auf dem Gerät): ai_status, ai_summarize (Mail, mehrere Mails, Notiz, Datei oder Text; kurz, Stichpunkte oder nur Aufgaben), ai_classify (Einordnung in vorgegebene Kategorien)
 - **Kalender:** list_calendars, list_calendar_events, get_calendar_event (Teilnehmer mit Zusage-Status, Meeting-Link), join_next_meeting (Zoom/Teams/Meet/Webex des laufenden oder nächsten Termins öffnen), find_free_time (freie Zeitfenster), create_calendar_event, update_calendar_event, delete_calendar_event (Serientermine über `repeat`)
@@ -125,6 +127,7 @@ Sie beschreiben nur den Ablauf; gesendet oder gelöscht wird weiterhin nur nach 
 - **schedule_meeting:** freie Termine finden, Terminanfrage als Entwurf
 - **summarize_thread:** Mail-Verlauf zusammenfassen, offene Punkte
 - **weekly_review:** Wochenrückblick und Ausblick
+- **track_time_for_task:** im Cockpit die Zeit für die aktuelle Aufgabe starten (nur mit installiertem Cockpit)
 
 Resources zum Anhängen: `mac://today` (Tagesüberblick), `mac://audit-log` (letzte Änderungen).
 

@@ -10,7 +10,7 @@ import { createServer } from "../src/server.js";
 
 const MODULES = [
   "brief", "mail", "maps", "messages", "reminders", "notes", "obsidian", "things", "omnifocus", "bear", "outlook", "ai", "calendar", "contacts", "files", "office", "photos",
-  "safari", "chrome", "firefox", "thunderbird", "screen", "search", "system", "voice", "weather",
+  "safari", "chrome", "firefox", "thunderbird", "screen", "search", "system", "voice", "weather", "cockpit",
   "todoist", "notion", "microsoft", "google", "slack",
 ];
 
@@ -23,6 +23,7 @@ async function measure(module: string) {
     MAC_MCP_TODOIST_TOKEN: "x",
     MAC_MCP_NOTION_TOKEN: "x",
     MAC_MCP_CONNECTED: "microsoft,google,slack",
+    MAC_MCP_COCKPIT_CLI: "/usr/bin/true", // nur Tool-Liste, keine Aufrufe
   };
   const server = createServer(env);
   const client = new Client({ name: "tool-costs", version: "0" });

@@ -110,6 +110,7 @@ enum LiveStyle {
     case "obsidian": return "diamond.fill"
     case "bear": return "pawprint.fill"
     case "ai": return "sparkles"
+    case "cockpit": return "stopwatch"
     case "contacts": return "person.crop.circle.fill"
     case "files": return "folder.fill"
     case "messages", "slack": return "message.fill"

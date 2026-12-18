@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { type AuditEntry, readAudit } from "./audit.js";
+import { runCockpit } from "./cockpit.js";
 import { runHelper } from "./helper.js";
 import { runJxa } from "./jxa.js";
 import { resolveAllowed } from "./paths.js";
@@ -28,7 +29,9 @@ export type UndoAction =
   | "things_delete"
   | "things_set_status"
   | "omnifocus_delete"
-  | "omnifocus_set_completed";
+  | "omnifocus_set_completed"
+  | "cockpit_delete_entry"
+  | "cockpit_stop";
 
 export interface UndoSpec {
   action: UndoAction;
@@ -54,6 +57,8 @@ export const UNDO_MODULE: Record<UndoAction, string> = {
   things_set_status: "things",
   omnifocus_delete: "omnifocus",
   omnifocus_set_completed: "omnifocus",
+  cockpit_delete_entry: "cockpit",
+  cockpit_stop: "cockpit",
 };
 
 type R = Record<string, unknown>;
@@ -91,6 +96,16 @@ export function undoFor(tool: string, a: R, result: unknown): UndoSpec | undefin
     case "omnifocus_complete_task":
       if (!r.id) return undefined;
       return { action: "omnifocus_set_completed", label: `Aufgabe „${s(r.name)}“ in OmniFocus ${a.undo ? "wieder abschließen" : "wieder öffnen"}`, data: { id: r.id, undo: !a.undo } };
+    case "cockpit_add_entry": {
+      const e = (r.entry ?? {}) as R;
+      if (!e.id) return undefined;
+      const what = [e.project, e.task].filter(Boolean).map(s).join(" › ");
+      return { action: "cockpit_delete_entry", label: `Nachgetragenen Cockpit-Eintrag „${what}“${e.minutes !== undefined ? ` (${s(e.minutes)} min)` : ""} löschen`, data: { id: e.id } };
+    }
+    case "cockpit_time_start": {
+      const what = [a.project, a.task].filter(Boolean).map(s).join(" › ");
+      return { action: "cockpit_stop", label: `Cockpit-Timer „${what}“ stoppen (ein vorher laufender Timer wird nicht wiederhergestellt)`, data: {} };
+    }
     case "obsidian_create_note":
       if (!r.file) return undefined;
       return { action: "trash_file", label: `Notiz „${path.basename(s(r.file))}“ in den Papierkorb legen`, data: { path: r.file } };
@@ -198,6 +213,10 @@ export async function runUndo(spec: UndoSpec): Promise<unknown> {
       return runJxa("omnifocus", "delete", { id: d.id });
     case "omnifocus_set_completed":
       return runJxa("omnifocus", "complete", { id: d.id, undo: d.undo });
+    case "cockpit_delete_entry":
+      return runCockpit("deleteEntry", { id: d.id });
+    case "cockpit_stop":
+      return runCockpit("stop", {});
     case "trash_file": {
       const file = resolveAllowed(s(d.path));
       if (!(await exists(file))) throw new Error(`Nicht mehr vorhanden: ${file}`);

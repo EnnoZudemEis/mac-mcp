@@ -94,6 +94,22 @@ export const PROMPTS: PromptDef[] = [
       "3. offene und überfällige Erinnerungen. Schlage am Ende vor, was ich abschließen, verschieben oder streichen sollte. " +
       SAFETY,
   },
+  {
+    name: "track_time_for_task",
+    title: "Zeit zur aktuellen Aufgabe erfassen",
+    description: "Startet in der Cockpit-Zeiterfassung den Timer für das passende Projekt und die passende Aufgabe.",
+    modules: ["cockpit"],
+    args: {
+      task_description: z.string().describe("Woran ich gerade arbeite"),
+      project: z.string().optional().describe("Projekt oder Kunde, falls bekannt"),
+    },
+    text: (a) =>
+      `Ich arbeite jetzt an: „${a.task_description}“${a.project ? ` (Projekt/Kunde: ${a.project})` : ""}. ` +
+      "Prüfe mit cockpit_time_status, ob und woran gerade die Zeit läuft. Suche mit cockpit_list_projects das passende Projekt " +
+      "und die passende Aufgabe und starte dann den Timer mit cockpit_time_start (genaue Namen, ohne create). " +
+      "Läuft bereits genau das, nichts tun. Ist die Zuordnung unklar oder fehlt das Projekt, frag mich mit ein paar Vorschlägen, " +
+      "statt etwas neu anzulegen. Bestätige zum Schluss kurz, was jetzt läuft (und was ggf. beendet wurde).",
+  },
 ];
 
 export function registerPrompts(server: McpServer, enabled: (module: string) => boolean): void {

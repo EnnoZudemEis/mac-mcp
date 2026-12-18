@@ -5,7 +5,11 @@ struct ModulesView: View {
   @EnvironmentObject var state: AppState
 
   /// Server-Module mit Beschriftung. "system" (Datum, Diagnose, Rückgängig, Änderungsprotokoll) ist immer geladen.
-  static let modules: [(id: String, label: String)] = [
+  static var modules: [(id: String, label: String)] {
+    baseModules + (Cockpit.installed ? [("cockpit", L("Die Partner - Cockpit (Zeiterfassung)"))] : [])
+  }
+
+  private static let baseModules: [(id: String, label: String)] = [
     ("brief", L("Tagesüberblick")),
     ("mail", L("Mail")),
     ("thunderbird", L("Thunderbird")),
@@ -116,5 +120,15 @@ struct ToolCosts: Decodable {
     guard tokens >= 1000 else { return "\(tokens)" }
     let k = (Double(tokens) / 1000).formatted(.number.precision(.fractionLength(1)))
     return L("\(k) Tsd.")
+  }
+}
+
+/// Zeiterfassung des Agentur-Widgets „Die Partner - Cockpit“. Nur sichtbar, wenn dessen CLI auf diesem Mac liegt
+/// (der Server lädt das Modul ebenfalls nur dann, siehe src/server.ts).
+enum Cockpit {
+  static var installed: Bool {
+    let cli = FileManager.default.homeDirectoryForCurrentUser
+      .appendingPathComponent("Library/Application Support/Die Partner - Cockpit/bin/cockpit-time").path
+    return FileManager.default.isExecutableFile(atPath: cli)
   }
 }

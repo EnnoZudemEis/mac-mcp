@@ -868,6 +868,26 @@
         }
       }
     },
+    "Cockpit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cockpit"
+          }
+        }
+      }
+    },
+    "Cockpit: Zeiten starten und stoppen, Projekte anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cockpit: start and stop timers, create projects"
+          }
+        }
+      }
+    },
     "Das Aktivitätsprotokoll ist ausgeschaltet (Einstellungen). Neue Aufrufe erscheinen hier erst, wenn es wieder an ist.": {
       "localizations": {
         "en": {
@@ -945,6 +965,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The entries in all MCP clients (Claude, Cursor, VS Code …), launch at login, the logs and the app itself will be removed. You can delete the macOS permissions in System Settings afterwards."
+          }
+        }
+      }
+    },
+    "Die Partner - Cockpit (Zeiterfassung)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Partner - Cockpit (time tracking)"
           }
         }
       }

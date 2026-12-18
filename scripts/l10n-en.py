@@ -1,5 +1,8 @@
 """Englische Übersetzungen der App-Oberfläche (Schlüssel = deutscher Quelltext). Eingetragen mit scripts/l10n.py."""
 EN = {
+"Cockpit": "Cockpit",
+"Cockpit: Zeiten starten und stoppen, Projekte anlegen": "Cockpit: start and stop timers, create projects",
+"Die Partner - Cockpit (Zeiterfassung)": "Die Partner - Cockpit (time tracking)",
 " · über %@": " · via %@",
 "%@ Tsd.": "%@k",
 "%@ ist verbunden und hat zuletzt %@ genutzt.": "%@ is connected and last used %@.",

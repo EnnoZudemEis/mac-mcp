@@ -40,6 +40,8 @@ import { registerSystem } from "./tools/system.js";
 import { registerThunderbird } from "./tools/thunderbird.js";
 import { registerVoice } from "./tools/voice.js";
 import { registerWeather } from "./tools/weather.js";
+import { registerCockpit } from "./tools/cockpit.js";
+import { cockpitInstalled } from "./lib/cockpit.js";
 
 const MODULES = {
   brief: registerBrief,
@@ -68,6 +70,7 @@ const MODULES = {
   system: registerSystem,
   voice: registerVoice,
   weather: registerWeather,
+  cockpit: registerCockpit,
 } as const;
 
 /** Bereiche, die nur geladen werden, wenn MAC_MCP_MODULES sie ausdrücklich nennt (Dienste außerhalb von Apple). */
@@ -130,8 +133,10 @@ export function createServer(env: NodeJS.ProcessEnv = process.env): McpServer {
   const enabled = list(env.MAC_MCP_MODULES);
   ctx.modules = enabled;
   // Apple Intelligence nur, wenn die App sie als verfügbar meldet (MAC_MCP_AI=1) oder der Bereich ausdrücklich genannt ist.
+  // Cockpit-Zeiterfassung (interne Agentur-App): nur, wenn ihre CLI auf dem Mac liegt, auch nicht auf ausdrücklichen Wunsch.
   const isEnabled = (name: string) =>
-    enabled ? enabled.includes(name) : !DEFAULT_OFF.has(name) && appInstalled(name) && (name !== "ai" || env.MAC_MCP_AI === "1");
+    (name !== "cockpit" || cockpitInstalled(env)) &&
+    (enabled ? enabled.includes(name) : !DEFAULT_OFF.has(name) && appInstalled(name) && (name !== "ai" || env.MAC_MCP_AI === "1"));
   for (const [name, register] of Object.entries(MODULES)) {
     if (isEnabled(name)) register({ ...ctx, module: name });
   }
