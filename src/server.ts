@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { configureRoots } from "./lib/paths.js";
 import { configurePolicy, setTargetLookup } from "./lib/policy.js";
@@ -22,6 +25,8 @@ import { registerMaps } from "./tools/maps.js";
 import { registerMessages } from "./tools/messages.js";
 import { registerNotes } from "./tools/notes.js";
 import { registerObsidian } from "./tools/obsidian.js";
+import { registerThings } from "./tools/things.js";
+import { registerOmniFocus } from "./tools/omnifocus.js";
 import { registerOffice } from "./tools/office.js";
 import { registerPhotos } from "./tools/photos.js";
 import { registerReminders } from "./tools/reminders.js";
@@ -41,6 +46,8 @@ const MODULES = {
   reminders: registerReminders,
   notes: registerNotes,
   obsidian: registerObsidian,
+  things: registerThings,
+  omnifocus: registerOmniFocus,
   calendar: registerCalendar,
   contacts: registerContacts,
   files: registerFiles,
@@ -59,6 +66,22 @@ const MODULES = {
 
 /** Bereiche, die nur geladen werden, wenn MAC_MCP_MODULES sie ausdrücklich nennt (Dienste außerhalb von Apple). */
 export const DEFAULT_OFF = new Set(["weather"]);
+
+/**
+ * Bereiche für Apps anderer Hersteller: ohne ausdrückliche Nennung in MAC_MCP_MODULES nur geladen,
+ * wenn die App installiert ist (sonst kosten ihre Tools Kontext, ohne zu funktionieren).
+ */
+const APP_PATHS: Record<string, string[]> = {
+  things: ["Things3.app", "Setapp/Things.app"],
+  omnifocus: ["OmniFocus.app", "OmniFocus 4.app", "OmniFocus 3.app", "Setapp/OmniFocus.app"],
+};
+
+/** Ist die App eines Bereichs installiert (in /Applications oder ~/Applications)? Exportiert für Tests. */
+export function appInstalled(module: string, roots = ["/Applications", path.join(os.homedir(), "Applications")]): boolean {
+  const apps = APP_PATHS[module];
+  if (!apps) return true;
+  return roots.some((r) => apps.some((a) => fs.existsSync(path.join(r, a))));
+}
 
 const list = (v?: string) => v?.split(",").map((s) => s.trim()).filter(Boolean);
 
@@ -98,7 +121,7 @@ export function createServer(env: NodeJS.ProcessEnv = process.env): McpServer {
   };
   const enabled = list(env.MAC_MCP_MODULES);
   ctx.modules = enabled;
-  const isEnabled = (name: string) => (enabled ? enabled.includes(name) : !DEFAULT_OFF.has(name));
+  const isEnabled = (name: string) => (enabled ? enabled.includes(name) : !DEFAULT_OFF.has(name) && appInstalled(name));
   for (const [name, register] of Object.entries(MODULES)) {
     if (isEnabled(name)) register({ ...ctx, module: name });
   }

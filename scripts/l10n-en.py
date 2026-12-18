@@ -312,4 +312,10 @@ EN = {
 "Obsidian": "Obsidian",
 "Obsidian (Markdown-Vaults)": "Obsidian (Markdown vaults)",
 "Obsidian: Notizen anlegen und ergänzen": "Obsidian: create and append notes",
+"OmniFocus": "OmniFocus",
+"OmniFocus (Pro)": "OmniFocus (Pro)",
+"OmniFocus: Aufgaben anlegen, ändern, löschen": "OmniFocus: create, change, delete tasks",
+"Things": "Things",
+"Things 3": "Things 3",
+"Things 3: Aufgaben anlegen, ändern, löschen": "Things 3: create, change, delete to-dos",
 }

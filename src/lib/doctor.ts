@@ -1,4 +1,6 @@
+import { execFile } from "node:child_process";
 import fs from "node:fs";
+import { promisify } from "node:util";
 import net from "node:net";
 import path from "node:path";
 import { auditPath } from "./audit.js";
@@ -21,6 +23,35 @@ const PERMISSIONS: Record<string, { label: string; tools: string; where: string 
   accessibility: { label: "Bedienungshilfen", tools: "window_focus, window_set_frame", where: "Datenschutz & Sicherheit › Bedienungshilfen › Mac MCP" },
   screen_recording: { label: "Bildschirmaufnahme", tools: "screenshot_capture, list_windows (Fenstertitel)", where: "Datenschutz & Sicherheit › Bildschirm- & Systemaudioaufnahme › Mac MCP" },
 };
+
+/** Apps anderer Hersteller, die einzelne Bereiche brauchen (Bundle-IDs, Suche über Spotlight). */
+const THIRD_PARTY_APPS: { module: string; name: string; ids: string[] }[] = [
+  { module: "things", name: "Things 3", ids: ["com.culturedcode.ThingsMac"] },
+  { module: "omnifocus", name: "OmniFocus", ids: ["com.omnigroup.OmniFocus4", "com.omnigroup.OmniFocus3"] },
+  { module: "bear", name: "Bear", ids: ["net.shinyfrog.bear"] },
+  { module: "outlook", name: "Microsoft Outlook", ids: ["com.microsoft.Outlook"] },
+  { module: "obsidian", name: "Obsidian", ids: ["md.obsidian"] },
+  { module: "thunderbird", name: "Thunderbird", ids: ["org.mozilla.thunderbird"] },
+];
+
+const execFileP = promisify(execFile);
+
+/** Welche Drittanbieter-Apps sind installiert? Nur für geladene Bereiche. */
+async function thirdPartyApps(modules?: string[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  await Promise.all(
+    THIRD_PARTY_APPS.filter((a) => !modules || modules.includes(a.module)).map(async (a) => {
+      const query = a.ids.map((id) => `kMDItemCFBundleIdentifier == '${id}'`).join(" || ");
+      try {
+        const { stdout } = await execFileP("mdfind", [query], { timeout: 5000 });
+        out[a.name] = stdout.trim() ? "installiert" : "nicht installiert";
+      } catch {
+        out[a.name] = "unbekannt";
+      }
+    }),
+  );
+  return out;
+}
 
 function socketReachable(p: string): Promise<boolean> {
   return new Promise((resolve) => {
@@ -80,6 +111,7 @@ export async function diagnose(ctx: ToolContext): Promise<Record<string, unknown
       audit_log: auditPath(),
     },
     permissions,
+    apps: await thirdPartyApps(ctx.modules),
     cloud: {
       connected: (process.env.MAC_MCP_CONNECTED ?? "").split(",").filter(Boolean),
       token_services: ["todoist", "notion"].filter((s) => process.env[`MAC_MCP_${s.toUpperCase()}_TOKEN`]),

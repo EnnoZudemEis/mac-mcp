@@ -14,6 +14,8 @@ struct ModulesView: View {
     ("reminders", L("Erinnerungen")),
     ("notes", L("Notizen")),
     ("obsidian", L("Obsidian (Markdown-Vaults)")),
+    ("things", L("Things 3")),
+    ("omnifocus", L("OmniFocus (Pro)")),
     ("contacts", L("Kontakte")),
     ("files", L("Dateien")),
     ("office", L("Word, Excel, PowerPoint, iWork")),

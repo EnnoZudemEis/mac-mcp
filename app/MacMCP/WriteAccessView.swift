@@ -15,6 +15,8 @@ struct WriteAccessView: View {
     ("reminders", L("Erinnerungen")),
     ("notes", L("Notizen")),
     ("obsidian", L("Obsidian: Notizen anlegen und ergänzen")),
+    ("things", L("Things 3: Aufgaben anlegen, ändern, löschen")),
+    ("omnifocus", L("OmniFocus: Aufgaben anlegen, ändern, löschen")),
     ("contacts", L("Kontakte")),
     ("files", L("Dateien")),
     ("office", L("Word und Excel erstellen")),

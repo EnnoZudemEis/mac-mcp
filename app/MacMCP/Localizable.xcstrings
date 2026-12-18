@@ -2079,6 +2079,36 @@
         }
       }
     },
+    "OmniFocus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OmniFocus"
+          }
+        }
+      }
+    },
+    "OmniFocus (Pro)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OmniFocus (Pro)"
+          }
+        }
+      }
+    },
+    "OmniFocus: Aufgaben anlegen, ändern, löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OmniFocus: create, change, delete tasks"
+          }
+        }
+      }
+    },
     "Optional": {
       "localizations": {
         "en": {
@@ -2435,6 +2465,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "dry run"
+          }
+        }
+      }
+    },
+    "Things": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Things"
+          }
+        }
+      }
+    },
+    "Things 3": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Things 3"
+          }
+        }
+      }
+    },
+    "Things 3: Aufgaben anlegen, ändern, löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Things 3: create, change, delete to-dos"
           }
         }
       }

@@ -27,7 +27,7 @@ export const PAUSED_PREFIX = "Mac MCP ist pausiert";
 export const PRIVATE_PREFIX = "Privat ausgeschlossen";
 
 let file: string | undefined;
-let cache: { mtime: number; policy: Policy } | undefined;
+let cache: { key: string; policy: Policy } | undefined;
 
 export function configurePolicy(env: NodeJS.ProcessEnv): void {
   file = env.MAC_MCP_POLICY_FILE || undefined;
@@ -38,10 +38,12 @@ export function configurePolicy(env: NodeJS.ProcessEnv): void {
 export function currentPolicy(): Policy {
   if (!file) return {};
   try {
-    const mtime = fs.statSync(file).mtimeMs;
-    if (cache?.mtime === mtime) return cache.policy;
+    // Inode, Größe, mtime und ctime: Die App ersetzt die Datei atomar (neue Inode); ctime ändert sich bei jedem Schreiben.
+    const st = fs.statSync(file);
+    const key = `${st.ino}:${st.size}:${st.mtimeMs}:${st.ctimeMs}`;
+    if (cache?.key === key) return cache.policy;
     const policy = JSON.parse(fs.readFileSync(file, "utf8")) as Policy;
-    cache = { mtime, policy: policy && typeof policy === "object" ? policy : {} };
+    cache = { key, policy: policy && typeof policy === "object" ? policy : {} };
     return cache.policy;
   } catch {
     return {};

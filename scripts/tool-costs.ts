@@ -9,7 +9,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createServer } from "../src/server.js";
 
 const MODULES = [
-  "brief", "mail", "maps", "messages", "reminders", "notes", "obsidian", "calendar", "contacts", "files", "office", "photos",
+  "brief", "mail", "maps", "messages", "reminders", "notes", "obsidian", "things", "omnifocus", "calendar", "contacts", "files", "office", "photos",
   "safari", "chrome", "firefox", "thunderbird", "screen", "search", "system", "voice", "weather",
   "todoist", "notion", "microsoft", "google", "slack",
 ];

@@ -24,7 +24,11 @@ export type UndoAction =
   | "delete_reminder"
   | "delete_note"
   | "delete_mail_rule"
-  | "trash_file";
+  | "trash_file"
+  | "things_delete"
+  | "things_set_status"
+  | "omnifocus_delete"
+  | "omnifocus_set_completed";
 
 export interface UndoSpec {
   action: UndoAction;
@@ -46,6 +50,10 @@ export const UNDO_MODULE: Record<UndoAction, string> = {
   delete_note: "notes",
   delete_mail_rule: "mail",
   trash_file: "obsidian",
+  things_delete: "things",
+  things_set_status: "things",
+  omnifocus_delete: "omnifocus",
+  omnifocus_set_completed: "omnifocus",
 };
 
 type R = Record<string, unknown>;
@@ -69,6 +77,20 @@ export function undoFor(tool: string, a: R, result: unknown): UndoSpec | undefin
     case "file_move":
       if (!r.moved || !r.to) return undefined;
       return { action: "file_move_back", label: `„${path.basename(s(r.to))}“ zurück nach ${path.dirname(s(r.moved))} verschieben`, data: { from: r.moved, to: r.to } };
+    case "things_add_todo":
+      if (!r.id) return undefined;
+      return { action: "things_delete", label: `Aufgabe „${s(r.name)}“ in Things löschen`, data: { id: r.id } };
+    case "things_complete_todo":
+      if (!r.id) return undefined;
+      return a.status === "open"
+        ? { action: "things_set_status", label: `Aufgabe „${s(r.name)}“ in Things wieder abschließen`, data: { id: r.id, status: "completed" } }
+        : { action: "things_set_status", label: `Aufgabe „${s(r.name)}“ in Things wieder öffnen`, data: { id: r.id, status: "open" } };
+    case "omnifocus_add_task":
+      if (!r.id) return undefined;
+      return { action: "omnifocus_delete", label: `Aufgabe „${s(r.name)}“ in OmniFocus löschen`, data: { id: r.id } };
+    case "omnifocus_complete_task":
+      if (!r.id) return undefined;
+      return { action: "omnifocus_set_completed", label: `Aufgabe „${s(r.name)}“ in OmniFocus ${a.undo ? "wieder abschließen" : "wieder öffnen"}`, data: { id: r.id, undo: !a.undo } };
     case "obsidian_create_note":
       if (!r.file) return undefined;
       return { action: "trash_file", label: `Notiz „${path.basename(s(r.file))}“ in den Papierkorb legen`, data: { path: r.file } };
@@ -168,6 +190,14 @@ export async function runUndo(spec: UndoSpec): Promise<unknown> {
       return runJxa("notes", "delete", { id: d.id });
     case "delete_mail_rule":
       return runJxa("mail", "delete_rule", { name: d.name });
+    case "things_delete":
+      return runJxa("things", "delete", { id: d.id });
+    case "things_set_status":
+      return runJxa("things", "complete", { id: d.id, status: d.status });
+    case "omnifocus_delete":
+      return runJxa("omnifocus", "delete", { id: d.id });
+    case "omnifocus_set_completed":
+      return runJxa("omnifocus", "complete", { id: d.id, undo: d.undo });
     case "trash_file": {
       const file = resolveAllowed(s(d.path));
       if (!(await exists(file))) throw new Error(`Nicht mehr vorhanden: ${file}`);
