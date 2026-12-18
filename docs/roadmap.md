@@ -74,8 +74,8 @@ Grundlage: Marktvergleich (LMCP, AirMCP, Macuse, Orchard, applesauce, iMCP) und 
 | ~~6.7~~ ✓ | **Tastenkürzel** ⌥⌘M Aktivität, ⌃⌥⌘M Not-Aus | erledigt |
 | ~~6.8~~ ✓ | **Englische Oberfläche** der App | erledigt |
 | ~~6.9~~ ✓ | **Live-Ansichten**: Notch Live, Orbit, Zeitraffer (mit Videoexport), Netz; je eigenes Fenster mit Ebene Normal/Vordergrund/Schreibtisch, Vollbild, Deckkraft, Klickdurchlässigkeit | erledigt |
-| 6.10 | **Client-Einrichtung** für Cursor, VS Code, Codex, Zed, LM Studio, Windsurf | geplant |
-| 6.11 | **Kalender-Teilnehmer** und Meeting-Links (`join_next_meeting`) | geplant |
+| ~~6.10~~ ✓ | **Client-Einrichtung** für Cursor, VS Code, Codex, Zed, LM Studio, Windsurf | erledigt |
+| ~~6.11~~ ✓ | **Kalender-Teilnehmer** und Meeting-Links (`join_next_meeting`) | erledigt |
 | 6.12 | **Fokus/Nicht stören** im Systemstatus | geplant |
 | 6.13 | **Obsidian** (Vaults, Suche, Daily Note) | geplant |
 | 6.14 | **Things 3** und **OmniFocus** | geplant |

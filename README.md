@@ -81,7 +81,7 @@ Im Entwicklungsmodus per Umgebungsvariable:
 - **iMessage/SMS:** list_message_chats, read_messages, search_messages, send_message, get_message_attachment (Bilder direkt an Claude), save_message_attachment, list_calls (Anrufliste, verpasste Anrufe)
 - **Erinnerungen:** list_reminder_lists, list_reminders, create_reminder, update_reminder, complete_reminder, delete_reminder, create_reminder_list (Wiederholungen über `repeat`)
 - **Notizen:** list_note_folders, list_notes, read_note, search_notes, create_note, update_note, delete_note, create_note_folder, move_note
-- **Kalender:** list_calendars, list_calendar_events, get_calendar_event, find_free_time (freie Zeitfenster), create_calendar_event, update_calendar_event, delete_calendar_event (Serientermine über `repeat`)
+- **Kalender:** list_calendars, list_calendar_events, get_calendar_event (Teilnehmer mit Zusage-Status, Meeting-Link), join_next_meeting (Zoom/Teams/Meet/Webex des laufenden oder nächsten Termins öffnen), find_free_time (freie Zeitfenster), create_calendar_event, update_calendar_event, delete_calendar_event (Serientermine über `repeat`)
 - **Kontakte:** search_contacts, get_contact, create_contact, update_contact, list_contact_groups, create_contact_group, add_contact_to_group
 - **Dateien:** file_list, file_read (Text, PDF mit Seitenbereich, Word, Excel, RTF, Pages, HTML; Texterkennung für Bilder und gescannte PDFs, auf dem Gerät), file_search, file_write, file_info, file_create_folder, file_move, file_copy, file_trash, file_open
 - **Office:** word_create, word_append, excel_create, excel_read, excel_write_cell, ppt_read, ppt_create, iwork_read, iwork_export, iwork_replace_text (file_read liest auch .pptx, .numbers, .key)

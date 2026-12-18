@@ -323,16 +323,63 @@ func describe(_ e: EKEvent, full: Bool = false) -> Obj {
     "repeat": describeRule(e.recurrenceRules?.first),
     "busy": isBusy(e),
   ]
+  let links = eventLinks(e)
+  if !links.isEmpty { o["links"] = links }
   if full {
     o["notes"] = String((e.notes ?? "").prefix(4000))
     o["url"] = e.url?.absoluteString ?? ""
     o["organizer"] = e.organizer?.name ?? ""
+    if let org = e.organizer { o["organizer_email"] = participantEmail(org) }
     o["attendees"] = (e.attendees ?? []).map { p -> Obj in
-      ["name": p.name ?? "", "email": p.url.absoluteString.replacingOccurrences(of: "mailto:", with: ""),
-       "status": p.participantStatus.rawValue]
+      ["name": p.name ?? "", "email": participantEmail(p), "status": participantStatus(p.participantStatus),
+       "role": participantRole(p.participantRole), "is_me": p.isCurrentUser]
     }
   }
+  if let me = e.attendees?.first(where: { $0.isCurrentUser }) { o["my_status"] = participantStatus(me.participantStatus) }
   return o
+}
+
+func participantEmail(_ p: EKParticipant) -> String {
+  let s = p.url.absoluteString
+  return s.lowercased().hasPrefix("mailto:") ? String(s.dropFirst(7)) : s
+}
+
+func participantStatus(_ s: EKParticipantStatus) -> String {
+  switch s {
+  case .accepted: return "accepted"
+  case .declined: return "declined"
+  case .tentative: return "tentative"
+  case .pending: return "pending"
+  case .delegated: return "delegated"
+  case .completed: return "completed"
+  case .inProcess: return "in_process"
+  default: return "unknown"
+  }
+}
+
+func participantRole(_ r: EKParticipantRole) -> String {
+  switch r {
+  case .required: return "required"
+  case .optional: return "optional"
+  case .chair: return "chair"
+  case .nonParticipant: return "non_participant"
+  default: return "unknown"
+  }
+}
+
+/// Links aus URL, Ort und Notizen (für Meeting-Links), höchstens 5, ohne Dubletten.
+func eventLinks(_ e: EKEvent) -> [String] {
+  var out: [String] = []
+  if let u = e.url?.absoluteString, !u.isEmpty { out.append(u) }
+  let text = [e.location ?? "", String((e.notes ?? "").prefix(20_000))].joined(separator: "\n")
+  if let det = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) {
+    for m in det.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+      guard let u = m.url?.absoluteString, !u.hasPrefix("mailto:"), !u.hasPrefix("tel:"), !out.contains(u) else { continue }
+      out.append(u)
+      if out.count >= 5 { break }
+    }
+  }
+  return out
 }
 
 /// Whether the event blocks time: not marked "free", not cancelled, not declined by the user.

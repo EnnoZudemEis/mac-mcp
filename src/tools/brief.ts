@@ -1,3 +1,4 @@
+import { findMeetingLink } from "../lib/meeting.js";
 import { z } from "zod";
 import { toLocalIso } from "../lib/dates.js";
 import { runHelper } from "../lib/helper.js";
@@ -37,6 +38,7 @@ interface EventItem {
   all_day: boolean;
   location: string;
   calendar: string;
+  links?: string[];
 }
 
 type Section<T> = T | { error: string };
@@ -69,6 +71,7 @@ export function composeBrief(
   }
   const evs = isErr(events) ? events : events.events.map((e) => ({
     title: e.title, start: e.start, end: e.end, all_day: e.all_day, location: e.location, calendar: e.calendar,
+    ...(findMeetingLink(e.links) ? { meeting: findMeetingLink(e.links)!.provider } : {}),
   }));
   const mailUnread = isErr(mail) ? 0 : mail.reduce((n, a) => n + (a.unread ?? 0), 0);
 

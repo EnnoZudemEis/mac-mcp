@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { toLocalIso } from "../lib/dates.js";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { runHelper } from "../lib/helper.js";
+import { addMeeting, type MeetingLink } from "../lib/meeting.js";
 import { defineTool, type ToolContext } from "../lib/tool.js";
 
 const repeatSchema = z
@@ -142,19 +145,43 @@ export function registerCalendar(ctx: ToolContext): void {
       limit: z.number().int().min(1).max(1000).optional().describe("Standard 100"),
     },
     untrusted: true,
-    handler: (a) => {
+    handler: async (a) => {
       checkRange(a.start, a.end, 366, "list_calendar_events");
-      return runHelper("calendar.events", a);
+      const r = await runHelper<{ total: number; events: CalEvent[] }>("calendar.events", a);
+      r.events.forEach((e) => addMeeting(e, !!a.details));
+      return r;
     },
   });
 
   defineTool(ctx, {
     name: "get_calendar_event",
-    description: "Zeigt einen Termin mit allen Details (Notizen, Teilnehmer, URL).",
+    description:
+      "Zeigt einen Termin mit allen Details: Notizen, URL, Organisator, Teilnehmer (Name, E-Mail, Zusage-Status, Rolle, is_me), " +
+      "eigener Status (my_status) und erkannter Meeting-Link (meeting: Zoom, Teams, Meet, Webex …).",
     kind: "read",
     input: { id: z.string(), occurrence_start: z.string().optional().describe(OCC) },
     untrusted: true,
-    handler: (a) => runHelper("calendar.get", a),
+    handler: async (a) => addMeeting(await runHelper<CalEvent>("calendar.get", a), true),
+  });
+
+  defineTool(ctx, {
+    name: "join_next_meeting",
+    description:
+      "Öffnet den Meeting-Link (Zoom, Teams, Meet, Webex, FaceTime …) des laufenden oder nächsten Termins. " +
+      "Berücksichtigt Termine, die gerade laufen oder in den nächsten within_minutes beginnen (Standard 15). " +
+      "Geöffnet werden nur Links bekannter Meeting-Dienste. Mit id gezielt einen Termin wählen.",
+    kind: "write",
+    input: {
+      within_minutes: z.number().int().min(1).max(720).optional().describe("Vorlauf in Minuten, Standard 15"),
+      id: z.string().optional().describe("Bestimmten Termin öffnen (id aus list_calendar_events)"),
+      occurrence_start: z.string().optional().describe(OCC),
+      dry_run: z.boolean().optional().describe("Nur anzeigen, welches Meeting geöffnet würde"),
+    },
+    handler: async (a) => {
+      const pick = await nextMeeting(a);
+      if (!a.dry_run) await openUrl(pick.meeting.url);
+      return { opened: !a.dry_run, title: pick.title, start: pick.start, end: pick.end, provider: pick.meeting.provider, url: pick.meeting.url };
+    },
   });
 
   defineTool(ctx, {
@@ -226,4 +253,63 @@ export function registerCalendar(ctx: ToolContext): void {
     },
     handler: (a) => runHelper("calendar.delete", a),
   });
+}
+
+interface CalEvent {
+  id: string;
+  title: string;
+  start: string;
+  end: string;
+  all_day?: boolean;
+  my_status?: string;
+  links?: string[];
+  meeting?: MeetingLink;
+}
+
+const exec = promisify(execFile);
+
+/** Öffnet einen (bereits geprüften) Meeting-Link mit der zuständigen App bzw. dem Browser. */
+async function openUrl(url: string): Promise<void> {
+  await exec("/usr/bin/open", [url], { timeout: 15_000 });
+}
+
+/** Laufender oder nächster Termin mit Meeting-Link. Exportiert für Tests (über chooseMeeting). */
+async function nextMeeting(a: { within_minutes?: number; id?: string; occurrence_start?: string }) {
+  if (a.id) {
+    const e = addMeeting(await runHelper<CalEvent>("calendar.get", { id: a.id, occurrence_start: a.occurrence_start }));
+    if (!e.meeting) throw new Error(`Der Termin „${e.title}“ enthält keinen Link eines bekannten Meeting-Dienstes (Zoom, Teams, Meet, Webex …).`);
+    return e as CalEvent & { meeting: MeetingLink };
+  }
+  const now = new Date();
+  const start = toLocalIso(new Date(now.getTime() - 12 * 3600_000)).slice(0, 16);
+  const end = toLocalIso(new Date(now.getTime() + (a.within_minutes ?? 15) * 60_000)).slice(0, 16);
+  const r = await runHelper<{ events: CalEvent[] }>("calendar.events", { start, end, limit: 200 });
+  const pick = chooseMeeting(r.events.map((e) => addMeeting(e)), now, a.within_minutes ?? 15);
+  if (!pick) {
+    throw new Error(
+      `Kein laufender Termin und keiner in den nächsten ${a.within_minutes ?? 15} Minuten mit Meeting-Link gefunden. ` +
+        "within_minutes erhöhen oder mit id einen bestimmten Termin wählen.",
+    );
+  }
+  return pick;
+}
+
+/**
+ * Wählt das Meeting: laufende Termine (der zuletzt begonnene zuerst), sonst der nächste innerhalb des Vorlaufs.
+ * Ganztägige und abgelehnte Termine zählen nicht. Exportiert für Tests.
+ */
+export function chooseMeeting(events: CalEvent[], now: Date, withinMinutes: number): (CalEvent & { meeting: MeetingLink }) | null {
+  const candidates = events.filter(
+    (e): e is CalEvent & { meeting: MeetingLink } => !!e.meeting && !e.all_day && e.my_status !== "declined",
+  );
+  const t = now.getTime();
+  const running = candidates
+    .filter((e) => new Date(e.start).getTime() <= t && new Date(e.end).getTime() > t)
+    .sort((x, y) => new Date(y.start).getTime() - new Date(x.start).getTime());
+  if (running.length) return running[0];
+  const limit = t + withinMinutes * 60_000;
+  const upcoming = candidates
+    .filter((e) => new Date(e.start).getTime() > t && new Date(e.start).getTime() <= limit)
+    .sort((x, y) => new Date(x.start).getTime() - new Date(y.start).getTime());
+  return upcoming[0] ?? null;
 }
