@@ -1,0 +1,8 @@
+/* Englische Texte der macOS-Freigabedialoge (Info.plist). */
+"NSHumanReadableCopyright" = "© 2026 EnnoZudemEis · MIT License";
+"NSCalendarsFullAccessUsageDescription" = "Mac MCP reads and creates events when you ask Claude to.";
+"NSRemindersFullAccessUsageDescription" = "Mac MCP reads and creates reminders when you ask Claude to.";
+"NSAppleEventsUsageDescription" = "Mac MCP controls Mail, Notes, Contacts and Music so that Claude can read and write on your behalf.";
+"NSContactsUsageDescription" = "Mac MCP searches and creates contacts when you ask Claude to.";
+"NSPhotoLibraryUsageDescription" = "Mac MCP searches photos and shows them to Claude when you ask. Photos are never modified.";
+"NSSpeechRecognitionUsageDescription" = "Mac MCP transcribes voice memos and audio files when you ask. Recognition runs on this Mac.";

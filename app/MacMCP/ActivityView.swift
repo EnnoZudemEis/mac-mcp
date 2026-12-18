@@ -24,11 +24,11 @@ final class ActivityStore: ObservableObject {
 /// Lesbare Beschreibung eines Ereignisses („liest aus Mail, 20 Einträge“).
 enum ActivityText {
   static let modules: [String: String] = [
-    "brief": "Überblick", "mail": "Mail", "messages": "iMessage", "reminders": "Erinnerungen", "notes": "Notizen",
-    "calendar": "Kalender", "contacts": "Kontakte", "files": "Dateien", "office": "Office", "photos": "Fotos",
-    "safari": "Safari", "chrome": "Chrome", "firefox": "Firefox", "thunderbird": "Thunderbird", "maps": "Karten",
-    "screen": "Bildschirm", "search": "Suche", "system": "System", "voice": "Sprachmemos", "weather": "Wetter",
-    "microsoft": "Microsoft 365", "google": "Google", "slack": "Slack", "todoist": "Todoist", "notion": "Notion",
+    "brief": L("Überblick"), "mail": L("Mail"), "messages": L("iMessage"), "reminders": L("Erinnerungen"), "notes": L("Notizen"),
+    "calendar": L("Kalender"), "contacts": L("Kontakte"), "files": L("Dateien"), "office": L("Office"), "photos": L("Fotos"),
+    "safari": L("Safari"), "chrome": L("Chrome"), "firefox": L("Firefox"), "thunderbird": L("Thunderbird"), "maps": L("Karten"),
+    "screen": L("Bildschirm"), "search": L("Suche"), "system": L("System"), "voice": L("Sprachmemos"), "weather": L("Wetter"),
+    "microsoft": L("Microsoft 365"), "google": L("Google"), "slack": L("Slack"), "todoist": L("Todoist"), "notion": L("Notion"),
   ]
 
   static func module(_ id: String) -> String { modules[id] ?? id }
@@ -37,29 +37,29 @@ enum ActivityText {
     let area = module(ev.module)
     var s: String
     switch ev.kind {
-    case "read": s = "liest aus \(area)"
-    case "write": s = "ändert in \(area)"
-    default: s = "sendet, löscht oder führt aus in \(area)"
+    case "read": s = L("liest aus \(area)")
+    case "write": s = L("ändert in \(area)")
+    default: s = L("sendet, löscht oder führt aus in \(area)")
     }
-    if let n = ev.items { s += ", \(n) \(n == 1 ? "Eintrag" : "Einträge")" }
-    if let ext = ev.ext { s += " · über \(ext)" }
+    if let n = ev.items { s += n == 1 ? L(", 1 Eintrag") : L(", \(n) Einträge") }
+    if let ext = ev.ext { s += L(" · über \(ext)") }
     return s
   }
 
   static func status(_ ev: ToolEvent) -> (String, Color)? {
     switch ev.status {
     case "ok": return nil
-    case "preview": return ("Testlauf", .secondary)
-    case "denied": return ("abgelehnt", .orange)
-    case "timeout": return ("ohne Antwort abgelehnt", .orange)
-    case "paused": return ("pausiert", .orange)
+    case "preview": return (L("Testlauf"), .secondary)
+    case "denied": return (L("abgelehnt"), .orange)
+    case "timeout": return (L("ohne Antwort abgelehnt"), .orange)
+    case "paused": return (L("pausiert"), .orange)
     default:
       switch ev.error {
-      case "permission": return ("Freigabe fehlt", .red)
-      case "ratelimit": return ("Limit erreicht", .orange)
-      case "unavailable": return ("App nicht erreichbar", .orange)
-      case "private": return ("privat ausgeschlossen", .purple)
-      default: return ("Fehler", .red)
+      case "permission": return (L("Freigabe fehlt"), .red)
+      case "ratelimit": return (L("Limit erreicht"), .orange)
+      case "unavailable": return (L("App nicht erreichbar"), .orange)
+      case "private": return (L("privat ausgeschlossen"), .purple)
+      default: return (L("Fehler"), .red)
       }
     }
   }
@@ -100,7 +100,7 @@ struct ActivityView: View {
       }
       HStack {
         Picker("Client", selection: $client) {
-          ForEach(clients, id: \.self) { Text($0).tag($0) }
+          ForEach(clients, id: \.self) { Text($0 == "Alle" ? L("Alle") : $0).tag($0) }
         }
         .fixedSize()
         Spacer()

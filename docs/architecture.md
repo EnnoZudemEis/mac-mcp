@@ -106,3 +106,16 @@ scripts/                   package-app, fetch-node, release, install, Zertifikat
 .github/workflows/         ci.yml (Tests), release.yml + build-app.yml (nur Notfallweg, Releases werden lokal gebaut)
 test/                      vitest
 ```
+
+## Übersetzung der App
+
+Die Oberfläche der Menüleisten-App gibt es auf Deutsch (Quellsprache) und Englisch; macOS wählt nach den Spracheinstellungen
+(auch pro App unter Systemeinstellungen › Allgemein › Sprache & Region › Apps).
+
+- `app/MacMCP/Localizable.xcstrings`: String-Katalog, Schlüssel = deutscher Text. `scripts/package-app.sh` kompiliert ihn mit
+  `xcstringstool` nach `Contents/Resources/en.lproj/Localizable.strings`.
+- `app/MacMCP/en.lproj/InfoPlist.strings`: englische Texte der macOS-Freigabedialoge.
+- `scripts/l10n-sync.sh` zieht alle Texte aus dem Compiler (`-emit-localized-strings`) und trägt die Übersetzungen aus
+  `scripts/l10n-en.py` ein; die Ausgabe listet fehlende.
+- Nicht übersetzt: Texte vom Server (Titel und Details im Bestätigungsdialog, Fehlermeldungen, Tool-Beschreibungen).
+

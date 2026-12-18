@@ -39,10 +39,10 @@ struct PrivacyView: View {
         }
       }
 
-      ExclusionList(title: "Mailordner", placeholder: "z. B. Privat", items: binding(\.mailFolders))
-      ExclusionList(title: "Notizordner", placeholder: "z. B. Tagebuch", items: binding(\.noteFolders))
-      ExclusionList(title: "Ordner auf dem Mac", placeholder: "~/Finanzen", items: binding(\.paths), pickFolder: true)
-      ExclusionList(title: "Kontakte", placeholder: "Vor- und Nachname", items: binding(\.contacts))
+      ExclusionList(title: L("Mailordner"), placeholder: L("z. B. Privat"), items: binding(\.mailFolders))
+      ExclusionList(title: L("Notizordner"), placeholder: L("z. B. Tagebuch"), items: binding(\.noteFolders))
+      ExclusionList(title: L("Ordner auf dem Mac"), placeholder: L("~/Finanzen"), items: binding(\.paths), pickFolder: true)
+      ExclusionList(title: L("Kontakte"), placeholder: L("Vor- und Nachname"), items: binding(\.contacts))
 
       Text("Ausgeschlossene Einträge tauchen in keinem Ergebnis auf, auch nicht in Suche und Tagesüberblick. Gezielte Zugriffe darauf lehnt Mac MCP ab. Gilt sofort, auch für verbundene Clients.")
         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -100,7 +100,7 @@ private struct ExclusionList: View {
     panel.canChooseFiles = false
     panel.canChooseDirectories = true
     panel.allowsMultipleSelection = true
-    panel.prompt = "Ausschließen"
+    panel.prompt = L("Ausschließen")
     guard panel.runModal() == .OK else { return }
     let home = FileManager.default.homeDirectoryForCurrentUser.path
     for url in panel.urls {

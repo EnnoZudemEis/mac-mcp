@@ -9,8 +9,8 @@ enum CloudToken: String, CaseIterable {
   var envKey: String { self == .todoist ? "MAC_MCP_TODOIST_TOKEN" : "MAC_MCP_NOTION_TOKEN" }
   var hint: String {
     self == .todoist
-      ? "Todoist › Einstellungen › Integrationen › Entwickler › API-Token"
-      : "notion.so/profile/integrations › neue interne Integration › Token; dann Seiten mit der Integration teilen"
+      ? L("Todoist › Einstellungen › Integrationen › Entwickler › API-Token")
+      : L("notion.so/profile/integrations › neue interne Integration › Token; dann Seiten mit der Integration teilen")
   }
   private var service: String { "io.github.ennozudemeis.macmcp.\(rawValue)" }
 
@@ -48,8 +48,8 @@ struct CloudView: View {
     Task { @MainActor in
       do {
         let account = try await OAuthFlow.connect(p)
-        accounts[p.id] = account ?? "verbunden"
-        message = "\(p.label) verbunden. Claude bitte neu starten bzw. mit /mcp neu verbinden."
+        accounts[p.id] = account ?? L("verbunden")
+        message = L("\(p.label) verbunden. Claude bitte neu starten bzw. mit /mcp neu verbinden.")
         state.cloudTokensChanged()
       } catch {
         message = error.localizedDescription
@@ -63,7 +63,7 @@ struct CloudView: View {
   @State private var saved: Set<CloudToken> = Set(CloudToken.allCases.filter { $0.value != nil })
 
   @State private var accounts: [String: String] = Dictionary(uniqueKeysWithValues: OAuthProvider.all.compactMap { p in
-    OAuthStore.load(p.id).map { (p.id, $0.account ?? "verbunden") } })
+    OAuthStore.load(p.id).map { (p.id, $0.account ?? L("verbunden")) } })
   @State private var busy: String?
   @State private var message: String?
 
@@ -75,7 +75,7 @@ struct CloudView: View {
             VStack(alignment: .leading, spacing: 2) {
               HStack {
                 Text(p.label).bold()
-                Text(!p.configured ? "noch nicht verfügbar" : accounts[p.id].map { "verbunden: \($0)" } ?? "nicht verbunden")
+                Text(!p.configured ? L("noch nicht verfügbar") : accounts[p.id].map { L("verbunden: \($0)") } ?? L("nicht verbunden"))
                   .foregroundStyle(.secondary)
               }
               Text(p.detail).font(.caption).foregroundStyle(.secondary)
@@ -113,7 +113,7 @@ struct CloudView: View {
         VStack(alignment: .leading, spacing: 4) {
           HStack {
             Text(t.label).bold()
-            Text(saved.contains(t) ? "verbunden" : "nicht verbunden").foregroundStyle(.secondary)
+            Text(saved.contains(t) ? L("verbunden") : L("nicht verbunden")).foregroundStyle(.secondary)
             Spacer()
             if saved.contains(t) {
               Button("Entfernen") { t.save(nil); saved.remove(t); state.cloudTokensChanged() }

@@ -44,7 +44,7 @@ enum PermissionFix {
     guard notificationsAvailable else { return }
     let center = UNUserNotificationCenter.current()
     center.delegate = delegate
-    let open = UNNotificationAction(identifier: openAction, title: "Freigabe öffnen", options: [.foreground])
+    let open = UNNotificationAction(identifier: openAction, title: L("Freigabe öffnen"), options: [.foreground])
     center.setNotificationCategories([UNNotificationCategory(identifier: category, actions: [open], intentIdentifiers: [])])
   }
 
@@ -54,8 +54,8 @@ enum PermissionFix {
     center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
       guard granted else { return }
       let content = UNMutableNotificationContent()
-      content.title = "Freigabe fehlt: \(item.title)"
-      content.body = "\(client) wollte \(item.detail.lowercased(with: Locale(identifier: "de_DE"))), aber macOS hat es blockiert. Klicken, um die Freigabe zu öffnen."
+      content.title = L("Freigabe fehlt: \(item.title)")
+      content.body = L("\(client) wurde blockiert: \(item.detail). Klicken, um die Freigabe zu öffnen.")
       content.categoryIdentifier = category
       content.userInfo = ["item": item.id]
       center.add(UNNotificationRequest(identifier: "permission-\(item.id)", content: content, trigger: nil))

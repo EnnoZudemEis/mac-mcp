@@ -42,6 +42,11 @@ sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" app/MacMCP/Info.plist 
 plutil -lint "$APP/Contents/Info.plist" >/dev/null
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 cp app/MacMCP/AppIcon.icns "$APP/Contents/Resources/"
+# Übersetzungen: Deutsch ist die Quellsprache, Englisch kommt aus dem String-Katalog.
+xcrun xcstringstool compile app/MacMCP/Localizable.xcstrings --output-directory "$APP/Contents/Resources"
+mkdir -p "$APP/Contents/Resources/de.lproj" "$APP/Contents/Resources/en.lproj"
+cp app/MacMCP/en.lproj/InfoPlist.strings "$APP/Contents/Resources/en.lproj/"
+plutil -lint "$APP/Contents/Resources/en.lproj/"*.strings >/dev/null
 mkdir -p "$APP/Contents/Resources/runtime"
 cp build/runtime/node "$APP/Contents/Resources/runtime/node"
 cp -R build/server "$APP/Contents/Resources/server"

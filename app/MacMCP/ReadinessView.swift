@@ -17,16 +17,16 @@ struct ReadinessView: View {
   }
 
   static let areas: [Area] = [
-    .init(id: "brief", title: "Tagesüberblick", permissions: ["calendar", "reminders", "mail"], example: "Was steht heute an?"),
-    .init(id: "mail", title: "Mail", permissions: ["mail"], example: "Fasse meine ungelesenen Mails von heute zusammen."),
-    .init(id: "calendar", title: "Kalender", permissions: ["calendar"], example: "Wann habe ich nächste Woche zwei Stunden am Stück frei?"),
-    .init(id: "reminders", title: "Erinnerungen", permissions: ["reminders"], example: "Erinnere mich morgen um 9 Uhr an den Rückruf beim Steuerbüro."),
-    .init(id: "notes", title: "Notizen", permissions: ["notes"], example: "Was habe ich mir zuletzt zum Thema Urlaub notiert?"),
-    .init(id: "contacts", title: "Kontakte", permissions: ["contacts"], example: "Wann hat meine Schwester Geburtstag?"),
-    .init(id: "files", title: "Dateien", permissions: [], example: "Welche PDFs habe ich diese Woche heruntergeladen?"),
-    .init(id: "messages", title: "iMessage", permissions: ["fulldisk"], example: "Was wurde mir heute per iMessage geschrieben?"),
-    .init(id: "photos", title: "Fotos", permissions: ["photos"], example: "Zeig mir Fotos vom letzten Wochenende."),
-    .init(id: "voice", title: "Sprachmemos", permissions: ["fulldisk", "speech"], example: "Schreib mein letztes Sprachmemo ab."),
+    .init(id: "brief", title: L("Tagesüberblick"), permissions: ["calendar", "reminders", "mail"], example: L("Was steht heute an?")),
+    .init(id: "mail", title: L("Mail"), permissions: ["mail"], example: L("Fasse meine ungelesenen Mails von heute zusammen.")),
+    .init(id: "calendar", title: L("Kalender"), permissions: ["calendar"], example: L("Wann habe ich nächste Woche zwei Stunden am Stück frei?")),
+    .init(id: "reminders", title: L("Erinnerungen"), permissions: ["reminders"], example: L("Erinnere mich morgen um 9 Uhr an den Rückruf beim Steuerbüro.")),
+    .init(id: "notes", title: L("Notizen"), permissions: ["notes"], example: L("Was habe ich mir zuletzt zum Thema Urlaub notiert?")),
+    .init(id: "contacts", title: L("Kontakte"), permissions: ["contacts"], example: L("Wann hat meine Schwester Geburtstag?")),
+    .init(id: "files", title: L("Dateien"), permissions: [], example: L("Welche PDFs habe ich diese Woche heruntergeladen?")),
+    .init(id: "messages", title: L("iMessage"), permissions: ["fulldisk"], example: L("Was wurde mir heute per iMessage geschrieben?")),
+    .init(id: "photos", title: L("Fotos"), permissions: ["photos"], example: L("Zeig mir Fotos vom letzten Wochenende.")),
+    .init(id: "voice", title: L("Sprachmemos"), permissions: ["fulldisk", "speech"], example: L("Schreib mein letztes Sprachmemo ab.")),
   ]
 
   enum Readiness { case ready, missing([String]), off }
@@ -49,7 +49,7 @@ struct ReadinessView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       if let ev = firstSuccess {
-        Label("\(ev.client) ist verbunden und hat zuletzt \(ActivityText.module(ev.module)) genutzt.", systemImage: "sparkles")
+        Label(L("\(ev.client) ist verbunden und hat zuletzt \(ActivityText.module(ev.module)) genutzt."), systemImage: "sparkles")
           .foregroundStyle(.green)
       } else {
         Text("Starte \(state.clients.first { $0.configured }?.name ?? "Claude") neu und probiere eine dieser Fragen:")
@@ -63,7 +63,7 @@ struct ReadinessView: View {
               Text(a.title)
               status(readiness(a))
             }
-            Text("„\(a.example)“").font(.caption).foregroundStyle(.secondary)
+            Text(verbatim: "„\(a.example)“").font(.caption).foregroundStyle(.secondary)
           }
           Spacer()
           if case .missing(let ids) = readiness(a), let first = ids.first {

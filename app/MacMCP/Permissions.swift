@@ -12,9 +12,9 @@ enum PermissionState: Equatable {
 
   var label: String {
     switch self {
-    case .granted: return "Erlaubt"
-    case .denied: return "Abgelehnt"
-    case .notDetermined: return "Noch nicht gefragt"
+    case .granted: return L("Erlaubt")
+    case .denied: return L("Abgelehnt")
+    case .notDetermined: return L("Noch nicht gefragt")
     case .unknown(let s): return s
     }
   }
@@ -52,21 +52,21 @@ struct PermissionItem: Identifiable {
 @MainActor
 final class Permissions: ObservableObject {
   @Published var items: [PermissionItem] = [
-    .init(id: "reminders", title: "Erinnerungen", detail: "Erinnerungen lesen und anlegen", kind: .reminders),
-    .init(id: "calendar", title: "Kalender", detail: "Termine lesen und anlegen", kind: .calendar),
-    .init(id: "contacts", title: "Kontakte", detail: "Kontakte suchen und anlegen", kind: .contacts),
-    .init(id: "mail", title: "Mail", detail: "Apple Mail steuern (Automation)", kind: .automation(bundleID: "com.apple.mail")),
-    .init(id: "notes", title: "Notizen", detail: "Notizen steuern (Automation)", kind: .automation(bundleID: "com.apple.Notes")),
-    .init(id: "addressbook", title: "Kontakte-App", detail: "Kontakte-App steuern (Automation)", kind: .automation(bundleID: "com.apple.AddressBook")),
-    .init(id: "fulldisk", title: "Festplattenvollzugriff", detail: "iMessage/SMS, Safari-Verlauf, Sprachmemos lesen", kind: .fullDisk, optional: true),
-    .init(id: "messages", title: "Nachrichten", detail: "iMessage senden (Automation)", kind: .automation(bundleID: "com.apple.MobileSMS"), optional: true),
-    .init(id: "photos", title: "Fotos", detail: "Fotos suchen und anzeigen", kind: .photos, optional: true),
-    .init(id: "speech", title: "Spracherkennung", detail: "Sprachmemos und Audio in Text umwandeln", kind: .speech, optional: true),
-    .init(id: "accessibility", title: "Bedienungshilfen", detail: "Fenster nach vorne holen und anordnen", kind: .accessibility, optional: true),
-    .init(id: "screen", title: "Bildschirmaufnahme", detail: "Screenshots und Fenstertitel", kind: .screenRecording, optional: true),
-    .init(id: "chrome", title: "Chrome", detail: "Offene Tabs lesen (Automation)", kind: .automation(bundleID: "com.google.Chrome"), optional: true),
-    .init(id: "safari", title: "Safari", detail: "Offene Tabs lesen (Automation)", kind: .automation(bundleID: "com.apple.Safari"), optional: true),
-    .init(id: "music", title: "Musik", detail: "Musik steuern", kind: .automation(bundleID: "com.apple.Music"), optional: true),
+    .init(id: "reminders", title: L("Erinnerungen"), detail: L("Erinnerungen lesen und anlegen"), kind: .reminders),
+    .init(id: "calendar", title: L("Kalender"), detail: L("Termine lesen und anlegen"), kind: .calendar),
+    .init(id: "contacts", title: L("Kontakte"), detail: L("Kontakte suchen und anlegen"), kind: .contacts),
+    .init(id: "mail", title: L("Mail"), detail: L("Apple Mail steuern (Automation)"), kind: .automation(bundleID: "com.apple.mail")),
+    .init(id: "notes", title: L("Notizen"), detail: L("Notizen steuern (Automation)"), kind: .automation(bundleID: "com.apple.Notes")),
+    .init(id: "addressbook", title: L("Kontakte-App"), detail: L("Kontakte-App steuern (Automation)"), kind: .automation(bundleID: "com.apple.AddressBook")),
+    .init(id: "fulldisk", title: L("Festplattenvollzugriff"), detail: L("iMessage/SMS, Safari-Verlauf, Sprachmemos lesen"), kind: .fullDisk, optional: true),
+    .init(id: "messages", title: L("Nachrichten"), detail: L("iMessage senden (Automation)"), kind: .automation(bundleID: "com.apple.MobileSMS"), optional: true),
+    .init(id: "photos", title: L("Fotos"), detail: L("Fotos suchen und anzeigen"), kind: .photos, optional: true),
+    .init(id: "speech", title: L("Spracherkennung"), detail: L("Sprachmemos und Audio in Text umwandeln"), kind: .speech, optional: true),
+    .init(id: "accessibility", title: L("Bedienungshilfen"), detail: L("Fenster nach vorne holen und anordnen"), kind: .accessibility, optional: true),
+    .init(id: "screen", title: L("Bildschirmaufnahme"), detail: L("Screenshots und Fenstertitel"), kind: .screenRecording, optional: true),
+    .init(id: "chrome", title: L("Chrome"), detail: L("Offene Tabs lesen (Automation)"), kind: .automation(bundleID: "com.google.Chrome"), optional: true),
+    .init(id: "safari", title: L("Safari"), detail: L("Offene Tabs lesen (Automation)"), kind: .automation(bundleID: "com.apple.Safari"), optional: true),
+    .init(id: "music", title: L("Musik"), detail: L("Musik steuern"), kind: .automation(bundleID: "com.apple.Music"), optional: true),
   ]
 
   var required: [PermissionItem] { items.filter { !$0.optional } }
@@ -147,7 +147,7 @@ final class Permissions: ObservableObject {
     case .photos:
       switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
       case .authorized: return .granted
-      case .limited: return .unknown("Nur ausgewählte Fotos")
+      case .limited: return .unknown(L("Nur ausgewählte Fotos"))
       case .notDetermined: return .notDetermined
       default: return .denied
       }
@@ -175,7 +175,7 @@ final class Permissions: ObservableObject {
     switch EKEventStore.authorizationStatus(for: type) {
     case .fullAccess: return .granted
     case .notDetermined: return .notDetermined
-    case .writeOnly: return .unknown("Nur Schreiben – bitte „Voller Zugriff“")
+    case .writeOnly: return .unknown(L("Nur Schreiben – bitte „Voller Zugriff“"))
     default: return .denied
     }
   }
@@ -188,7 +188,7 @@ final class Permissions: ObservableObject {
     case noErr: return .granted
     case OSStatus(errAEEventNotPermitted): return .denied
     case OSStatus(errAEEventWouldRequireUserConsent): return .notDetermined
-    case OSStatus(procNotFound): return .unknown("App läuft nicht – wird beim Erlauben gestartet")
+    case OSStatus(procNotFound): return .unknown(L("App läuft nicht – wird beim Erlauben gestartet"))
     default: return .unknown("Status \(status)")
     }
   }

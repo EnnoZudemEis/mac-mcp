@@ -9,16 +9,16 @@ struct WriteAccessView: View {
   @State private var lists: [CalendarChoice] = []
 
   static let modules: [(id: String, label: String)] = [
-    ("mail", "Mail: Entwürfe, senden, verschieben, löschen"),
-    ("messages", "Nachrichten senden"),
-    ("calendar", "Kalender"),
-    ("reminders", "Erinnerungen"),
-    ("notes", "Notizen"),
-    ("contacts", "Kontakte"),
-    ("files", "Dateien"),
-    ("office", "Word und Excel erstellen"),
-    ("photos", "Fotos exportieren"),
-    ("system", "Zwischenablage, Lautstärke, Kurzbefehle, Musik"),
+    ("mail", L("Mail: Entwürfe, senden, verschieben, löschen")),
+    ("messages", L("Nachrichten senden")),
+    ("calendar", L("Kalender")),
+    ("reminders", L("Erinnerungen")),
+    ("notes", L("Notizen")),
+    ("contacts", L("Kontakte")),
+    ("files", L("Dateien")),
+    ("office", L("Word und Excel erstellen")),
+    ("photos", L("Fotos exportieren")),
+    ("system", L("Zwischenablage, Lautstärke, Kurzbefehle, Musik")),
   ]
 
   var body: some View {

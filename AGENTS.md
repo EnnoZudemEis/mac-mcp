@@ -56,6 +56,10 @@ Die Version steht nur in `package.json`; `src/version.ts` wird daraus erzeugt.
 - Langsame Apple-Events vermeiden: Eigenschaften gesammelt lesen (`coll.name()` statt Schleife), Listen begrenzen (`limit`).
 - Daten mit Datum: Ausgaben als ISO 8601. Eingaben akzeptieren `YYYY-MM-DD` und `YYYY-MM-DDTHH:mm` in lokaler Zeit.
 - Neues Tool → Anleitung in docs/adding-a-tool.md, Tool-Liste in README.md ergänzen.
+- App-Oberfläche ist zweisprachig (Deutsch = Quelltext, Englisch in `app/MacMCP/Localizable.xcstrings`). SwiftUI-Literale werden
+  automatisch übersetzt; Texte, die als `String` entstehen (Listen, Dialoge, Mitteilungen), mit `L("…")` schreiben.
+  Nach neuen Texten `scripts/l10n-sync.sh` ausführen und fehlende Übersetzungen in `scripts/l10n-en.py` ergänzen.
+  Server-Texte (Tool-Beschreibungen, Fehlermeldungen) bleiben Deutsch.
 - Sicherheitsregeln: docs/security.md.
 
 ## Tests

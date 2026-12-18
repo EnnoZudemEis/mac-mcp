@@ -24,7 +24,7 @@ enum ClientSetup {
     return [
       MCPClient(kind: .claudeCode, installed: codeInstalled, configured: isConfigured(claudeCodeConfig)),
       MCPClient(kind: .claudeDesktop, installed: desktopInstalled, configured: isConfigured(claudeDesktopConfig),
-                note: "Nach dem Eintragen Claude Desktop mit ⌘Q beenden und neu öffnen."),
+                note: L("Nach dem Eintragen Claude Desktop mit ⌘Q beenden und neu öffnen.")),
     ]
   }
 

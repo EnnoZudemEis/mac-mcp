@@ -6,27 +6,27 @@ struct ModulesView: View {
 
   /// Server-Module mit Beschriftung. "system" (Datum, Diagnose, Rückgängig, Änderungsprotokoll) ist immer geladen.
   static let modules: [(id: String, label: String)] = [
-    ("brief", "Tagesüberblick"),
-    ("mail", "Mail"),
-    ("thunderbird", "Thunderbird"),
-    ("messages", "Nachrichten (iMessage)"),
-    ("calendar", "Kalender"),
-    ("reminders", "Erinnerungen"),
-    ("notes", "Notizen"),
-    ("contacts", "Kontakte"),
-    ("files", "Dateien"),
-    ("office", "Word, Excel, PowerPoint, iWork"),
-    ("photos", "Fotos"),
-    ("safari", "Safari"),
-    ("chrome", "Chrome, Edge, Brave, Vivaldi, Arc"),
-    ("firefox", "Firefox"),
-    ("maps", "Karten (fragt Apple-Server ab)"),
-    ("voice", "Sprachmemos und Transkription"),
-    ("screen", "Bildschirmfotos und Fenster"),
-    ("search", "Semantische Suche (lokaler Index)"),
-    ("weather", "Wetter (Open-Meteo, Internet; standardmäßig aus)"),
-    ("todoist", "Todoist (nur mit Token)"),
-    ("notion", "Notion (nur mit Token)"),
+    ("brief", L("Tagesüberblick")),
+    ("mail", L("Mail")),
+    ("thunderbird", L("Thunderbird")),
+    ("messages", L("Nachrichten (iMessage)")),
+    ("calendar", L("Kalender")),
+    ("reminders", L("Erinnerungen")),
+    ("notes", L("Notizen")),
+    ("contacts", L("Kontakte")),
+    ("files", L("Dateien")),
+    ("office", L("Word, Excel, PowerPoint, iWork")),
+    ("photos", L("Fotos")),
+    ("safari", L("Safari")),
+    ("chrome", L("Chrome, Edge, Brave, Vivaldi, Arc")),
+    ("firefox", L("Firefox")),
+    ("maps", L("Karten (fragt Apple-Server ab)")),
+    ("voice", L("Sprachmemos und Transkription")),
+    ("screen", L("Bildschirmfotos und Fenster")),
+    ("search", L("Semantische Suche (lokaler Index)")),
+    ("weather", L("Wetter (Open-Meteo, Internet; standardmäßig aus)")),
+    ("todoist", L("Todoist (nur mit Token)")),
+    ("notion", L("Notion (nur mit Token)")),
   ]
 
   /// Nur auf ausdrücklichen Wunsch: fragen Dienste außerhalb von Apple an.
@@ -34,10 +34,10 @@ struct ModulesView: View {
   static var defaultOn: Set<String> { Set(modules.map(\.id)).subtracting(defaultOff) }
 
   static let presets: [(label: String, modules: [String]?)] = [
-    ("Alle", nil),
-    ("Büro", ["brief", "mail", "calendar", "reminders", "notes", "contacts", "files", "office"]),
-    ("Kommunikation", ["brief", "mail", "messages", "calendar", "contacts"]),
-    ("Minimal", ["brief", "mail", "calendar", "reminders"]),
+    (L("Alle"), nil),
+    (L("Büro"), ["brief", "mail", "calendar", "reminders", "notes", "contacts", "files", "office"]),
+    (L("Kommunikation"), ["brief", "mail", "messages", "calendar", "contacts"]),
+    (L("Minimal"), ["brief", "mail", "calendar", "reminders"]),
   ]
 
   var body: some View {
@@ -66,7 +66,7 @@ struct ModulesView: View {
             state.setEnabledModules(set == Self.defaultOn ? nil : set)
           })) {
           HStack {
-            Text(m.label)
+            Text(verbatim: m.label)
             Spacer()
             if let c = ToolCosts.shared?.modules[m.id] {
               Text("\(c.tools) · ≈ \(ToolCosts.format(c.tokens))")
@@ -108,6 +108,7 @@ struct ToolCosts: Decodable {
 
   static func format(_ tokens: Int) -> String {
     guard tokens >= 1000 else { return "\(tokens)" }
-    return String(format: "%.1f", Double(tokens) / 1000).replacingOccurrences(of: ".", with: ",") + " Tsd."
+    let k = (Double(tokens) / 1000).formatted(.number.precision(.fractionLength(1)))
+    return L("\(k) Tsd.")
   }
 }

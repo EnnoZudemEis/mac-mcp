@@ -62,39 +62,39 @@ struct OAuthProvider {
 
   static let all: [OAuthProvider] = [
     OAuthProvider(
-      id: "microsoft", label: "Microsoft 365", detail: "Outlook-Mail, Kalender, OneDrive, Teams-Chats",
+      id: "microsoft", label: "Microsoft 365", detail: L("Outlook-Mail, Kalender, OneDrive, Teams-Chats"),
       authorizeURL: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
       tokenURL: "https://login.microsoftonline.com/common/oauth2/v2.0/token",
       clientID: OAuthClients.microsoft,
       scopes: ["offline_access", "User.Read", "Mail.ReadWrite", "Mail.Send", "Calendars.ReadWrite", "Files.Read.All", "Chat.Read"],
       extraParams: ["prompt": "select_account"],
-      limits: "Noch nicht von Microsoft verifiziert: Bei der Anmeldung steht „nicht verifizierter Herausgeber“; manche Firmen erlauben solche Apps nur nach Freigabe durch die IT.",
-      alternative: "Outlook/Exchange-Konto in Apple Mail und Kalender hinzufügen (Internetaccounts), OneDrive-App installieren: Dann nutzt Mac MCP Mail, Kalender und Dateien ohne Anmeldung.",
+      limits: L("Noch nicht von Microsoft verifiziert: Bei der Anmeldung steht „nicht verifizierter Herausgeber“; manche Firmen erlauben solche Apps nur nach Freigabe durch die IT."),
+      alternative: L("Outlook/Exchange-Konto in Apple Mail und Kalender hinzufügen (Internetaccounts), OneDrive-App installieren: Dann nutzt Mac MCP Mail, Kalender und Dateien ohne Anmeldung."),
       identity: { token in
         let j = await getJSON("https://graph.microsoft.com/v1.0/me", token)
         return (j?["mail"] as? String) ?? (j?["userPrincipalName"] as? String)
       }),
     OAuthProvider(
-      id: "google", label: "Google", detail: "Gmail, Kalender, Drive",
+      id: "google", label: "Google", detail: L("Gmail, Kalender, Drive"),
       authorizeURL: "https://accounts.google.com/o/oauth2/v2/auth",
       tokenURL: "https://oauth2.googleapis.com/token",
       clientID: OAuthClients.google, clientSecret: OAuthClients.googleSecret,
       scopes: ["openid", "email", "https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.compose",
                "https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/drive.readonly"],
       extraParams: ["access_type": "offline", "prompt": "consent"],
-      limits: "Noch nicht von Google geprüft: Google zeigt „App nicht überprüft“ (über „Erweitert“ fortfahren), die Anmeldung läuft nach 7 Tagen ab und höchstens 100 Personen können sich anmelden.",
-      alternative: "Google-Konto in Apple Mail und Kalender hinzufügen (Internetaccounts) oder in Thunderbird, Google Drive für den Desktop installieren: Dann nutzt Mac MCP Gmail, Kalender und Drive-Dateien ohne Anmeldung.",
+      limits: L("Noch nicht von Google geprüft: Google zeigt „App nicht überprüft“ (über „Erweitert“ fortfahren), die Anmeldung läuft nach 7 Tagen ab und höchstens 100 Personen können sich anmelden."),
+      alternative: L("Google-Konto in Apple Mail und Kalender hinzufügen (Internetaccounts) oder in Thunderbird, Google Drive für den Desktop installieren: Dann nutzt Mac MCP Gmail, Kalender und Drive-Dateien ohne Anmeldung."),
       identity: { token in (await getJSON("https://openidconnect.googleapis.com/v1/userinfo", token))?["email"] as? String }),
     OAuthProvider(
-      id: "slack", label: "Slack", detail: "Kanäle, Direktnachrichten, Suche, Nachrichten senden",
+      id: "slack", label: "Slack", detail: L("Kanäle, Direktnachrichten, Suche, Nachrichten senden"),
       authorizeURL: "https://slack.com/oauth/v2/authorize",
       tokenURL: "https://slack.com/api/oauth.v2.access",
       clientID: OAuthClients.slack,
       scopes: ["channels:read", "channels:history", "groups:read", "groups:history", "im:read", "im:history",
                "mpim:read", "mpim:history", "users:read", "search:read", "chat:write"],
       scopeParam: "user_scope",
-      limits: "Slack-Anmeldungen laufen nach 30 Tagen ab; manche Firmen-Workspaces verlangen eine Freigabe durch Administratoren.",
-      alternative: "Ohne Anmeldung gibt es für Slack keinen Weg; Benachrichtigungen per Mail lassen sich über Apple Mail lesen.",
+      limits: L("Slack-Anmeldungen laufen nach 30 Tagen ab; manche Firmen-Workspaces verlangen eine Freigabe durch Administratoren."),
+      alternative: L("Ohne Anmeldung gibt es für Slack keinen Weg; Benachrichtigungen per Mail lassen sich über Apple Mail lesen."),
       parse: { j in
         guard (j["ok"] as? Bool) == true else { return nil }
         let u = (j["authed_user"] as? [String: Any]) ?? j
@@ -237,7 +237,7 @@ enum OAuthFlow {
       throw OAuthError.message("Unerwartete Antwort von \(p.label).")
     }
     guard let tokens = p.parse(json) else {
-      let msg = (json["error_description"] as? String) ?? (json["error"] as? String) ?? "unbekannter Fehler"
+      let msg = (json["error_description"] as? String) ?? (json["error"] as? String) ?? L("unbekannter Fehler")
       throw OAuthError.message("\(p.label): \(msg)")
     }
     return tokens
@@ -291,8 +291,8 @@ final class LoopbackListener {
           let query = Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { a, _ in a })
           let ok = query["code"] != nil
           LoopbackListener.respond(client, status: "200 OK", body: ok
-            ? "<h2>Mac MCP ist verbunden.</h2><p>Du kannst dieses Fenster schließen.</p>"
-            : "<h2>Anmeldung nicht abgeschlossen.</h2><p>Du kannst dieses Fenster schließen und es in Mac MCP erneut versuchen.</p>")
+            ? L("<h2>Mac MCP ist verbunden.</h2><p>Du kannst dieses Fenster schließen.</p>")
+            : L("<h2>Anmeldung nicht abgeschlossen.</h2><p>Du kannst dieses Fenster schließen und es in Mac MCP erneut versuchen.</p>"))
           close(client)
           cont.resume(returning: query)
           return

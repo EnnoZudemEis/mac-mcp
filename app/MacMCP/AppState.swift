@@ -103,7 +103,7 @@ final class AppState: ObservableObject {
   func configure(_ client: MCPClient) {
     do {
       try ClientSetup.install(client.kind)
-      clientMessage = "\(client.name): eingetragen. \(client.note)"
+      clientMessage = L("\(client.name): eingetragen. \(client.note)")
     } catch {
       clientMessage = "\(client.name): \(error.localizedDescription)"
     }
@@ -112,7 +112,7 @@ final class AppState: ObservableObject {
 
   func remove(_ client: MCPClient) {
     ClientSetup.uninstall(client.kind)
-    clientMessage = "\(client.name): ausgetragen."
+    clientMessage = L("\(client.name): ausgetragen.")
     refreshClients()
   }
 
@@ -330,10 +330,10 @@ final class AppState: ObservableObject {
   func uninstall() {
     NSApp.activate(ignoringOtherApps: true)
     let alert = NSAlert()
-    alert.messageText = "Mac MCP deinstallieren?"
-    alert.informativeText = "Die Einträge in Claude Code und Claude Desktop, der Start bei Anmeldung, die Protokolle und die App selbst werden entfernt. Die macOS-Freigaben lassen sich danach in den Systemeinstellungen löschen."
-    alert.addButton(withTitle: "Deinstallieren")
-    alert.addButton(withTitle: "Abbrechen")
+    alert.messageText = L("Mac MCP deinstallieren?")
+    alert.informativeText = L("Die Einträge in Claude Code und Claude Desktop, der Start bei Anmeldung, die Protokolle und die App selbst werden entfernt. Die macOS-Freigaben lassen sich danach in den Systemeinstellungen löschen.")
+    alert.addButton(withTitle: L("Deinstallieren"))
+    alert.addButton(withTitle: L("Abbrechen"))
     alert.alertStyle = .warning
     guard alert.runModal() == .alertFirstButtonReturn else { return }
 

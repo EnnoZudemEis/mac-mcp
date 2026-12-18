@@ -103,22 +103,22 @@ final class ConfirmServer {
     NSApp.activate(ignoringOtherApps: true)
     let alert = NSAlert()
     alert.alertStyle = .warning
-    alert.messageText = "\(req.client ?? "Claude") möchte: \(req.title)"
+    alert.messageText = L("\(req.client ?? "Claude") möchte: \(req.title)")
     var info = req.details.joined(separator: "\n")
     if let diff = req.diff, !diff.isEmpty {
       let removed = diff.filter { $0.op == "-" }.count, added = diff.filter { $0.op == "+" }.count
-      info += (info.isEmpty ? "" : "\n") + "Änderung: \(removed) Zeile\(removed == 1 ? "" : "n") entfernt, \(added) hinzugefügt"
+      info += (info.isEmpty ? "" : "\n") + L("Änderung: \(removed) entfernt, \(added) hinzugefügt (Zeilen)")
       alert.accessoryView = diffView(diff)
     }
     alert.informativeText = info +
-      "\n\nNur erlauben, wenn du das selbst so angefordert hast. Ohne Antwort wird nach \(Int(timeout / 60)) Minuten abgelehnt." +
-      "\n⏎ Erlauben · ⎋ Ablehnen"
+      "\n\n" + L("Nur erlauben, wenn du das selbst so angefordert hast. Ohne Antwort wird nach \(Int(timeout / 60)) Minuten abgelehnt.") +
+      "\n" + L("⏎ Erlauben · ⎋ Ablehnen")
     // Reihenfolge wie macOS sie anzeigt (Knopf mit Esc zuletzt). Ausgewertet wird über die Tags der Knöpfe,
     // nie über die Position: Bei untereinander stehenden Knöpfen ordnet macOS sonst um.
-    let allow = alert.addButton(withTitle: "Erlauben")
-    let session = req.session != nil ? alert.addButton(withTitle: "Für diese Sitzung erlauben") : nil
-    let always = alert.addButton(withTitle: "Immer erlauben")
-    let deny = alert.addButton(withTitle: "Ablehnen")
+    let allow = alert.addButton(withTitle: L("Erlauben"))
+    let session = req.session != nil ? alert.addButton(withTitle: L("Für diese Sitzung erlauben")) : nil
+    let always = alert.addButton(withTitle: L("Immer erlauben"))
+    let deny = alert.addButton(withTitle: L("Ablehnen"))
     deny.keyEquivalent = "\u{1b}"
     alert.window.level = .floating
 

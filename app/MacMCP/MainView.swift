@@ -133,8 +133,8 @@ struct StatusItems: View {
     if let err = state.serverError {
       Text("Server-Fehler: \(err)")
     } else {
-      Text(state.sessions == 0 ? "Bereit · kein Client verbunden"
-           : "Aktiv · \(state.sessions) Client\(state.sessions == 1 ? "" : "s") verbunden")
+      Text(state.sessions == 0 ? L("Bereit · kein Client verbunden")
+           : state.sessions == 1 ? L("Aktiv · 1 Client verbunden") : L("Aktiv · \(state.sessions) Clients verbunden"))
     }
     if !permissions.allRequiredGranted {
       Text("⚠︎ Freigaben unvollständig")

@@ -14,7 +14,7 @@ let package = Package(
       name: "MacMCP",
       dependencies: [.product(name: "Sparkle", package: "Sparkle")],
       path: "MacMCP",
-      exclude: ["Info.plist", "MacMCP.entitlements", "AppIcon.icns"],
+      exclude: ["Info.plist", "MacMCP.entitlements", "AppIcon.icns", "Localizable.xcstrings", "en.lproj"],
       linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
     ),
     .executableTarget(name: "mac-mcp-helper", path: "Helper"),
