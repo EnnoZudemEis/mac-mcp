@@ -30,6 +30,8 @@ describe("Ereignisstrom", () => {
     expect(countItems([1, 2, 3])).toBe(3);
     expect(countItems({ total: 9, emails: [1, 2] })).toBe(2);
     expect(countItems({ ok: true })).toBeUndefined();
+    // Ein einzelner Termin mit (leerer) Teilnehmerliste ist kein Listenergebnis.
+    expect(countItems({ id: "x", title: "Termin", attendees: [] })).toBeUndefined();
     expect(countItems("text")).toBeUndefined();
   });
 

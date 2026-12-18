@@ -51,11 +51,22 @@ export function externalFor(module: string): string | undefined {
 
 export const SESSION_ID = randomUUID().slice(0, 8);
 
-/** Zählt die Einträge eines Ergebnisses: Liste direkt oder die erste Liste in einem Objekt. */
+/** Felder, unter denen Tools ihre Ergebnisliste liefern (andere Listen, z. B. Teilnehmer eines Termins, zählen nicht). */
+const LIST_KEYS = new Set([
+  "items", "results", "events", "emails", "messages", "mails", "notes", "reminders", "entries", "chats", "calls", "contacts",
+  "files", "photos", "tabs", "tasks", "todos", "vaults", "tags", "summaries", "folders", "calendars", "lists", "playlists",
+  "tracks", "windows", "memos", "bookmarks", "history", "groups", "rules", "accounts", "shortcuts", "slots", "free",
+]);
+
+/** Zählt die Einträge eines Ergebnisses: Liste direkt oder die erste bekannte Ergebnisliste in einem Objekt. */
 export function countItems(result: unknown): number | undefined {
   if (Array.isArray(result)) return result.length;
   if (result && typeof result === "object") {
-    for (const v of Object.values(result)) if (Array.isArray(v)) return v.length;
+    for (const [k, v] of Object.entries(result)) if (Array.isArray(v) && LIST_KEYS.has(k)) return v.length;
+    // Unbekannter Name, aber eindeutig ein Listenergebnis (mit total/count daneben).
+    if ("total" in result || "count" in result) {
+      for (const v of Object.values(result)) if (Array.isArray(v)) return v.length;
+    }
   }
   return undefined;
 }
